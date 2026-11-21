@@ -64,6 +64,8 @@ h2 { margin: 0 0 6px; font-size: 28px; font-weight: 700; }
 .pw { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 12px 9px; border-radius: 16px; background: var(--card); border: 3px solid #fff; font-weight: 700; font-size: 14px; box-shadow: 0 8px 20px -10px rgba(42,26,58,.4); overflow: hidden; animation: pop .25s both; }
 .pw i { position: absolute; left: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--green), #9cf0b0); font-style: normal; }
 .pw.shield i { background: linear-gradient(90deg, #4c9aff, #9ccfff); }
+.pw.boots i { background: linear-gradient(90deg, #ff9ec7, #ffd6e7); }
+.pw.rocket i { background: linear-gradient(90deg, #ff4d5e, #ffb703); }
 .pw.double i { background: linear-gradient(90deg, #ffb703, #ffe08a); }
 
 /* tombol kecil & dompet */

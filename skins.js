@@ -38,14 +38,16 @@ export const POWERS = {
   magnet: { name: 'Magnet', icon: '🧲', desc: 'Bintang tertarik ke Bolu' },
   shield: { name: 'Perisai', icon: '🛡️', desc: 'Kebal 1× tabrakan' },
   double: { name: 'Bintang ×2', icon: '✨', desc: 'Tiap bintang bernilai 2' },
+  boots: { name: 'Sepatu Awan', icon: '☁️', desc: 'Lompat lebih tinggi + lompat lagi di udara', base: 7, step: 2 },
+  rocket: { name: 'Roket', icon: '🚀', desc: 'Terbang di atas rintangan, bintang ikut tersedot', base: 4, step: .8 },
 };
 export const UP_PRICES = [100, 200, 350, 550, 800];
 export const UP_MAX = UP_PRICES.length;
-export const powerDuration = (lvl) => 7 + lvl * 2;
+export const powerDuration = (lvl, k) => (POWERS[k]?.base ?? 7) + lvl * (POWERS[k]?.step ?? 2);
 
 const KEY = 'bolu.save';
 const fresh = () => ({
-  wallet: 0, owned: ['stroberi'], skin: 'stroberi', up: { magnet: 0, shield: 0, double: 0 }, bestRun: 0,
+  wallet: 0, owned: ['stroberi'], skin: 'stroberi', up: { magnet: 0, shield: 0, double: 0, boots: 0, rocket: 0 }, bestRun: 0,
   trail: 'none', ownedTrails: ['none'],
   xp: 0, level: 1,
   life: { dist: 0, jumps: 0, ducks: 0, coins: 0, runs: 0, missions: 0, playSec: 0 },

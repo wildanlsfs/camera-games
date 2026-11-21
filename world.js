@@ -338,6 +338,17 @@ export function makePowerUps(scene) {
       const g = new THREE.ExtrudeGeometry(st, { depth: .06, bevelEnabled: true, bevelThickness: .03, bevelSize: .02, bevelSegments: 1 }); g.center();
       return builder().add(g, '#ffcf33', { p: [-.17, -.06, 0], r: [0, 0, .25] }).add(g, '#ffb703', { p: [.17, .08, .05], r: [0, 0, -.2] }).mesh({ outline: .025, cast: false });
     },
+    boots: () => { // sepatu awan: gumpalan wool/gulali putih-merah muda
+      const b = builder(), C = (r) => new THREE.SphereGeometry(r, 14, 10);
+      for (const sx of [-.2, .22]) b.add(C(.2), '#ffffff', { p: [sx, 0, 0], s: [1, .8, 1.25] }).add(C(.13), '#ffd6e7', { p: [sx + .04, .1, .12] }).add(C(.12), '#e8f4ff', { p: [sx - .05, .05, -.14] });
+      return b.add(C(.08), '#ffd23f', { p: [0, .3, 0] }).mesh({ outline: .025, cast: false });
+    },
+    rocket: () => builder() // roket permen: badan putih, hidung merah, sirip biru, tanpa jendela berwajah
+      .add(new THREE.CapsuleGeometry(.15, .34, 4, 12), '#ffffff', { r: [0, 0, -.5] })
+      .add(new THREE.ConeGeometry(.15, .26, 12), '#ff4d5e', { p: [.2, .27, 0], r: [0, 0, -.5 - 0] })
+      .add(new THREE.BoxGeometry(.2, .05, .26), '#4c9aff', { p: [-.2, -.2, 0], r: [0, 0, -.5] })
+      .add(new THREE.ConeGeometry(.09, .22, 8), '#ffb703', { p: [-.3, -.3, 0], r: [0, 0, Math.PI - .5] })
+      .mesh({ outline: .025, cast: false }),
   };
   const list = [];
   for (const type of Object.keys(icons)) {
@@ -355,4 +366,66 @@ export function makeShieldBubble() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1.25, 28, 20), mat);
   m.position.y = 1.05; m.visible = false; m.renderOrder = 2;
   return m;
+}
+
+// ---------------------------------------------------------------------------
+// Sepatu awan (dipakai Bolu), roket (di punggung Bolu) dan Pemakan Kue (penantang dari depan)
+// ---------------------------------------------------------------------------
+/** Sepatu awan: dua gumpalan wool putih di kaki Bolu. Kembalikan grup yang bisa ditempel & disembunyikan. */
+export function makeCloudBoots() {
+  const g = new THREE.Group(), C = (r) => new THREE.SphereGeometry(r, 14, 10);
+  for (const sx of [-.27, .27]) {
+    const b = builder()
+      .add(C(.3), '#ffffff', { s: [1, .75, 1.25] }).add(C(.2), '#ffe0ee', { p: [.12, .1, .18] })
+      .add(C(.18), '#eef6ff', { p: [-.14, .06, -.2] }).add(C(.15), '#ffffff', { p: [.16, -.02, -.1] }).add(C(.12), '#ffd6e7', { p: [-.1, .2, .12] });
+    const m = b.mesh({ outline: .028, cast: false }); m.position.set(sx, .26, .04); g.add(m);
+  }
+  return g;
+}
+
+/** Roket di punggung Bolu + api yang berkelip (api = dua kerucut yang bergoyang). */
+export function makeJetpack() {
+  const g = new THREE.Group();
+  const b = builder()
+    .add(new THREE.CapsuleGeometry(.17, .5, 4, 12), '#ffffff', { p: [-.2, 0, 0] })
+    .add(new THREE.CapsuleGeometry(.17, .5, 4, 12), '#ffffff', { p: [.2, 0, 0] })
+    .add(new THREE.ConeGeometry(.17, .22, 12), '#ff4d5e', { p: [-.2, .43, 0] })
+    .add(new THREE.ConeGeometry(.17, .22, 12), '#ff4d5e', { p: [.2, .43, 0] })
+    .add(new THREE.CylinderGeometry(.12, .16, .08, 12), '#4c9aff', { p: [-.2, -.32, 0] })
+    .add(new THREE.CylinderGeometry(.12, .16, .08, 12), '#4c9aff', { p: [.2, -.32, 0] });
+  g.add(b.mesh({ outline: .028, cast: false }));
+  const flameMat = curved(new THREE.MeshBasicMaterial({ color: '#ffb703' }));
+  const coreMat = curved(new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
+  const flames = [];
+  for (const sx of [-.2, .2]) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(.14, .6, 10), flameMat); f.position.set(sx, -.68, 0); f.rotation.x = Math.PI;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(.07, .4, 8), coreMat); c.position.set(sx, -.62, 0); c.rotation.x = Math.PI;
+    g.add(f, c); flames.push(f, c);
+  }
+  g.userData.flames = flames;
+  return g;
+}
+
+/** Pemakan Kue: monster kotak berbulu tanpa wajah (tidak ada mata/mulut): badan kotak ungu, mahkota kue di kepala,
+ *  dua lengan lebar yang mencaplok. Datang dari depan di satu jalur: geser jalur atau lompati. */
+export function makeCakeEaters(scene, n = 4) {
+  const list = [];
+  for (let i = 0; i < n; i++) {
+    const b = builder();
+    b.add(new THREE.BoxGeometry(1.5, 1.45, 1.2), '#8b5cf6', { p: [0, .95, 0] });
+    b.add(new THREE.BoxGeometry(1.2, .5, 1.0), '#a78bfa', { p: [0, .35, .06] });
+    b.add(new THREE.BoxGeometry(1.1, .25, 1.0), '#6d3fd6', { p: [0, 1.75, 0] });                         // bagian atas kepala
+    for (let k = 0; k < 5; k++) b.add(new THREE.ConeGeometry(.13, .3, 5), '#ffffff', { p: [-.55 + k * .275, 1.98, 0] });  // krim di kepala
+    b.add(new THREE.SphereGeometry(.14, 10, 8), '#ff4d5e', { p: [0, 2.15, 0] });                       // ceri
+    b.add(new THREE.BoxGeometry(.5, .35, .9), '#6d3fd6', { p: [-.9, .85, .15] }).add(new THREE.BoxGeometry(.5, .35, .9), '#6d3fd6', { p: [.9, .85, .15] }); // lengan
+    b.add(new THREE.BoxGeometry(.42, .5, .5), '#ffd23f', { p: [-.9, .85, .68] }).add(new THREE.BoxGeometry(.42, .5, .5), '#ffd23f', { p: [.9, .85, .68] }); // tangan emas
+    b.add(new THREE.BoxGeometry(.45, .4, .5), '#4a2aa8', { p: [-.4, .1, 0] }).add(new THREE.BoxGeometry(.45, .4, .5), '#4a2aa8', { p: [.4, .1, 0] });          // kaki
+    // perut bergaris-garis krim (pengganti wajah: permukaan depan polos, tidak ada titik/garis simetris seperti mata)
+    for (let k = 0; k < 3; k++) b.add(new THREE.BoxGeometry(1.3, .07, .05), '#c4b5fd', { p: [0, .7 + k * .3, .62] });
+    const body = b.mesh({ outline: .045 });
+    const g = new THREE.Group(); g.add(body); g.userData.body = body;
+    g.visible = false; scene.add(g);
+    list.push({ mesh: g, lane: 1, active: false, phase: Math.random() * 6, hopT: 0 });
+  }
+  return list;
 }

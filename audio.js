@@ -32,6 +32,9 @@ export const sfx = {
   tick: () => tone(880, { dur: .06, vol: .15 }),
   power: () => [660, 880, 1320].forEach((f, i) => tone(f, { type: 'triangle', dur: .14, vol: .25, delay: i * .06 })),
   shieldPop: () => { tone(900, { type: 'square', dur: .12, vol: .18, slide: -600 }); tone(500, { dur: .25, vol: .25, slide: 500, delay: .05 }); },
+  boing: () => { tone(260, { type: 'sine', dur: .2, vol: .3, slide: 520 }); tone(520, { type: 'triangle', dur: .16, vol: .14, slide: 400, delay: .05 }); },
+  rocket: () => { tone(140, { type: 'sawtooth', dur: .6, vol: .2, slide: 600 }); tone(300, { type: 'triangle', dur: .5, vol: .15, slide: 900, delay: .1 }); },
+  nom: () => [196, 165, 196, 165].forEach((f, i) => tone(f, { type: 'square', dur: .1, vol: .16, delay: i * .12 })),
   buy: () => [523, 784, 1046, 1318].forEach((f, i) => tone(f, { type: 'triangle', dur: .16, vol: .22, delay: i * .07 })),
   nope: () => tone(220, { type: 'square', dur: .18, vol: .15, slide: -60 }),
 };

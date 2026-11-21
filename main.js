@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sfx, unlock, setMuted, isMuted, music } from './audio.js';
 import { createBolu } from './bolu.js';
 import { curve, curved } from './look.js';
-import { SKY_HORIZON, addSky, addGround, makeScenery, makeClouds, makeObstacles, makeCoins, makeDust, makePowerUps, makeShieldBubble } from './world.js';
+import { SKY_HORIZON, addSky, addGround, makeScenery, makeClouds, makeObstacles, makeCoins, makeDust, makePowerUps, makeCloudBoots, makeJetpack, makeCakeEaters, makeShieldBubble } from './world.js';
 import { SKINS, TRAILS, TOPPER_ICON, POWERS, UP_PRICES, UP_MAX, powerDuration, save, persist, skinById, trailById, isOwned, ownsTrail } from './skins.js';
 import { LEVEL_MAX, xpNeed, daily, missionText, missionValue, newlyReached, endRun, nextUnlock, ACH, MEDAL, checkAchievements } from './progress.js';
 
@@ -86,11 +86,13 @@ const dust = makeDust(scene);
 
 // Bolu — maskot kue bolu (lihat bolu.js); bisa ganti skin
 const shieldBubble = makeShieldBubble();
+const boots = makeCloudBoots(), jetpack = makeJetpack();
+boots.visible = false; jetpack.visible = false; jetpack.position.set(0, 1.05, -.62);
 let bolu = null, player = null;
 const boluCache = new Map(); // model tiap skin dibangun sekali, ganti skin berikutnya instan
 function setSkin(id) {
   const pos = player ? player.position.clone() : new THREE.Vector3(0, 0, PLAYER_Z);
-  if (bolu) { scene.remove(player); player.remove(shieldBubble); }
+  if (bolu) { scene.remove(player); player.remove(shieldBubble, boots, jetpack); }
   if (!boluCache.has(id)) {
     const b = createBolu(skinById(id));
     b.root.traverse((o) => { if (o.isMesh && o.material.isMeshToonMaterial) o.castShadow = true; });
@@ -98,7 +100,7 @@ function setSkin(id) {
   }
   bolu = boluCache.get(id); bolu.setMood('happy');
   player = bolu.root;
-  player.position.copy(pos); player.add(shieldBubble); scene.add(player);
+  player.position.copy(pos); player.add(shieldBubble, boots, jetpack); scene.add(player);
 }
 setSkin(save.skin);
 
@@ -154,6 +156,7 @@ setTrail(save.trail);
 const obstacles = makeObstacles(scene);
 const coins = makeCoins(scene);
 const powerUps = makePowerUps(scene);
+const eaters = makeCakeEaters(scene);
 
 // Konfeti saat ambil bintang / rekor
 const confetti = [];
@@ -174,7 +177,7 @@ function burst(x, y, z, n = 14) {
 const state = {
   mode: 'start', speed: TUNE.keyboard.base, dist: 0, score: 0, coinsTaken: 0, targetLane: 1,
   vy: 0, y: 0, jumping: false, diving: false, slideOnLand: false, slide: 0, sliding: false, nextSpawnZ: SPAWN_Z, elapsed: 0, nextMilestone: 100,
-  pw: { magnet: 0, shield: 0, double: 0 }, invuln: 0, overT: 0, shopFrom: 'start',
+  pw: { magnet: 0, shield: 0, double: 0, boots: 0, rocket: 0 }, air2: false, fly: 0, invuln: 0, overT: 0, shopFrom: 'start',
   best: Number((() => { try { return localStorage.getItem('bolu.best') || 0; } catch { return 0; } })()),
 };
 ui.best.textContent = state.best;
@@ -349,11 +352,12 @@ function resetRun() {
   Object.assign(run, { jumps: 0, ducks: 0, dives: 0, powers: 0, lanes: 0 }); announced.clear();
   Object.assign(state, { speed: tune.base, dist: 0, score: 0, coinsTaken: 0, targetLane: 1, vy: 0, y: 0, jumping: false, diving: false, slideOnLand: false, slide: 0, sliding: false, nextSpawnZ: SPAWN_Z, gap: 0, elapsed: 0, nextMilestone: 100, invuln: 0 });
   state.gap = nextGap();
-  state.pw = { magnet: 0, shield: 0, double: 0 };
+  state.pw = { magnet: 0, shield: 0, double: 0, boots: 0, rocket: 0 };
   input.lane = 1; input.jump = false; input.duck = false; input.duckEdge = false;
   obstacles.forEach((o) => { o.active = false; o.mesh.visible = false; });
   coins.forEach((c) => { c.active = false; c.mesh.visible = false; });
   powerUps.forEach((p) => { p.active = false; p.mesh.visible = false; });
+  eaters.forEach((e) => { e.active = false; e.mesh.visible = false; }); state.nextEater = 14; state.air2 = false; state.fly = 0;
   player.position.set(0, 0, PLAYER_Z); bolu.setMood('happy');
   renderPowers();
 }
@@ -378,7 +382,7 @@ function tickCalib(now) {
 
 function gameOver() {
   state.mode = 'over'; state.overT = 0; music.stop(.4); sfx.bump(); bolu.setMood('dizzy'); dust.puff(player.position.x, PLAYER_Z - .6, 8, .8);
-  state.pw = { magnet: 0, shield: 0, double: 0 }; renderPowers();
+  state.pw = { magnet: 0, shield: 0, double: 0, boots: 0, rocket: 0 }; renderPowers();
   const record = state.score > state.best;
   if (record) { state.best = state.score; try { localStorage.setItem('bolu.best', String(state.best)); } catch {} }
   // bintang masuk dompet; lalu misi, XP/level, dan prestasi
@@ -456,11 +460,12 @@ function renderPowers() {
     powersKey = key;
     ui.powers.innerHTML = active.map((k) => `<div class="pw ${k}" data-k="${k}">${POWERS[k].icon} ${POWERS[k].name}<i></i></div>`).join('');
   }
-  for (const el of ui.powers.children) { const k = el.dataset.k; el.lastChild.style.width = `${(state.pw[k] / powerDuration(save.up[k])) * 100}%`; }
+  for (const el of ui.powers.children) { const k = el.dataset.k; el.lastChild.style.width = `${(state.pw[k] / powerDuration(save.up[k], k)) * 100}%`; }
   shieldBubble.visible = state.pw.shield > 0;
 }
 function grantPower(type) {
-  state.pw[type] = powerDuration(save.up[type]); if (state.mode === 'play') run.powers++;
+  if (type === 'boots') sfx.boing(); if (type === 'rocket') { sfx.rocket(); state.fly = 0; }
+  state.pw[type] = powerDuration(save.up[type], type); if (state.mode === 'play') run.powers++;
   sfx.power(); toast(`${POWERS[type].icon} ${POWERS[type].name}!`); burst(player.position.x, 1.6, 0, 12);
   renderPowers();
 }
@@ -496,11 +501,20 @@ function tickPlay(dt) {
   player.position.x += (LANE_X[state.targetLane] - player.position.x) * Math.min(1, dt * tune.laneLerp);
 
   // lompat — boleh langsung dari jongkok (jongkok dibatalkan)
-  if (input.jump && !state.jumping) { state.vy = tune.jumpV; state.jumping = true; state.diving = false; state.slideOnLand = false; state.slide = 0; sfx.jump(); run.jumps++; }
+  const bootsOn = state.pw.boots > 0, flying = state.pw.rocket > 0;
+  if (input.jump && !state.jumping && !flying) { state.vy = tune.jumpV * (bootsOn ? 1.3 : 1); state.jumping = true; state.diving = false; state.slideOnLand = false; state.slide = 0; state.air2 = false; bootsOn ? sfx.boing() : sfx.jump(); run.jumps++; }
+  else if (input.jump && state.jumping && bootsOn && !state.air2 && !state.diving) { // sepatu awan: lompat lagi di udara
+    state.air2 = true; state.vy = tune.jumpV * 1.15; sfx.boing(); run.jumps++; dust.puff(player.position.x, state.y * 0 + PLAYER_Z, 6, .6); burst(player.position.x, state.y + .2, 0, 10);
+  }
   input.jump = false;
   // merunduk saat di udara → menukik turun, lalu langsung jongkok begitu mendarat
   if (input.duckEdge && state.jumping && !state.diving) { state.diving = true; state.slideOnLand = true; state.vy = Math.min(state.vy, -tune.jumpV * 1.2); sfx.duck(); run.dives++; run.ducks++; }
-  if (state.jumping) {
+  if (flying) {
+    // roket: naik halus ke ketinggian jelajah, melayang di atas rintangan; di detik terakhir turun pelan
+    const cruise = state.pw.rocket > 1.3 ? 4.2 : 0;
+    state.y += (cruise - state.y) * Math.min(1, dt * (cruise ? 3.2 : 2.2)); if (!cruise && state.y < .35) { state.y = 0; state.pw.rocket = 0.0001; } state.vy = 0; state.jumping = state.y > 0; state.diving = false; state.slide = 0; state.slideOnLand = false; state.fly += dt;
+    input.duckEdge = false;
+  } else if (state.jumping) {
     state.vy += tune.gravity * (state.diving ? 2.2 : 1) * dt; state.y += state.vy * dt;
     if (state.y <= 0) {
       state.y = 0; state.jumping = false; state.diving = false; state.vy = 0; dust.puff(player.position.x, PLAYER_Z, 6, .6);
@@ -513,7 +527,14 @@ function tickPlay(dt) {
   state.sliding = sliding;
   player.position.y = state.y;
 
-  for (const k in state.pw) if (state.pw[k] > 0) { state.pw[k] = Math.max(0, state.pw[k] - dt); if (state.pw[k] === 0 && k === 'shield') toast('Perisai habis'); }
+  for (const k in state.pw) if (state.pw[k] > 0) {
+    state.pw[k] = Math.max(0, state.pw[k] - dt);
+    if (state.pw[k] === 0) { if (k === 'shield') toast('Perisai habis'); if (k === 'rocket') { state.invuln = Math.max(state.invuln, 1.0); toast('Roket habis, mendarat ✨'); } if (k === 'boots') state.air2 = false; }
+  }
+  // tampilan: sepatu awan di kaki, roket di punggung (api berkelip)
+  boots.visible = state.pw.boots > 0; jetpack.visible = state.pw.rocket > 0;
+  if (jetpack.visible) { const fl = .75 + Math.sin(state.elapsed * 40) * .25; for (const f of jetpack.userData.flames) f.scale.set(1, fl, 1); if (!REDUCED && Math.random() < .5) dust.puff(player.position.x, PLAYER_Z + .6, 1, .3); }
+  if (boots.visible && state.jumping) boots.position.y = Math.sin(state.elapsed * 14) * .03; else boots.position.y = 0;
   state.invuln = Math.max(0, state.invuln - dt);
   renderPowers();
   shieldBubble.scale.setScalar(1 + Math.sin(state.elapsed * 6) * .03);
@@ -525,14 +546,14 @@ function tickPlay(dt) {
   scenery.scroll(dz);
   clouds.scroll(dz, dt);
   state.nextSpawnZ += dz;
-  if (state.nextSpawnZ > SPAWN_Z + state.gap) { spawnRow(SPAWN_Z); state.nextSpawnZ = SPAWN_Z; state.gap = nextGap(); }
+  if (state.nextSpawnZ > SPAWN_Z + state.gap && !eaters.some((x) => x.active)) { spawnRow(SPAWN_Z); state.nextSpawnZ = SPAWN_Z; state.gap = nextGap(); }
 
   const px = player.position.x, pyTop = state.y + (sliding ? 1.0 : 1.9);
   for (const o of obstacles) {
     if (!o.active) continue;
     o.mesh.position.z += dz;
     if (o.mesh.position.z > 9) { o.active = false; o.mesh.visible = false; continue; }
-    if (Math.abs(o.mesh.position.z - PLAYER_Z) < .8 && state.invuln <= 0) {
+    if (Math.abs(o.mesh.position.z - PLAYER_Z) < .8 && state.invuln <= 0 && state.pw.rocket <= 0) {
       let hit = false;
       if (o.type === 'wall') hit = Math.abs(px - LANE_X[o.lane]) < 1.2 && state.y < 2.2;
       else if (o.type === 'low') hit = state.y < .6;
@@ -545,7 +566,7 @@ function tickPlay(dt) {
       if (hit) { gameOver(); return; }
     }
   }
-  const magnet = state.pw.magnet > 0, value = state.pw.double > 0 ? 2 : 1;
+  const magnet = state.pw.magnet > 0 || state.pw.rocket > 0, value = state.pw.double > 0 ? 2 : 1;
   for (const c of coins) {
     if (!c.active) continue;
     const p = c.mesh.position;
@@ -564,6 +585,30 @@ function tickPlay(dt) {
     p.z += dz; p.y = 1.3 + Math.sin(state.elapsed * 4) * .15;
     if (p.z > 9) { pu.active = false; pu.mesh.visible = false; continue; }
     if (Math.abs(p.z - PLAYER_Z) < 1 && Math.abs(px - p.x) < 1.1 && state.y < 2.6) { pu.active = false; pu.mesh.visible = false; grantPower(pu.type); }
+  }
+  // Pemakan Kue: monster kotak tanpa wajah datang dari depan di satu jalur. Hindari dengan pindah jalur (seperti dinding peti), atau lompat tinggi dengan Sepatu Awan / terbang dengan Roket.
+  // Adil: tidak muncul kalau akan tiba bersamaan dengan baris rintangan (selisih < 1 dtk), dan selama ia berlari
+  // baris rintangan baru ditahan, jadi selalu ada satu jalur yang aman.
+  if (state.elapsed > 12 && (state.nextEater -= dt) <= 0) {
+    const vE = state.speed + 6 + state.speed * .35, tE = -SPAWN_Z / vE;
+    const clash = obstacles.some((o) => o.active && Math.abs(-o.mesh.position.z / state.speed - tE) < 1.0);
+    const e = clash ? null : eaters.find((x) => !x.active);
+    state.nextEater = clash ? .4 : 9 + Math.random() * 6 - Math.min(4, state.elapsed / 40);
+    if (e) { e.active = true; e.mesh.visible = true; e.lane = Math.floor(Math.random() * 3); e.mesh.position.set(LANE_X[e.lane], 0, SPAWN_Z); e.mesh.rotation.y = Math.PI; e.warned = false; sfx.nom(); toast('Pemakan Kue datang! 🍰', 1400); }
+  }
+  for (const e of eaters) {
+    if (!e.active) continue;
+    const ez = e.mesh.position;
+    ez.z += dz + (6 + state.speed * .35) * dt;                                       // lebih cepat dari rintangan: lari ke arah Bolu
+    e.phase += dt * 9; e.mesh.userData.body.position.y = Math.abs(Math.sin(e.phase)) * .22; e.mesh.userData.body.rotation.z = Math.sin(e.phase) * .06; // melompat-lompat
+    if (ez.z > 9) { e.active = false; e.mesh.visible = false; continue; }
+    if (Math.abs(ez.z - PLAYER_Z) < 1.1 && state.invuln <= 0 && state.pw.rocket <= 0 && Math.abs(px - ez.x) < 1.25 && state.y < 2.2) {
+      if (state.pw.shield > 0) {
+        state.pw.shield = 0; state.invuln = .6; e.active = false; e.mesh.visible = false;
+        sfx.shieldPop(); burst(px, 1.2, PLAYER_Z - .5, 24); toast('Perisai menyelamatkanmu! 🛡️'); renderPowers(); continue;
+      }
+      gameOver(); return;
+    }
   }
   for (const c of confetti) {
     if (c.life <= 0) continue; c.life -= dt; c.v.y += GRAVITY * .35 * dt;
@@ -618,7 +663,7 @@ function renderShop() {
   ui.upList.innerHTML = Object.entries(POWERS).map(([k, p]) => {
     const lv = save.up[k], price = UP_PRICES[lv];
     const btn = price == null ? '<button disabled>Maks</button>' : `<button data-up="${k}" ${price > save.wallet ? 'disabled' : ''}>⭐ ${price}</button>`;
-    return `<div class="up"><span class="ic">${p.icon}</span><div><b>${p.name} · ${powerDuration(lv)} dtk</b><small>${p.desc}</small><div class="lv">${Array.from({ length: UP_MAX }, (_, i) => `<span class="${i < lv ? 'on' : ''}"></span>`).join('')}</div></div>${btn}</div>`;
+    return `<div class="up"><span class="ic">${p.icon}</span><div><b>${p.name} · ${powerDuration(lv, k)} dtk</b><small>${p.desc}</small><div class="lv">${Array.from({ length: UP_MAX }, (_, i) => `<span class="${i < lv ? 'on' : ''}"></span>`).join('')}</div></div>${btn}</div>`;
   }).join('');
   // tombol utama: beli skin yang sedang dicoba, atau selesai
   const ps = skinById(preview), pt = trailById(previewTrail);
@@ -700,7 +745,7 @@ function adaptQuality(dt) {
 // ---------------------------------------------------------------------------
 // Loop
 // ---------------------------------------------------------------------------
-let last = performance.now();
+let last = performance.now(), camY = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
@@ -726,13 +771,15 @@ function loop(now) {
   // kamera: ikuti Bolu saat main, mendekat saat di lemari
   cam.blend += ((state.mode === 'shop' ? 1 : 0) - cam.blend) * Math.min(1, dt * 5);
   const follow = player.position.x * .35 * (1 - cam.blend);
-  camera.position.lerpVectors(cam.play, cam.shop, cam.blend); camera.position.x += follow;
-  cam.look.lerpVectors(cam.playLook, cam.shopLook, cam.blend); cam.look.x += follow;
+  // kamera ikut naik saat Bolu terbang/melompat tinggi supaya tetap terlihat (halus, 55 % dari ketinggiannya)
+  camY += ((state.mode === 'play' ? state.y * .55 : 0) - camY) * Math.min(1, dt * 6);
+  camera.position.lerpVectors(cam.play, cam.shop, cam.blend); camera.position.x += follow; camera.position.y += camY;
+  cam.look.lerpVectors(cam.playLook, cam.shopLook, cam.blend); cam.look.x += follow; cam.look.y += camY * .8;
   camera.lookAt(cam.look);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
-if (new URLSearchParams(location.search).has('debug')) window.__game = { state, save, run, endRun, daily, renderProgress, gameOver, setTrail, grantPower, powerUps, openShop, pose, input, setPoseFrom, applyPose, processFrame, renderer, scene, setSkin, beginPlay, get pixelRatio() { return pixelRatio; }, music, get tune() { return tune; }, get player() { return player; } };
+if (new URLSearchParams(location.search).has('debug')) window.__game = { state, save, run, endRun, daily, renderProgress, gameOver, setTrail, grantPower, powerUps, eaters, boots, jetpack, openShop, pose, input, setPoseFrom, applyPose, processFrame, renderer, scene, setSkin, beginPlay, get pixelRatio() { return pixelRatio; }, music, get tune() { return tune; }, get player() { return player; } };
 
 let lastSize = '';
 function resize() {

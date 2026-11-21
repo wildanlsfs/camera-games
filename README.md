@@ -25,6 +25,9 @@ Teknologi: [Three.js](https://threejs.org) — dunia kartun prosedural (tanpa fi
 
 - **Bintang** yang dikumpulkan masuk dompet (disimpan di browser). Ada **13 skin**: 8 dibeli dengan harga bertahap (⭐ 150–2.200), 5 hanya terbuka lewat Level Bolu (Blueberry Lv 5, Matcha Lv 10, Galaksi Lv 15, Juara Lv 20, Legenda Lv 30). Ada juga **10 jejak** (emoji yang beterbangan di belakang Bolu), sebagian dibeli dan sebagian dari level. Semua bisa dicoba dulu sebelum dibeli. Tidak ada pembelian dengan uang sungguhan dan tidak ada undian.
 - **Power-up** di jalan: 🧲 Magnet (bintang tertarik), 🛡️ Perisai (kebal 1× tabrakan), ✨ Bintang ×2.
+  - ☁️ **Sepatu Awan**: Bolu memakai sepatu wool/gulali, lompat lebih tinggi dan bisa lompat lagi di udara (lompat ganda).
+  - 🚀 **Roket**: roket di punggung Bolu, terbang di atas rintangan (kebal), bintang ikut tersedot; di akhir mendarat pelan lalu kebal sebentar.
+- **Pemakan Kue** 🍰: monster kotak ungu **tanpa wajah** datang dari depan di satu jalur dan berlari ke arah Bolu. Hindari dengan pindah jalur, lompat tinggi (Sepatu Awan) atau terbang (Roket); perisai juga menahannya. Muncul setelah ±12 detik, tidak pernah bersamaan dengan rintangan, dan baris rintangan baru ditahan selama ia berlari, jadi selalu ada jalur aman.
 - **Upgrade** memperpanjang durasi tiap power-up (5 level, ⭐ 100–800).
 
 ## Progres jangka panjang (`progress.js`)
