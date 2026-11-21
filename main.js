@@ -447,6 +447,14 @@ function togglePause() {
     state.mode = 'play'; show(ui.pause, false); last = performance.now(); music.resume();
   }
 }
+// Kembali ke layar awal dari jeda / game over: dunia dibersihkan, musik berhenti, kamera tetap menyala.
+function goHome() {
+  if (state.mode !== 'pause' && state.mode !== 'over') return;
+  ui.pauseMsg.hidden = true;
+  resetRun(); state.mode = 'start'; music.stop(.2); music.paused = false;
+  show(ui.pause, false); show(ui.over, false); show(ui.hud, false); show(ui.calib, false); show(ui.start, true);
+  renderProgress();
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.mode === 'play') togglePause(); });
 
 // ---------------------------------------------------------------------------
@@ -817,3 +825,6 @@ $('btn-start').addEventListener('click', async () => {
 $('btn-keys').addEventListener('click', () => { unlock(); input.source = 'keyboard'; show(ui.start, false); beginPlay(); });
 $('btn-retry').addEventListener('click', () => { unlock(); beginPlay(); });
 $('btn-resume').addEventListener('click', togglePause);
+$('btn-pause').addEventListener('click', () => { if (state.mode === 'play') togglePause(); });
+$('btn-home-pause').addEventListener('click', goHome);
+$('btn-home-over').addEventListener('click', goHome);
