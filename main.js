@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sfx, unlock, setMuted, isMuted, music } from './audio.js';
+import { CAM_VIDEO, lowLightTune, LightMeter, DARK_HINT_ID, DIM_HINT_ID } from './cam-light.js';
 import { createBolu } from './bolu.js';
 import { curve, curved } from './look.js';
 import { SKY_HORIZON, addSky, addGround, makeScenery, makeClouds, makeObstacles, makeCoins, makeDust, makePowerUps, makeCloudBoots, makeJetpack, makeCakeEaters, makeShieldBubble } from './world.js';
@@ -210,6 +211,19 @@ addEventListener('touchend', (e) => {
 // Kamera + MediaPipe Pose
 // ---------------------------------------------------------------------------
 let landmarker = null, lastVideoTime = -1;
+let meter = null;
+// Pose input is always a small frame (720p capture would otherwise cost far more), brightened when the room is dark.
+const poseSrc = document.createElement('canvas'); poseSrc.width = 320; poseSrc.height = 240;
+const poseSrcCtx = poseSrc.getContext('2d');
+function poseFrame() {
+  const v = ui.video, w = 320, h = Math.round(320 * (v.videoHeight || 480) / (v.videoWidth || 640));
+  if (poseSrc.width !== w || poseSrc.height !== h) { poseSrc.width = w; poseSrc.height = h; }
+  const g = meter ? meter.gain : 1;
+  if ('filter' in poseSrcCtx) poseSrcCtx.filter = g > 1.06 ? `brightness(${g.toFixed(2)}) contrast(1.08)` : 'none';
+  poseSrcCtx.drawImage(v, 0, 0, w, h);
+  return poseSrc;
+}
+function lightHint() { return !meter ? '' : meter.level === 'dark' ? DARK_HINT_ID : meter.level === 'dim' ? DIM_HINT_ID : ''; }
 const pose = { track: null, lostSince: 0, others: 0, ok: false, midX: .5, shoulderY: .5, sw: .2, handsUp: false, baseX: .5, baseY: .5, baseSW: .2, samples: [], armed: true, noDuckUntil: 0, jumpFlash: 0 };
 const pctx = ui.poseCanvas.getContext('2d');
 
@@ -222,8 +236,10 @@ async function startCamera() {
     runningMode: 'VIDEO', numPoses: 3, // deteksi beberapa orang, lalu kunci ke pemain (lihat trackPlayer)
   });
   ui.camStatus.textContent = 'izinkan kamera ya…';
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+  const stream = await navigator.mediaDevices.getUserMedia({ video: CAM_VIDEO, audio: false });
   ui.video.srcObject = stream; await ui.video.play();
+  lowLightTune(stream.getVideoTracks()[0]).catch(() => {});
+  meter = new LightMeter(ui.video);
   ui.poseCanvas.width = ui.video.videoWidth || 640; ui.poseCanvas.height = ui.video.videoHeight || 480;
   ui.camStatus.textContent = 'kamera aktif'; input.source = 'pose';
 }
@@ -295,7 +311,8 @@ function drawSkeleton(lm, color, width, dots) {
 function readPose(now) {
   if (!landmarker || ui.video.readyState < 2 || ui.video.currentTime === lastVideoTime) return;
   lastVideoTime = ui.video.currentTime;
-  const res = landmarker.detectForVideo(ui.video, now);
+  if (meter) meter.sample(now);
+  const res = landmarker.detectForVideo(poseFrame(), now);
   const all = res.landmarks || [];
   const lm = processFrame(all, now);
   pctx.clearRect(0, 0, ui.poseCanvas.width, ui.poseCanvas.height);
@@ -333,6 +350,8 @@ function applyPose(now) {
   // posisi netral pelan-pelan menyesuaikan kalau pemain bergeser maju/mundur
   if (Math.abs(up) < jumpT * .5) pose.baseY += (pose.shoulderY - pose.baseY) * .01;
 
+  const lhs = lightHint();
+  if (lhs && meter.level === 'dark') { ui.camStatus.textContent = lhs; return; }
   ui.camStatus.textContent = jumped ? 'lompat! 🦘' : input.duck ? 'merunduk 🙇' : pose.handsUp ? 'tangan ke atas 🙌' : ['condong kiri ⬅️', 'tegak 🙂', 'condong kanan ➡️'][input.lane];
 }
 
@@ -370,7 +389,8 @@ function tickCalib(now) {
   const n = Math.max(0, Math.ceil(3 - t));
   if (ui.calibCount.textContent !== String(n)) { ui.calibCount.textContent = n; sfx.tick(); }
   ui.calibBar.style.width = `${Math.min(100, t / 3 * 100)}%`;
-  ui.calibHint.textContent = !pose.ok ? 'Berdiri di depan kamera, kepala sampai pinggang terlihat.' : pose.others ? 'Ada orang lain terlihat — Bolu mengunci yang paling dekat & di tengah 👍' : 'Mantap, Bolu lihat kamu! 👍';
+  const lh = lightHint();
+  ui.calibHint.textContent = (lh ? lh + ' ' : '') + (!pose.ok ? 'Berdiri di depan kamera, kepala sampai pinggang terlihat.' : pose.others ? 'Ada orang lain terlihat — Bolu mengunci yang paling dekat & di tengah 👍' : 'Mantap, Bolu lihat kamu! 👍');
   if (t >= 3) {
     if (pose.samples.length > 10) {
       const k = pose.samples.length, avg = (i) => pose.samples.reduce((s, p) => s + p[i], 0) / k;
