@@ -51,7 +51,7 @@ def('bangau-kanan', 'Bangau: angkat kaki kanan', 3, [180, 180], [96, 96, 20, 80]
 def('kuda-kuda', 'Kuda-kuda lebar', 3, [130, 40], [125, 95]);
 def('jongkok', 'Jongkok', 3, [145, 145], [155, 90]);
 def('bintang', 'Bintang!', 3, [-135, -135, -45, -45], [120, 120]);
-def('pesawat', 'Pesawat terbang', 3, [180, 180], [115, 115]);
+def('pesawat', 'Pesawat terbang', 3, [180, 180], [145, 145]);
 def('pohon-kiri', 'Pohon: kaki kiri naik', 3, [-100, -100, -80, -80], [160, 100, 84, 84]);
 def('pohon-kanan', 'Pohon: kaki kanan naik', 3, [-100, -100, -80, -80], [96, 96, 20, 80]);
 export const POSES = poses;
@@ -133,13 +133,13 @@ export function segScore(err, kind, tolScale = 1) {
  * Cocokkan landmark pemain dengan pose target.
  * Mengembalikan {score 0..100, unseen, visibleFrac, segs:{seg:{score,err,state,target,actual}}}.
  * Hanya segmen yang didefinisikan pose yang dihitung; segmen tak terlihat diabaikan (state 'hidden').
- * Bila < 60% bobot terlihat, score = 0 dan unseen = true.
+ * Bila < 45% bobot terlihat, score = 0 dan unseen = true.
  */
 export function matchPose(pose, lm, opts = {}) {
   const aspect = opts.aspect ?? ASPECT, tolScale = opts.tolScale ?? 1;
   const actual = measure(lm, aspect);
   const segs = {};
-  let wSum = 0, wAll = 0, sSum = 0;
+  let wSum = 0, wAll = 0, sSum = 0, minS = 100;
   for (const s of SEGS) {
     const target = pose.ang[s];
     if (target === undefined) continue;
@@ -149,11 +149,11 @@ export function matchPose(pose, lm, opts = {}) {
     const err = angDiff(actual[s], target);
     const sc = segScore(err, s === 'torso' ? 'torso' : 'limb', tolScale);
     segs[s] = { score: sc, err, state: sc >= OK_SEG ? 'ok' : sc >= NEAR_SEG ? 'near' : 'bad', target, actual: actual[s] };
-    wSum += w; sSum += w * sc;
+    wSum += w; sSum += w * sc; minS = Math.min(minS, sc);
   }
   const visibleFrac = wAll ? wSum / wAll : 0;
-  const unseen = visibleFrac < 0.6;
-  return { score: unseen ? 0 : sSum / wSum, unseen, visibleFrac, segs, actual };
+  const unseen = visibleFrac < 0.45;
+  return { score: unseen ? 0 : 0.7 * (sSum / wSum) + 0.3 * minS, unseen, visibleFrac, segs, actual };
 }
 
 /** Cek kalibrasi: seluruh badan terlihat + jarak pas. */
