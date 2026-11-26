@@ -168,23 +168,23 @@ const SEG_PTS = { lua: ['ls', 'le'], lla: ['le', 'lw'], rua: ['rs', 're'], rla: 
 
 function scaled(P, H) { const o = {}; for (const k in P) o[k] = [P[k][0] * H, P[k][1] * H]; return o; }
 function drawTarget(pose, H, W) {
-  const P = scaled(buildFigure(pose.ang, { cx: W / H / 2, cy: 0.56, scale: 0.78 }), H);
+  const P = scaled(buildFigure(pose.ang, { cx: W / H / 2, cy: 0.63, scale: 0.66 }), H);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const col = 'rgba(91,91,214,.30)', edge = 'rgba(91,91,214,.75)';
   for (const [c, wd] of [[edge, 0.082], [col, 0.066]]) {
     ctx.fillStyle = c;
-    for (const s in SEG_PTS) if (s in pose.ang || true) strokeSeg(P, SEG_PTS[s][0], SEG_PTS[s][1], wd * H * 0.78, c);
+    for (const s in SEG_PTS) if (s in pose.ang || true) strokeSeg(P, SEG_PTS[s][0], SEG_PTS[s][1], wd * H * 0.66, c);
     strokeSeg(P, 'hip', 'sMid', wd * H * 2.0, c); // badan
-    ctx.beginPath(); ctx.arc(P.head[0], P.head[1], 0.075 * H * 0.78, 0, Math.PI * 2); ctx.fill(); // kepala polos: tanpa wajah
+    ctx.beginPath(); ctx.arc(P.head[0], P.head[1], 0.075 * H * 0.66, 0, Math.PI * 2); ctx.fill(); // kepala polos: tanpa wajah
   }
   // segmen yang dinilai diberi penanda tebal supaya jelas bagian mana yang penting
-  for (const s in SEG_PTS) if (pose.ang[s] !== undefined) strokeSeg(P, SEG_PTS[s][0], SEG_PTS[s][1], 0.07 * H * 0.78, 'rgba(91,91,214,.55)');
+  for (const s in SEG_PTS) if (pose.ang[s] !== undefined) strokeSeg(P, SEG_PTS[s][0], SEG_PTS[s][1], 0.07 * H * 0.66, 'rgba(91,91,214,.55)');
   return P;
 }
 function drawPlayer(m, H, W) {
   if (!m) return;
   const act = {}; for (const s of SEGS) act[s] = m.actual[s] ?? DEFAULT[s];
-  const P = scaled(buildFigure(act, { cx: W / H / 2, cy: 0.56, scale: 0.78 }), H);
+  const P = scaled(buildFigure(act, { cx: W / H / 2, cy: 0.63, scale: 0.66 }), H);
   ctx.lineCap = 'round'; const w = Math.max(5, H * 0.017);
   for (const s in SEG_PTS) {
     const r = m.segs[s]; if (m.actual[s] === null) continue;
@@ -198,7 +198,7 @@ function draw() {
   const W = ui.stage.width, H = ui.stage.height;
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#bdeeff'); g.addColorStop(1, '#fff4d6');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#ffe08a'; ctx.fillRect(0, H * 0.9, W, H * 0.1);
+  ctx.fillStyle = '#ffe08a'; ctx.fillRect(0, H * 0.94, W, H * 0.06);
   if (!state.pose || state.mode === 'menu' || state.mode === 'summary' || state.mode === 'calib') return;
   drawTarget(state.pose, H, W);
   if (state.match && !state.match.unseen) drawPlayer(state.match, H, W);
