@@ -87,3 +87,10 @@ test('skor selalu dalam 0..100 dan measure tahan landmark kosong', () => {
   assert.equal(measure(null).torso, null);
   assert.equal(matchPose(POSES[0], null).score, 0);
 });
+
+test('tiap pose punya tanda sudut unik dan pose pinggang/kuda-kuda tidak menyatukan tangan', () => {
+  const sig = (p) => JSON.stringify(p.ang);
+  assert.equal(new Set(POSES.map(sig)).size, POSES.length);
+  const gap = (p) => Math.abs(synthLandmarks(p)[15].x - synthLandmarks(p)[16].x);
+  for (const id of ['pinggang', 'kuda-kuda']) assert.ok(gap(POSES.find((p) => p.id === id)) > 0.14, id);
+});

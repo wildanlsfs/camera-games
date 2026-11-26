@@ -29,7 +29,7 @@ function def(id, name, level, a, l, lean) {
 // Level 1: lengan saja
 def('tangan-atas', 'Tangan di atas!', 1, [-100, -100]);
 def('huruf-t', 'Bentuk huruf T', 1, [180, 180]);
-def('pinggang', 'Tangan di pinggang', 1, [130, 40]);
+def('pinggang', 'Tangan di pinggang', 1, [140, 70]); // siku keluar, tangan di pinggul
 def('kiri-naik', 'Angkat tangan kiri', 1, [-100, -100, 85, 85]);
 def('kanan-naik', 'Angkat tangan kanan', 1, [95, 95, -80, -80]);
 def('peluk', 'Peluk badanmu', 1, [100, 10]);
@@ -42,13 +42,13 @@ def('condong-kanan', 'Condong ke kanan', 2, [-68, -68, -68, -68], null, 22);
 def('atas-bawah', 'Kiri atas, kanan bawah', 2, [-135, -135, 45, 45]);
 def('bawah-atas', 'Kiri bawah, kanan atas', 2, [135, 135, -45, -45]);
 def('huruf-y', 'Bentuk huruf Y', 2, [-135, -135, -45, -45]);
-def('silang-x', 'Silang X di dada', 2, [100, -35]);
+def('silang-x', 'Tangan di dada', 2, [105, -40]); // siku keluar, lengan bawah naik ke dada
 def('tangan-kepala', 'Tangan di kepala', 2, [180, -80]);
 def('siku-siku', 'Kiri atas, kanan lurus', 2, [-100, -100, 0, 0]);
 // Level 3: kaki
 def('bangau-kiri', 'Bangau: angkat kaki kiri', 3, [180, 180], [160, 100, 84, 84]);
 def('bangau-kanan', 'Bangau: angkat kaki kanan', 3, [180, 180], [96, 96, 20, 80]);
-def('kuda-kuda', 'Kuda-kuda lebar', 3, [130, 40], [125, 95]);
+def('kuda-kuda', 'Kuda-kuda lebar', 3, [140, 70], [125, 95]);
 def('jongkok', 'Jongkok', 3, [145, 145], [155, 90]);
 def('bintang', 'Bintang!', 3, [-135, -135, -45, -45], [120, 120]);
 def('pesawat', 'Pesawat terbang', 3, [180, 180], [145, 145]);
