@@ -196,8 +196,8 @@ function resolveActive(w, forced) {
     toast(r.outcome === 'half' ? 'Satu lagi ya!' : 'Ups, menabrak!');
     if (r.lifeLost) { ui.lives.classList.remove('lose'); void ui.lives.offsetWidth; ui.lives.classList.add('lose'); }
   }
-  results.forEach((x, i) => { if (r.gains[i] > 0) floatText('+' + r.gains[i], zoneX(i), H * 0.5, '#ffe066'); });
-  if (r.outcome === 'full' && r.mult >= 2) floatText('Combo x' + r.mult, W / 2, H * 0.62, '#7ff0b0', 0.05);
+  results.forEach((x, i) => { if (r.gains[i] > 0) floatText('+' + r.gains[i], zoneX(i), H * 0.62, '#ffe066'); });
+  if (r.outcome === 'full' && r.mult >= 2) floatText('Combo x' + r.mult, W / 2, H * 0.74, '#7ff0b0', 0.05);
   if (state.lives <= 0 && state.variant !== 'senam') state.over = true;
   if (state.over || state.resolved >= WAVE_SIZE) { state.mode = 'ending'; endAt = performance.now() + 1100; }
   updateHud(true);
@@ -419,17 +419,19 @@ addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'm') ui.btnMute.click();
 });
 
+/** Debug: pastikan dinding berikutnya sudah muncul (maju-cepat melewati jeda). */
+function ensureWall() { const w = nextWall(); if (!w) return null; if (!w.spawned) { state.rt = Math.max(state.rt, w.spawnAt); w.spawned = true; } return w; }
 const debugApi = {
   state, fx, POSES, matchPose, measure, synthLandmarks, tracker,
   /** landmark satu orang (1P) atau daftar orang [kiri, kanan] (2P). null = lepas. */
   injectPose(x) { injected = !x ? null : Array.isArray(x[0]) ? x : [x]; if (!x) tracker.reset(); },
   start(variant = 'klasik', n = 1, level = 1) { state.variant = variant; state.nPlayers = n; state.source = 'demo'; tracker.setPlayers(n); newGame(level); },
-  skipWall() { const w = activeWall(); if (state.mode === 'play' && w) resolveActive(w, 'ok'); },
-  failWall() { const w = activeWall(); if (state.mode === 'play' && w) resolveActive(w, 'miss'); },
-  nearWall(sec = 0.7) { const w = activeWall(); if (w) state.rt = Math.max(state.rt, w.arriveAt - sec); },
-  finish() { while (state.mode === 'play' && activeWall()) resolveActive(activeWall(), 'ok'); },
+  skipWall() { const w = ensureWall(); if (state.mode === 'play' && w) resolveActive(w, 'ok'); },
+  failWall() { const w = ensureWall(); if (state.mode === 'play' && w) resolveActive(w, 'miss'); },
+  nearWall(sec = 0.7) { const w = ensureWall(); if (w) state.rt = Math.max(state.rt, w.arriveAt - sec); },
+  finish() { while (state.mode === 'play' && ensureWall()) resolveActive(ensureWall(), 'ok'); },
   async cam() { await openStream(); },
-  calib(n = 1) { state.variant = 'klasik'; state.nPlayers = n; state.source = 'pose'; tracker.setPlayers(n); state.mode = 'calib'; calibHold = 0; showScreen('calib'); },
+  calib(n = 1) { ui.calibTitle.textContent = n === 2 ? 'Berdiri berdampingan di depan kamera' : 'Berdiri di depan kamera'; state.variant = 'klasik'; state.nPlayers = n; state.source = 'pose'; tracker.setPlayers(n); state.mode = 'calib'; calibHold = 0; showScreen('calib'); },
   gallery(p = 0) { galleryPage = p; state.mode = 'gallery'; for (const k of ['menu', 'calib', 'summary']) ui[k].hidden = true; ui.hud.hidden = true; },
   get holePoses() { const w = nextWall(); return w ? w.poses : null; },
   get wall() { return activeWall() || null; },

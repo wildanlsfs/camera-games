@@ -6,7 +6,7 @@ export const WAVE_SIZE = 10, MAX_LIVES = 3, MAX_COMBO = 5;
 export const WINDOW_SEC = 0.25;                       // jendela penilaian: skor terbaik di 0,25 dtk terakhir sebelum dinding sampai
 export const MATCH = { klasik: 68, senam: 58 };       // ambang cocok
 export const PERFECT = 88;                            // ambang "Sempurna"
-export const Z_FAR = 12;                              // jarak awal dinding (1 = sampai di layar)
+export const Z_FAR = 9;                               // jarak awal dinding (1 = sampai di layar)
 
 /** Skala dinding 0..1 menurut progres waktu p (perspektif: lambat di jauh, cepat saat dekat). */
 export const wallScale = (p) => 1 / (Z_FAR - Math.min(1, Math.max(0, p)) * (Z_FAR - 1));

@@ -61,9 +61,9 @@ test('bintang: 9+/10 = 3, 7 = 2, 5 = 1, kurang = 0', () => {
   assert.deepEqual([10, 9, 8, 7, 6, 5, 4, 0].map((n) => starsFor(n)), [3, 3, 2, 2, 1, 1, 0, 0]);
 });
 test('perspektif: dinding membesar monoton dari kecil ke layar penuh', () => {
-  assert.ok(wallScale(0) < 0.1); assert.equal(wallScale(1), 1);
+  assert.ok(wallScale(0) < 0.12); assert.equal(wallScale(1), 1);
   let prev = 0; for (let p = 0; p <= 1; p += 0.05) { const s = wallScale(p); assert.ok(s > prev); prev = s; }
-  assert.ok(wallScale(0.5) < 0.2, 'lambat di jauh, cepat di dekat');
+  assert.ok(wallScale(0.5) < 0.26, 'lambat di jauh, cepat di dekat');
 });
 test('level: kecepatan naik, pose bertambah (L1 lengan, L2 +miring, L3 +kaki), dinding ganda di level tinggi', () => {
   assert.equal(levelConfig(1).travel, 4);
