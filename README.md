@@ -13,7 +13,10 @@ Kamera butuh localhost atau https. Mode "Coba tanpa kamera" memakai tombol Lewat
 
 ## Pustaka pose (25)
 Level 1 (lengan): Tangan di atas, Huruf T, Tangan di pinggang, Angkat tangan kiri, Angkat tangan kanan, Peluk badanmu, Rentangkan tangan kiri, Rentangkan tangan kanan, Tangan serong ke bawah.
-Level 2 (lengan + badan): Condong kiri, Condong kanan, Kiri atas kanan bawah, Kiri bawah kanan atas, Huruf Y, Silang X, Tangan di kepala, Kiri atas kanan lurus.
+Level 2 (lengan + badan): Condong kiri, Condong kanan, Kiri atas kanan bawah, Kiri bawah kanan atas, Huruf Y, Tangan di dada, Tangan di kepala, Kiri atas kanan lurus.
 Level 3 (kaki): Bangau kiri, Bangau kanan, Kuda-kuda lebar, Jongkok, Bintang, Pesawat terbang, Pohon kiri, Pohon kanan.
 
 Pose didefinisikan sebagai sudut segmen (`pose-lib.js`), bukan piksel, jadi tidak tergantung jarak atau tinggi pemain.
+
+## Tampilan
+Video kamera pemain (cermin, sedikit diredupkan, tetap mentah) memenuhi layar; kerangka pemain di atasnya; target = karakter blok tanpa wajah transparan dengan lingkaran/panah petunjuk. Cincin Tahan, hitung 3-2-1, efek terkunci/gagal, bintang 1-3 per ronde. Galeri semua pose: `?debug&gallery=0` (0..2, atau panah kiri/kanan).

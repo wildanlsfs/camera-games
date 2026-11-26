@@ -41,9 +41,9 @@ html, body { margin:0; height:100%; overflow:hidden; color:#fff; font-family:'Fr
 #lives svg { width:32px; height:32px; } #lives .full { fill:#ff4b6e; stroke:#fff; stroke-width:2.5; } #lives .empty { fill:rgba(255,255,255,.18); stroke:rgba(255,255,255,.5); stroke-width:2.5; }
 #lives.lose { animation: shakeX .4s; }
 @keyframes shakeX { 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
-.senam-tag { font-size:22px; font-weight:700; padding:0 8px; }
+.senam-tag { white-space:nowrap; font-size:22px; font-weight:700; padding:0 8px; }
 .btnrow { display:flex; gap:10px; }
-#toast { position:absolute; left:0; right:0; top:19%; text-align:center; font-size:clamp(44px,9vw,120px); font-weight:700; color:#fff; -webkit-text-stroke:2px rgba(29,27,74,.9); paint-order:stroke fill; text-shadow:0 6px 0 rgba(29,27,74,.85); opacity:0; }
+#toast { position:absolute; left:0; right:0; top:30%; text-align:center; font-size:clamp(40px,7vw,92px); font-weight:700; color:#fff; -webkit-text-stroke:2px rgba(29,27,74,.9); paint-order:stroke fill; text-shadow:0 6px 0 rgba(29,27,74,.85); opacity:0; }
 #toast.show { animation: pop .9s cubic-bezier(.3,1.4,.5,1); }
 @keyframes pop { 0%{opacity:0;transform:scale(.5)} 22%{opacity:1;transform:scale(1.12)} 75%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:translateY(-20px)} }
 #hint { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); max-width:92vw; text-align:center; font-size:clamp(20px,2.6vw,30px); font-weight:600; background:var(--card); border:3px solid rgba(255,255,255,.9); border-radius:999px; padding:6px 24px; }
@@ -80,5 +80,7 @@ button.alt { background:#1fb868; } button.ghost { background:rgba(255,255,255,.9
 .stars svg.on path { fill:var(--gold); stroke:#fff; } .stars svg.on { animation: starIn .6s cubic-bezier(.3,1.7,.5,1) both; filter:drop-shadow(0 5px 0 rgba(0,0,0,.35)); }
 @keyframes starIn { 0%{transform:scale(0) rotate(-80deg)} 100%{transform:none} }
 .record { font-size:30px; font-weight:700; color:var(--ink); background:var(--gold); border:4px solid #fff; border-radius:999px; padding:2px 26px; animation: bump .5s cubic-bezier(.3,1.6,.5,1); }
-@media (max-width:760px){ .top{ grid-template-columns:1fr auto; } .center{ grid-column:1 / -1; grid-row:2; } .badge{ width:56px; height:62px; } .badge b{ font-size:26px; } .stats{ grid-template-columns:repeat(2,minmax(110px,170px)); } }
+@media (max-width:760px){ .right{ flex-direction:row; flex-wrap:wrap; justify-content:flex-end; gap:6px; } #lives svg{ width:24px; height:24px; } .senam-tag{ font-size:16px; } .top{ grid-template-columns:1fr auto; } .center{ grid-column:1 / -1; grid-row:2; } .badge{ width:56px; height:62px; } .badge b{ font-size:26px; } .stats{ grid-template-columns:repeat(2,minmax(110px,170px)); } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
+
+.card h2 { font-size:clamp(28px,4vw,44px); }

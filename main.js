@@ -316,7 +316,7 @@ function drawOuts() {
 }
 function drawRing() {
   if (state.mode !== 'play') return;
-  const { cx } = figAnchor(), H = ui.stage.height, k = FIG_K(), cy = H * 0.9, r = H * 0.055;
+  const H = ui.stage.height, W = ui.stage.width, cx = Math.min(W - H * 0.12, W / 2 + H * 0.5), cy = H * 0.66, r = H * 0.06;
   const f = Math.min(1, state.hold / HOLD_SEC), sc = state.match && !state.match.unseen ? state.match.score / 100 : 0;
   const x = cx, y = cy;
   ctx.save(); ctx.lineCap = 'round';
@@ -324,9 +324,8 @@ function drawRing() {
   ctx.lineWidth = r * 0.28; ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
   ctx.lineWidth = r * 0.1; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(x, y, r * 1.2, -Math.PI / 2, -Math.PI / 2 + sc * Math.PI * 2); ctx.stroke(); // kemiripan
   if (f > 0) { ctx.lineWidth = r * 0.28; ctx.strokeStyle = f >= 1 ? '#ffe066' : '#2fd27a'; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke(); }
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${r * 0.8}px 'Arial Rounded MT Bold','Trebuchet MS',sans-serif`;
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${r * (f > 0.02 ? 0.5 : 0.8)}px 'Arial Rounded MT Bold','Trebuchet MS',sans-serif`;
   ctx.fillText(f > 0.02 ? 'Tahan' : Math.round(sc * 100) + '%', x, y + (f > 0.02 ? 0 : 2)); ctx.restore();
-  if (f > 0.02) { ctx.font = `700 ${r * 0.5}px sans-serif`; }
 }
 function drawReady() {
   const el = (performance.now() - readyAt) / 1000, step = Math.min(3, Math.floor(el / 0.8)), u = (el % 0.8) / 0.8;
