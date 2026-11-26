@@ -18,7 +18,31 @@ function tone(freq, dur, when = 0, type = 'sine', vol = 0.05, to = 0) {
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
   } catch (_) {}
 }
+function swell(f0, f1, dur, vol = 0.02, type = 'sine') {
+  if (muted) return;
+  try {
+    const c = node(), t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.92); g.gain.linearRampToValueAtTime(0, t + dur + 0.05);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.08);
+  } catch (_) {}
+}
+function noise(dur, vol, when = 0, lp = 1500) {
+  if (muted) return;
+  try {
+    const c = node(), n = Math.max(1, Math.floor(c.sampleRate * dur)), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + when;
+    s.buffer = buf; f.type = 'lowpass'; f.frequency.value = lp; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t);
+  } catch (_) {}
+}
 export const sfx = {
+  approach(dur = 3) { swell(130, 480, dur, 0.02); swell(200, 760, dur, 0.01, 'triangle'); },   // whoosh dinding mendekat, nada naik
+  smash(combo = 1) { const b = 440 + Math.min(combo, 5) * 40; noise(0.28, 0.06, 0, 2600); tone(120, 0.22, 0, 'sine', 0.07, 60); tone(b, 0.12, 0.02); tone(b * 1.25, 0.14, 0.08); },
+  perfect(combo = 1) { sfx.smash(combo); tone(1320, 0.18, 0.16, 'sine', 0.03); tone(1760, 0.24, 0.24, 'sine', 0.025); },
+  crash() { noise(0.34, 0.05, 0, 700); tone(170, 0.3, 0, 'triangle', 0.05, 70); tone(110, 0.3, 0.04, 'sine', 0.05, 55); },
+  team() { tone(784, 0.14, 0.1, 'sine', 0.035); tone(988, 0.2, 0.18, 'sine', 0.035); },
   lock(combo = 1) {
     const b = 520 + Math.min(combo, 5) * 40;
     tone(130, 0.16, 0, 'sine', 0.07, 70);            // dentuman lembut

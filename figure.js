@@ -114,3 +114,18 @@ export function drawGallery(g, W, H, page, t = 0) {
     g.font = `${Math.round(ch * 0.05)}px monospace`; g.fillStyle = '#aab'; g.fillText(`${p.id}  L${p.level}`, x + cw / 2, y + ch - 12);
   });
 }
+
+/** Siluet satu warna (untuk lubang dinding). grow = penebalan di semua sisi (piksel). */
+export function drawSilhouette(g, P, k, grow, color) {
+  const aw = 0.078 * k + 2 * grow, lw = 0.095 * k + 2 * grow, tw = 0.30 * k + 2 * grow;
+  const lean = Math.atan2(P.sMid[0] - P.hip[0], P.hip[1] - P.sMid[1]);
+  const up = [Math.sin(lean), -Math.cos(lean)];
+  const headC = [P.sMid[0] + up[0] * 0.17 * k, P.sMid[1] + up[1] * 0.17 * k];
+  g.fillStyle = color;
+  const leg = (h, kn, an, side) => { limb(g, h, kn, lw, grow); limb(g, kn, an, lw * 0.96, grow); circ(g, kn, lw / 2); box(g, [an[0] + side * 0.015 * k, an[1] + 0.01 * k], 0.15 * k + 2 * grow, 0.075 * k + 2 * grow, 0, 0.03 * k + grow); };
+  const arm = (s, el, wr) => { limb(g, s, el, aw, grow); limb(g, el, wr, aw * 0.96, grow); circ(g, s, aw * 0.62 + grow * 0.2); circ(g, el, aw / 2); circ(g, wr, 0.058 * k + grow); };
+  leg(P.lh, P.lk, P.la, -1); leg(P.rh, P.rk, P.ra, 1);
+  limb(g, P.hip, P.sMid, tw, 0.045 * k + grow);
+  box(g, headC, 0.215 * k + 2 * grow, 0.215 * k + 2 * grow, lean, 0.06 * k + grow);
+  arm(P.ls, P.le, P.lw); arm(P.rs, P.re, P.rw);
+}
