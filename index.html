@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Ikut Pose!</title>
+<meta name="description" content="Tirukan pose di layar dengan badanmu di depan webcam. Seru untuk anak, keluarga, dan senam kelas." />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="cam" hidden><video id="video" playsinline muted></video><div id="cam-status"></div></div>
+
+<div id="hud" hidden>
+  <div class="row">
+    <div class="pill"><small>skor</small><b id="score">0</b></div>
+    <div class="pill"><small>level</small><b id="level">1</b></div>
+    <div class="pill"><small>pose</small><b id="count">1/10</b></div>
+    <div class="pill" id="combo-pill"><small>combo</small><b id="combo">x1</b></div>
+    <div class="pill" id="lives" aria-label="Nyawa"></div>
+    <div class="spacer"></div>
+    <button id="btn-mute" class="round" aria-label="Bisukan suara">🔊</button>
+    <button id="btn-skip" class="round wide" aria-label="Lewati pose">Lewati ⏭</button>
+  </div>
+  <div id="name">&nbsp;</div>
+  <div id="timebar"><i id="timefill"></i></div>
+  <div id="holdbar"><i id="holdfill"></i></div>
+  <div id="toast"></div>
+  <div id="hint"></div>
+</div>
+
+<section id="menu" class="screen">
+  <h1>Ikut Pose!</h1>
+  <p class="sub">Tirukan pose di layar dengan badanmu. Tahan sebentar, pose terkunci!</p>
+  <div class="btns">
+    <button id="go-klasik" class="big">📷 Main (3 nyawa)</button>
+    <button id="go-senam" class="big alt">🤸 Senam santai</button>
+    <button id="go-demo" class="big ghost">Coba tanpa kamera</button>
+  </div>
+  <p class="small">Rekor terbaik: <b id="best">0</b></p>
+  <p class="small" id="menu-msg"></p>
+</section>
+
+<section id="calib" class="screen" hidden>
+  <h2>Berdiri di depan kamera</h2>
+  <p class="sub" id="calib-hint">Menyiapkan kamera...</p>
+  <p class="sub light" id="calib-light"></p>
+  <div class="btns"><button id="calib-skip" class="big ghost">Lewati</button></div>
+</section>
+
+<section id="summary" class="screen" hidden>
+  <h2 id="sum-title">Selesai!</h2>
+  <div class="stats">
+    <div><small>Skor</small><b id="sum-score">0</b></div>
+    <div><small>Pose terkunci</small><b id="sum-locked">0/10</b></div>
+    <div><small>Combo terbaik</small><b id="sum-combo">x1</b></div>
+    <div><small>Rekor</small><b id="sum-best">0</b></div>
+  </div>
+  <p class="sub" id="sum-note"></p>
+  <div class="btns">
+    <button id="sum-next" class="big">Ronde berikutnya ▶</button>
+    <button id="sum-again" class="big alt">Main lagi</button>
+    <button id="sum-menu" class="big ghost">Menu</button>
+  </div>
+</section>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
