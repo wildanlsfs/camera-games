@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: '/birds/',
+  base: process.env.VITE_BASE || '/birds/',
   build: {
     chunkSizeWarningLimit: 800,
     rollupOptions: {
@@ -18,3 +18,4 @@ export default defineConfig({
     }
   }
 });
+
