@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Ikut Pose: Tembus Dinding!</title>
+<meta name="description" content="Dinding datang, bentuk lubangnya dengan badanmu dan tembus! Main sendiri atau berdua di depan satu webcam." />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<video id="video" playsinline muted hidden></video>
+<canvas id="stage"></canvas>
+
+<div id="hud" hidden>
+  <div class="top">
+    <div class="left">
+      <div class="score"><small id="score-label">SKOR</small><b id="score">0</b></div>
+      <div class="combo" id="combo-pill"><small>COMBO</small><b id="combo">x1</b></div>
+    </div>
+    <div class="center"><div id="meta" class="chip">Level 1 &middot; Dinding 1/10</div></div>
+    <div class="right">
+      <div id="lives" aria-label="Nyawa"></div>
+      <div class="btnrow">
+        <button id="btn-mute" class="round" aria-label="Bisukan suara"></button>
+        <button id="btn-skip" class="round wide" aria-label="Simulasi cocok">Cocok!</button>
+      </div>
+    </div>
+  </div>
+  <div id="zones">
+    <div class="zone" id="zone1"><div class="ps" id="ps1"></div><div class="nm" id="name1"></div></div>
+    <div class="zone" id="zone2"><div class="ps" id="ps2"></div><div class="nm" id="name2"></div></div>
+  </div>
+  <div id="toast"></div>
+  <div id="hint"></div>
+</div>
+
+<section id="menu" class="screen">
+  <h1><span>Tembus</span> <span class="b">Dinding!</span></h1>
+  <p class="sub">Dinding datang. Bentuk lubangnya dengan badanmu sebelum dinding sampai!</p>
+  <div class="btns">
+    <button id="go-1p" class="big">Main 1 pemain</button>
+    <button id="go-2p" class="big alt">Main berdua</button>
+    <button id="go-senam" class="big ghost">Senam santai</button>
+    <button id="go-demo" class="big ghost">Coba tanpa kamera</button>
+  </div>
+  <p class="best">Rekor <b id="best">0</b> &middot; berdua <b id="best2">0</b></p>
+  <p class="small" id="menu-msg"></p>
+</section>
+
+<section id="calib" class="screen clear" hidden>
+  <div class="card">
+    <h2 id="calib-title">Berdiri di depan kamera</h2>
+    <p class="sub" id="calib-hint">Menyiapkan kamera...</p>
+    <p class="sub light" id="calib-light"></p>
+    <div class="btns"><button id="calib-skip" class="big ghost">Lewati</button></div>
+  </div>
+</section>
+
+<section id="summary" class="screen" hidden>
+  <h2 id="sum-title">Selesai!</h2>
+  <div class="stars" id="sum-stars">
+    <svg viewBox="0 0 48 46"><path d="m24 2 6.2 13.6 14.8 1.6-11 10 3.1 14.6L24 34.3 10.9 41.8 14 27.2 3 17.2l14.8-1.6Z"/></svg>
+    <svg viewBox="0 0 48 46"><path d="m24 2 6.2 13.6 14.8 1.6-11 10 3.1 14.6L24 34.3 10.9 41.8 14 27.2 3 17.2l14.8-1.6Z"/></svg>
+    <svg viewBox="0 0 48 46"><path d="m24 2 6.2 13.6 14.8 1.6-11 10 3.1 14.6L24 34.3 10.9 41.8 14 27.2 3 17.2l14.8-1.6Z"/></svg>
+  </div>
+  <div id="sum-record" class="record" hidden>Rekor baru!</div>
+  <div class="stats">
+    <div><small>Skor</small><b id="sum-score">0</b></div>
+    <div><small>Dinding tembus</small><b id="sum-locked">0/10</b></div>
+    <div><small>Combo terbaik</small><b id="sum-combo">x1</b></div>
+    <div><small>Rekor</small><b id="sum-best">0</b></div>
+  </div>
+  <p class="sub" id="sum-pl" hidden></p>
+  <p class="sub" id="sum-note"></p>
+  <div class="btns row">
+    <button id="sum-next" class="big">Level berikutnya</button>
+    <button id="sum-again" class="big alt">Main lagi</button>
+    <button id="sum-menu" class="big ghost">Menu</button>
+  </div>
+</section>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
