@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kamera Games - Main Game Gerak Tubuh di Browser</title>
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>" />
+</head>
+<body>
+  <div class="page-container">
+    <header class="portal-header">
+      <div class="header-content">
+        <div class="badge-tag">🎮 Koleksi Game Gerak Tubuh</div>
+        <h1 class="portal-title">Kamera Games</h1>
+        <p class="portal-subtitle">
+          Mainkan berbagai game 3D interaktif langsung di browser menggunakan gerakan tubuh dan webcam. Tanpa instalasi, ramah anak, dan bebas iklan!
+        </p>
+        <div class="camera-tip">
+          <span class="tip-icon">💡</span>
+          <span class="tip-text"><strong>Tips:</strong> Pastikan pencahayaan ruangan cukup terang dan badan terlihat jelas di layar kamera untuk pelacakan gerakan terbaik.</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="portal-main">
+      <div class="section-heading">
+        <h2>Pilih Game</h2>
+        <span class="game-count" id="game-count">Memuat...</span>
+      </div>
+
+      <div class="games-grid" id="games-grid" role="region" aria-label="Daftar Permainan">
+        <!-- Kartu game dimuat secara dinamis dari games.json -->
+      </div>
+    </main>
+
+    <footer class="portal-footer">
+      <p>Kamera Games &bull; Semua game berjalan lokal di browser via MediaPipe & Three.js / Canvas.</p>
+    </footer>
+  </div>
+
+  <script>
+    // Memuat daftar game secara data-driven dari games.json
+    async function loadGames() {
+      const grid = document.getElementById('games-grid');
+      const countEl = document.getElementById('game-count');
+
+      try {
+        const response = await fetch('./games.json');
+        if (!response.ok) throw new Error('Gagal memuat games.json: ' + response.status);
+        const games = await response.json();
+        renderGames(games);
+      } catch (err) {
+        console.warn('Fallback ke daftar bawaan:', err);
+        // Fallback agar tetap tampil jika dibuka di lingkungan file:// tanpa web server
+        const fallback = [
+          {
+            "name": "birds",
+            "title": "AeroWing 3D",
+            "description": "Simulasi terbang burung 3D dengan kendali kepakan sayap dan gerakan badan via webcam.",
+            "players": "1 Pemain",
+            "camera": "Ya (Webcam)",
+            "path": "./birds/"
+          },
+          {
+            "name": "bolu-lari",
+            "title": "Bolu Lari!",
+            "description": "Game lari 3D ramah anak dengan kendali condong badan dan lompatan di depan webcam.",
+            "players": "1 Pemain",
+            "camera": "Ya (Webcam)",
+            "path": "./bolu-lari/"
+          },
+          {
+            "name": "tebas-buah",
+            "title": "Tebas Buah!",
+            "description": "Game tebas buah ramah anak menggunakan ayunan tangan via webcam atau geser jari/mouse.",
+            "players": "1 Pemain",
+            "camera": "Ya (Webcam / Sentuh / Mouse)",
+            "path": "./tebas-buah/"
+          },
+          {
+            "name": "jagoan-kotak",
+            "title": "Jagoan Kotak",
+            "description": "Game aksi-petualangan 3D balok yang dimainkan dengan jalan di tempat dan condong badan.",
+            "players": "1 Pemain",
+            "camera": "Ya (Webcam / Keyboard / Sentuh)",
+            "path": "./jagoan-kotak/"
+          },
+          {
+            "name": "kart-race-turbo",
+            "title": "Kart Race Turbo",
+            "description": "Balapan gokart 3D arkade dengan gerakan kemudi webcam, mode solo, 2 pemain split-screen, atau Wi-Fi.",
+            "players": "1 - 2 Pemain / Wi-Fi",
+            "camera": "Ya (Webcam / Keyboard / Sentuh)",
+            "path": "./kart-race-turbo/"
+          },
+          {
+            "name": "ikut-pose",
+            "title": "Ikut Pose: Tembus Dinding!",
+            "description": "Mencocokkan siluet pose tubuh pada dinding berjalan sebelum menabrak untuk 1 atau 2 pemain.",
+            "players": "1 - 2 Pemain",
+            "camera": "Ya (Webcam)",
+            "path": "./ikut-pose/"
+          }
+        ];
+        renderGames(fallback);
+      }
+
+      function renderGames(games) {
+        countEl.textContent = games.length + ' Game Tersedia';
+        grid.innerHTML = '';
+
+        games.forEach((game, index) => {
+          const card = document.createElement('article');
+          card.className = 'game-card';
+          card.setAttribute('data-game', game.name);
+
+          // Ikon representatif sederhana berbasis tema tanpa wajah
+          const icons = {
+            'birds': '🦅',
+            'bolu-lari': '🏃',
+            'tebas-buah': '🍉',
+            'jagoan-kotak': '🛡️',
+            'kart-race-turbo': '🏎️',
+            'ikut-pose': '🧍'
+          };
+          const icon = icons[game.name] || '🎮';
+
+          card.innerHTML = `
+            <div class="card-top">
+              <span class="card-icon" aria-hidden="true">${icon}</span>
+              <div class="card-meta">
+                <span class="meta-tag player-tag">👥 ${escapeHtml(game.players)}</span>
+                <span class="meta-tag camera-tag">📷 Kamera: ${escapeHtml(game.camera)}</span>
+              </div>
+            </div>
+            <h3 class="card-title">${escapeHtml(game.title)}</h3>
+            <p class="card-desc">${escapeHtml(game.description)}</p>
+            <div class="card-action">
+              <a href="${escapeHtml(game.path)}" class="play-btn">
+                <span>Main Sekarang</span>
+                <span class="arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadGames);
+  </script>
+</body>
+</html>

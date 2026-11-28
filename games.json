@@ -1,0 +1,50 @@
+[
+  {
+    "name": "birds",
+    "title": "AeroWing 3D",
+    "description": "Simulasi terbang burung 3D dengan kendali kepakan sayap dan gerakan badan via webcam.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./birds/"
+  },
+  {
+    "name": "bolu-lari",
+    "title": "Bolu Lari!",
+    "description": "Game lari 3D ramah anak dengan kendali condong badan dan lompatan di depan webcam.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./bolu-lari/"
+  },
+  {
+    "name": "tebas-buah",
+    "title": "Tebas Buah!",
+    "description": "Game tebas buah ramah anak menggunakan ayunan tangan via webcam atau geser jari/mouse.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam / Sentuh / Mouse)",
+    "path": "./tebas-buah/"
+  },
+  {
+    "name": "jagoan-kotak",
+    "title": "Jagoan Kotak",
+    "description": "Game aksi-petualangan 3D balok yang dimainkan dengan jalan di tempat dan condong badan.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./jagoan-kotak/"
+  },
+  {
+    "name": "kart-race-turbo",
+    "title": "Kart Race Turbo",
+    "description": "Balapan gokart 3D arkade dengan gerakan kemudi webcam, mode solo, 2 pemain split-screen, atau Wi-Fi.",
+    "players": "1 - 2 Pemain / Wi-Fi",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./kart-race-turbo/"
+  },
+  {
+    "name": "ikut-pose",
+    "title": "Ikut Pose: Tembus Dinding!",
+    "description": "Mencocokkan siluet pose tubuh pada dinding berjalan sebelum menabrak untuk 1 atau 2 pemain.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./ikut-pose/"
+  }
+]
