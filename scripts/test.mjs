@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+console.log('🧪 Menjalankan pengujian untuk semua game di monorepo...\n');
+
+const results = [];
+
+// 1. ikut-pose: node --test test/*.test.js
+const ikutPoseDir = path.join(ROOT_DIR, 'games', 'ikut-pose');
+if (fs.existsSync(ikutPoseDir)) {
+  console.log('▶️ [ikut-pose] Menjalankan test unit: node --test test/*.test.js ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.js'], {
+    cwd: ikutPoseDir,
+    stdio: 'inherit',
+    shell: true
+  });
+  results.push({
+    name: 'ikut-pose',
+    command: 'node --test test/*.test.js',
+    exitCode: res.status,
+    passed: res.status === 0
+  });
+  console.log(res.status === 0 ? '✅ [ikut-pose] Semua tes LULUS\n' : '❌ [ikut-pose] Ada tes GAGAL\n');
+}
+
+// 2. kart-race-turbo: node --test tests/*.test.mjs
+const kartDir = path.join(ROOT_DIR, 'games', 'kart-race-turbo');
+if (fs.existsSync(kartDir)) {
+  console.log('▶️ [kart-race-turbo] Menjalankan test suite: node --test tests/*.test.mjs ...');
+  const res = spawnSync('node', ['--test', 'tests/*.test.mjs'], {
+    cwd: kartDir,
+    stdio: 'inherit',
+    shell: true
+  });
+  results.push({
+    name: 'kart-race-turbo',
+    command: 'node --test tests/*.test.mjs',
+    exitCode: res.status,
+    passed: res.status === 0,
+    note: 'Dua tes balance diketahui red/gagal dari sebelumnya (tidak dilonggarkan/diubah)'
+  });
+  console.log(res.status === 0 ? '✅ [kart-race-turbo] Semua tes LULUS\n' : '⚠️ [kart-race-turbo] Tes selesai dengan kegagalan yang diketahui (balance tests)\n');
+}
+
+// 3. birds: cek jika ada pengujian
+const birdsDir = path.join(ROOT_DIR, 'games', 'birds');
+if (fs.existsSync(birdsDir)) {
+  const birdsPkgPath = path.join(birdsDir, 'package.json');
+  let hasTest = false;
+  if (fs.existsSync(birdsPkgPath)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(birdsPkgPath, 'utf-8'));
+      if (pkg.scripts && pkg.scripts.test) hasTest = true;
+    } catch {}
+  }
+
+  if (hasTest) {
+    console.log('▶️ [birds] Menjalankan test ...');
+    const res = spawnSync('npm', ['test'], { cwd: birdsDir, stdio: 'inherit' });
+    results.push({
+      name: 'birds',
+      command: 'npm test',
+      exitCode: res.status,
+      passed: res.status === 0
+    });
+  } else {
+    console.log('ℹ️ [birds] Tidak memiliki script tes di package.json (hanya build typecheck).\n');
+    results.push({
+      name: 'birds',
+      command: '-',
+      exitCode: 0,
+      passed: true,
+      note: 'Tidak ada script test (typecheck dilakukan saat build)'
+    });
+  }
+}
+
+// Ringkasan hasil tes
+console.log('========================================');
+console.log('📋 RINGKASAN HASIL TEST SUITE');
+console.log('========================================');
+let anyFailed = false;
+
+for (const r of results) {
+  const statusStr = r.passed ? '✅ PASS' : '❌ FAIL';
+  console.log(`- ${r.name.padEnd(18)} : ${statusStr} (Exit Code: ${r.exitCode})`);
+  if (r.note) {
+    console.log(`  Catatan: ${r.note}`);
+  }
+  if (!r.passed) anyFailed = true;
+}
+console.log('========================================\n');
+
+if (anyFailed) {
+  console.log('⚠️ Perhatian: Terdapat tes yang gagal (termasuk 2 balance tests di kart-race-turbo yang memang red).');
+  process.exit(1);
+} else {
+  console.log('🎉 Semua tes berhasil lulus!');
+  process.exit(0);
+}
