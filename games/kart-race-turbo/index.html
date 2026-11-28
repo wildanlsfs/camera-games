@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kart Race Turbo!</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./js/vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body data-screen="menu" data-mode="1p">
+  <canvas id="game-canvas" aria-label="3D Kart Race World"></canvas>
+
+  <!-- Split-Screen Center Divider (2P Mode) -->
+  <div id="split-divider" class="hidden" aria-hidden="true"></div>
+
+  <!-- Top Quick Utility Chips -->
+  <header id="top-bar">
+    <div class="top-actions">
+      <button id="btn-auto-gas" class="pill-btn active" type="button" title="Toggle Auto-Gas vs Manual Wheel-Stance">
+        <span class="ico">⚡</span><span class="lbl">Auto-Gas: ON</span>
+      </button>
+      <button id="btn-comfort" class="pill-btn active" type="button" title="Smooth Anti-Nausea Camera">
+        <span class="ico">🌀</span><span class="lbl">Comfort: ON</span>
+      </button>
+      <button id="btn-sound" class="pill-btn" type="button" title="Toggle Sound Effects">
+        <span class="ico">🔊</span><span class="lbl">SFX</span>
+      </button>
+      <button id="btn-menu-return" class="pill-btn hidden" type="button">
+        <span class="ico">🏠</span><span class="lbl">Menu</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Debug Metrics (?debug) -->
+  <aside id="debug-panel" class="hidden" aria-live="polite"></aside>
+
+  <!-- Live Webcam PiP Widget (Bottom-Left like body-runner & jagoan-kotak) -->
+  <div id="webcam-pip" class="webcam-pip">
+    <video id="webcam-video" playsinline muted></video>
+    <canvas id="webcam-overlay" width="240" height="180"></canvas>
+    <div class="pip-footer">
+      <span id="pip-status">📷 Camera Off</span>
+    </div>
+  </div>
+
+  <!-- Race HUD -->
+  <section id="race-hud" class="modal-layer hidden" aria-live="polite">
+    <div id="countdown-banner" class="countdown-banner hidden">3</div>
+    <div id="event-banner" class="event-banner hidden" aria-live="assertive"></div>
+
+    <div class="hud-panels">
+      <!-- Player 1 HUD -->
+      <div id="hud-p1" class="hud-cluster">
+        <div class="pill-row">
+          <svg class="hud-wheel" id="p1-wheel" viewBox="-50 -50 100 100" aria-label="Wheel angle"><circle r="42" fill="#fff" stroke="#2a1a3a" stroke-width="6"/><rect x="-36" y="-5" width="72" height="10" rx="5" fill="#2a1a3a"/><rect x="-5" y="0" width="10" height="38" rx="5" fill="#2a1a3a"/><path d="M0 -42 L-7 -30 L7 -30Z" fill="#ff4d6d"/></svg>
+          <div class="hud-pill rank" id="p1-rank">1st</div>
+          <div class="hud-pill" id="p1-lap">LAP 1/3</div>
+          <div class="hud-pill mango" id="p1-mango">🟠 0/10</div>
+          <div class="hud-pill speed"><span id="p1-speed">0</span> <small>km/h</small></div>
+        </div>
+        <div class="pill-row">
+          <div class="hud-pill item" id="p1-item">📦 No Item</div>
+          <div class="hud-pill gesture" id="p1-pose-pill">DRIVE</div>
+        </div>
+        <div class="energy-bar-wrap">
+          <div class="energy-bar">
+            <div id="p1-turbo-fill" class="energy-fill" style="width:45%"></div>
+            <span class="energy-label">🚀 TURBO <b id="p1-turbo-pct">45%</b> <em id="p1-turbo-hint">· both hands up / Space</em></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Circuit Mini-Map (Shown in 1P / LAN) -->
+      <div id="minimap-card" class="minimap-card">
+        <canvas id="minimap-canvas" width="124" height="124"></canvas>
+      </div>
+
+      <!-- Player 2 HUD (Shown in 2P Split-Screen) -->
+      <div id="hud-p2" class="hud-cluster hidden">
+        <div class="pill-row">
+          <svg class="hud-wheel" id="p2-wheel" viewBox="-50 -50 100 100" aria-label="Wheel angle"><circle r="42" fill="#fff" stroke="#2a1a3a" stroke-width="6"/><rect x="-36" y="-5" width="72" height="10" rx="5" fill="#2a1a3a"/><rect x="-5" y="0" width="10" height="38" rx="5" fill="#2a1a3a"/><path d="M0 -42 L-7 -30 L7 -30Z" fill="#ff4d6d"/></svg>
+          <div class="hud-pill rank" id="p2-rank">2nd</div>
+          <div class="hud-pill" id="p2-lap">LAP 1/3</div>
+          <div class="hud-pill mango" id="p2-mango">🟠 0/10</div>
+          <div class="hud-pill speed"><span id="p2-speed">0</span> <small>km/h</small></div>
+        </div>
+        <div class="pill-row">
+          <div class="hud-pill item" id="p2-item">📦 No Item</div>
+          <div class="hud-pill gesture" id="p2-pose-pill">DRIVE</div>
+        </div>
+        <div class="energy-bar-wrap">
+          <div class="energy-bar">
+            <div id="p2-turbo-fill" class="energy-fill" style="width:45%"></div>
+            <span class="energy-label">🚀 P2 TURBO <b id="p2-turbo-pct">45%</b></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Touch / Quick Action Buttons -->
+    <div id="touch-controls" class="touch-controls">
+      <div id="steer-pad" class="steer-wheel" aria-label="Steering wheel: drag around to turn, up to 90 degrees each way">
+        <svg id="steer-wheel-art" class="wheel-art" viewBox="-50 -50 100 100" aria-hidden="true">
+          <circle r="44" fill="rgba(42,26,58,.35)" stroke="#fff" stroke-width="7"/>
+          <circle r="44" fill="none" stroke="#2a1a3a" stroke-width="2" opacity=".5"/>
+          <rect x="-40" y="-5" width="80" height="10" rx="5" fill="#fff"/>
+          <rect x="-5" y="0" width="10" height="42" rx="5" fill="#fff"/>
+          <circle r="11" fill="#ffd23f" stroke="#fff" stroke-width="3"/>
+          <path d="M0 -44 L-6 -34 L6 -34Z" fill="#ff4d6d"/>
+        </svg>
+        <span id="steer-readout" class="wheel-readout">0&deg;</span>
+      </div>
+      <div class="touch-pad touch-actions">
+        <button type="button" class="touch-btn accent-brake" data-touch="brake">🛑 BRAKE</button>
+        <button type="button" class="touch-btn accent-turbo" data-touch="turbo">🚀 TURBO</button>
+        <button type="button" class="touch-btn accent-attack" data-touch="attack">💥 PUNCH</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Arcade start flow: Mode -> Racer -> Circuit -> Ready (full-screen steps, Back on each) -->
+  <main id="menu-modal" class="wizard" data-step="mode">
+    <header class="wz-head">
+      <button id="wz-back" class="btn-soft wz-back" type="button">&larr; Back</button>
+      <ol id="wz-dots" class="wz-dots" aria-label="Steps">
+        <li data-dot="mode">Mode</li><li data-dot="racer">Racer</li><li data-dot="circuit">Circuit</li><li data-dot="ready">Start</li>
+      </ol>
+    </header>
+
+    <!-- Step 1: Solo or Multiplayer -->
+    <section class="wz-step" data-step="mode" aria-labelledby="wz-t-mode">
+      <div class="comic-logo" aria-label="Kart Race Turbo"><span class="l1">KART RACE</span><span class="l2">TURBO!</span></div>
+      <h1 id="wz-t-mode" class="wz-title">How do you want to play?</h1>
+      <div class="wz-cards wz-cards-2">
+        <button id="wz-mode-solo" class="wz-card wz-item tone-orange" type="button" data-pick="solo">
+          <span class="wz-ico">🏁</span><strong>Play alone</strong><small>You against 3 computer racers</small>
+        </button>
+        <button id="wz-mode-multi" class="wz-card wz-item tone-green" type="button" data-pick="multi">
+          <span class="wz-ico">👥</span><strong>Multiplayer</strong><small>Race with friends</small>
+        </button>
+      </div>
+      <ul class="moves-strip">
+        <li><i>🙌</i><b>Steer</b><span>Turn the wheel</span></li>
+        <li><i>🙇</i><b>Brake</b><span>Pull hands / crouch</span></li>
+        <li><i>🚀</i><b>NOS</b><span>Right hand on button</span></li>
+        <li><i>💥</i><b>Fire</b><span>Left hand on button</span></li>
+      </ul>
+    </section>
+
+    <!-- Step 1b: multiplayer kind -->
+    <section class="wz-step hidden" data-step="multi" aria-labelledby="wz-t-multi">
+      <h1 id="wz-t-multi" class="wz-title">Multiplayer: where are your friends?</h1>
+      <div class="wz-cards wz-cards-2">
+        <button id="wz-multi-screen" class="wz-card wz-item tone-green" type="button" data-pick="2p">
+          <span class="wz-ico">🖥️</span><strong>1 Screen</strong><small>2 players share this device (split screen)</small>
+        </button>
+        <button id="wz-multi-lan" class="wz-card wz-item tone-blue" type="button" data-pick="lan">
+          <span class="wz-ico">📡</span><strong>Wi-Fi</strong><small>Each player on their own device, same network</small>
+        </button>
+      </div>
+    </section>
+
+    <!-- Step 2: racer (the 3D kart on the right is the live preview) -->
+    <section class="wz-step hidden" data-step="racer" aria-labelledby="wz-t-racer">
+      <h1 id="wz-t-racer" class="wz-title">Choose your racer</h1>
+      <div class="wz-split">
+        <div class="wz-left">
+          <div id="wz-racers" class="wz-racers" role="group" aria-label="Racers"></div>
+          <div id="wz-racer-detail" class="wz-detail" aria-live="polite"></div>
+          <button id="wz-racer-next" class="btn-3d orange-btn wz-next wz-item" type="button"><span class="btn-txt"><strong id="wz-racer-next-txt">Next</strong></span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 3: circuit -->
+    <section class="wz-step hidden" data-step="circuit" aria-labelledby="wz-t-circuit">
+      <h1 id="wz-t-circuit" class="wz-title">Choose your circuit</h1>
+      <div id="wz-tracks" class="wz-cards wz-cards-3 wz-tracks" role="group" aria-label="Circuits"></div>
+      <div class="wz-options">
+        <div id="wz-diff-group" class="wz-opt">
+          <span class="wz-opt-label">Computer racers</span>
+          <div class="wz-seg" id="wz-diff" role="group" aria-label="Difficulty">
+            <button type="button" class="wz-seg-btn wz-item" data-diff="santai">Santai</button>
+            <button type="button" class="wz-seg-btn wz-item" data-diff="normal">Normal</button>
+            <button type="button" class="wz-seg-btn wz-item" data-diff="pro">Pro</button>
+          </div>
+        </div>
+        <div class="wz-opt">
+          <span class="wz-opt-label">Laps</span>
+          <div class="wz-seg" id="wz-laps" role="group" aria-label="Laps">
+            <button type="button" class="wz-seg-btn wz-item" data-laps="1">1</button>
+            <button type="button" class="wz-seg-btn wz-item" data-laps="3">3</button>
+            <button type="button" class="wz-seg-btn wz-item" data-laps="5">5</button>
+          </div>
+        </div>
+      </div>
+      <button id="wz-circuit-next" class="btn-3d orange-btn wz-next wz-item" type="button"><span class="btn-txt"><strong>Next</strong></span></button>
+    </section>
+
+    <!-- Step 4: ready -->
+    <section class="wz-step hidden" data-step="ready" aria-labelledby="wz-t-ready">
+      <h1 id="wz-t-ready" class="wz-title">Ready to race?</h1>
+      <div id="wz-summary" class="wz-summary"></div>
+      <button id="wz-start" class="btn-3d green-btn wz-start wz-item" type="button"><span class="btn-ico">🏁</span><span class="btn-txt"><strong>START!</strong><small id="wz-start-sub">Camera is optional</small></span></button>
+    </section>
+
+    <!-- Wi-Fi: one screen. Create a room (settings are picked in the lobby) or tap a room to join. -->
+    <section class="wz-step hidden" data-step="wifi" aria-labelledby="wz-t-wifi">
+      <h1 id="wz-t-wifi" class="wz-title">Race on Wi-Fi</h1>
+      <div class="wz-join">
+        <div class="lan-box">
+          <label class="field-label" for="lan-player-name">Your name</label>
+          <input id="lan-player-name" class="text-input" type="text" maxlength="16" value="Player" />
+          <button id="wz-wifi-host" class="btn-3d green-btn wz-item" type="button"><span class="btn-ico">➕</span><span class="btn-txt"><strong>Create a room</strong><small>Friends tap your room to join</small></span></button>
+          <div id="lan-error" class="lan-error lan-error-msg hidden"></div>
+          <div id="lan-url-banner" class="lan-banner">Friends open <strong id="lan-url-text">http://localhost:3080</strong> on this Wi-Fi</div>
+        </div>
+        <div class="lan-box">
+          <div class="lan-list-header"><h3>Join a room</h3><button id="btn-lan-refresh" class="pip-mini-btn wz-item" type="button">↻ Refresh</button></div>
+          <div id="lan-rooms-list" class="lan-rooms-list"><p class="muted-note">No rooms yet. Create one, or ask a friend to.</p></div>
+          <div class="join-code-row">
+            <input id="lan-room-code" class="text-input code-input" type="text" maxlength="4" placeholder="CODE" aria-label="4-letter Room Code" autocapitalize="characters" />
+            <button id="btn-lan-join" class="btn-3d blue-btn wz-item" type="button"><span class="btn-txt"><strong>Join with code</strong></span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Webcam Calibration Modal -->
+  <section id="calib-modal" class="overlay-modal hidden" aria-labelledby="calib-title">
+    <div class="cream-card compact-card">
+      <h2 id="calib-title">📷 Get Into Position</h2>
+      <p id="calib-desc" class="card-lead">
+        Match the frame, then hold an invisible steering wheel. Right hand on NOS to boost, left hand on FIRE.
+      </p>
+      <div class="calib-stage" id="calib-stage">
+        <canvas id="calib-canvas" width="640" height="480" aria-label="Camera preview with the ideal position frame"></canvas>
+        <ul id="calib-tips" class="calib-tips" aria-live="polite"></ul>
+      </div>
+      <div class="calib-status-box">
+        <div id="calib-timer" class="calib-timer">Ready</div>
+        <p id="calib-hint">In 2-Player mode: Player 1 stands on the LEFT, Player 2 on the RIGHT.</p>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-start-cam" class="btn-3d orange-btn" type="button">
+          <span class="btn-ico">📷</span>
+          <span class="btn-txt"><strong>Enable Camera</strong></span>
+        </button>
+        <button id="btn-skip-cam" class="btn-soft" type="button">
+          ⌨️ Play Without Camera (Keyboard / Touch)
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Wi-Fi / LAN Multiplayer Lobby Modal -->
+  <section id="lan-modal" class="overlay-modal hidden" aria-labelledby="lan-title">
+    <div class="cream-card wide-card">
+      <div class="lan-header">
+        <h2 id="lan-title">📡 Wi-Fi room</h2>
+        <button id="btn-lan-back" class="btn-soft small-btn" type="button">← Back</button>
+      </div>
+
+      <!-- Inside Room View -->
+      <div id="lan-room-view" class="lan-room-view">
+        <div class="room-code-banner">
+          <span>ROOM CODE:</span>
+          <strong id="room-code-display">KART</strong>
+          <span id="room-track-display" class="track-tag">Palm Cove</span>
+        </div>
+        <h3>Connected Racers (remaining slots are filled by computer racers):</h3>
+        <div id="room-players-list" class="room-players-list"></div>
+        <div class="lan-pick-row"><span class="field-label">Your racer</span><div id="lan-racers" class="wz-seg" role="group" aria-label="Your racer"></div></div>
+        <div id="lan-host-opts" class="lan-host-opts">
+          <div class="lan-pick-row"><span class="field-label">Circuit</span><div id="lan-tracks" class="wz-seg" role="group" aria-label="Circuit"></div></div>
+          <div class="lan-pick-row"><span class="field-label">Computer racers</span><div id="lan-diff" class="wz-seg" role="group" aria-label="Difficulty"></div></div>
+          <div class="lan-pick-row"><span class="field-label">Laps</span><div id="lan-laps" class="wz-seg" role="group" aria-label="Laps"></div></div>
+        </div>
+        <p id="lan-room-info" class="lan-room-info"></p>
+        <p id="lan-wait-note" class="muted-note"></p>
+        <div class="modal-actions">
+          <button id="btn-lan-start" class="btn-3d green-btn" type="button">
+            <span class="btn-ico">🏁</span>
+            <span class="btn-txt"><strong>Start LAN Race Now!</strong></span>
+          </button>
+          <button id="btn-lan-camera" class="btn-soft" type="button">📷 Set Up My Webcam</button>
+          <button id="btn-lan-leave" class="btn-soft danger-soft" type="button">Leave Room</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Finish / Podium Modal -->
+  <section id="finish-modal" class="overlay-modal hidden" aria-labelledby="finish-title">
+    <div class="cream-card compact-card">
+      <div class="trophy-stars">⭐⭐⭐</div>
+      <h2 id="finish-title">🏆 Podium Standings</h2>
+      <div id="finish-standings" class="standings-list"></div>
+      <div id="finish-activity" class="activity-summary"></div>
+      <div class="modal-actions">
+        <button id="btn-race-again" class="btn-3d orange-btn" type="button">
+          <span class="btn-ico">🔄</span>
+          <span class="btn-txt"><strong>Race Again!</strong></span>
+        </button>
+        <button id="btn-finish-menu" class="btn-soft" type="button">🏠 Main Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="pause-modal" class="overlay-modal hidden" aria-labelledby="pause-title">
+    <div class="cream-card compact-card">
+      <h2 id="pause-title">&#9208; Paused</h2>
+      <div class="modal-actions">
+        <button id="btn-pause-resume" class="btn-3d green-btn" type="button"><span class="btn-txt"><strong>Resume</strong><small>Esc / P</small></span></button>
+        <button id="btn-pause-restart" class="btn-3d orange-btn" type="button"><span class="btn-txt"><strong>Restart race</strong></span></button>
+        <button id="btn-pause-menu" class="btn-soft" type="button">Main Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
