@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>AeroWing 3D</title>
+    <meta name="description" content="Game terbang 3D: jadilah burung dan terbang melintasi kepulauan langit pakai gerakan tangan di depan webcam, keyboard, atau layar sentuh." />
+    <meta name="theme-color" content="#0b1726" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    
+    <!-- Google Fonts: Outfit (modern geometric sans) + JetBrains Mono (flight instruments) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
+    
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- 3D WebGL Canvas Viewport -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Speed Dive Lines Overlay -->
+    <div id="speed-lines-overlay" class="speed-lines"></div>
+
+    <!-- Cockpit & Flight HUD -->
+    <header class="hud-topbar" id="hud-topbar">
+      <!-- Waypoint Progress Widget -->
+      <div class="hud-widget progress-widget" id="widget-waypoint">
+        <div class="widget-label">CINCIN</div>
+        <div class="progress-bar-container">
+          <div id="ring-progress-bar" class="progress-bar-fill"></div>
+        </div>
+        <div class="widget-value-sm" id="hud-ring-count">0 · 0m</div>
+      </div>
+
+      <!-- Navigation Compass Radar -->
+      <div class="hud-widget compass-widget" id="widget-compass">
+        <div class="compass-dial">
+          <div class="compass-north">N</div>
+          <div id="compass-arrow" class="compass-needle"></div>
+        </div>
+        <div class="widget-label">ARAH</div>
+      </div>
+
+      <!-- Golden Feathers Widget -->
+      <div class="hud-widget feather-widget" id="widget-feather">
+        <div class="widget-label">BULU</div>
+        <div class="feather-counter-box">
+          <span class="feather-icon">🪶</span>
+          <span id="hud-feather-count" class="widget-value-sm">0</span>
+        </div>
+      </div>
+
+      <!-- Flight Time & Score -->
+      <div class="hud-widget score-widget" id="widget-score">
+        <div class="timer-display" id="hud-timer">00:00</div>
+        <div class="score-display" id="hud-score">0</div>
+        <div class="combo-badge" id="hud-combo" style="display: none;">x1 COMBO!</div>
+      </div>
+    </header>
+
+    <!-- Aerodynamic Cockpit Gauges (Bottom Left) -->
+    <section class="hud-gauges-left" id="hud-flight-gauges">
+      <!-- Active Bird Badge -->
+      <div class="bird-hud-chip glass-panel" id="hud-bird-badge">
+        🦅 Elang Langit
+      </div>
+
+      <!-- Airspeed Indicator -->
+      <div class="instrument-card glass-panel" id="gauge-airspeed">
+        <div class="instrument-header">
+          <span class="instrument-icon">⚡</span>
+          <span class="instrument-title">KECEPATAN</span>
+        </div>
+        <div class="instrument-body">
+          <span id="hud-speed" class="instrument-value">79</span>
+          <span class="instrument-unit">KM/H</span>
+        </div>
+        <div class="dive-hint">MENUKIK = LEBIH CEPAT</div>
+      </div>
+
+      <!-- Altimeter Indicator -->
+      <div class="instrument-card glass-panel" id="gauge-altitude">
+        <div class="instrument-header">
+          <span class="instrument-icon">▲</span>
+          <span class="instrument-title">KETINGGIAN</span>
+        </div>
+        <div class="instrument-body">
+          <span id="hud-altitude" class="instrument-value">42</span>
+          <span class="instrument-unit">M</span>
+        </div>
+        <div class="dive-hint">KEPAK SAYAP UNTUK NAIK</div>
+      </div>
+    </section>
+
+    <!-- Center Screen Notifications & Clap Alert -->
+    <div id="hud-notification" class="hud-notification"></div>
+
+    <!-- Bottom Controls & System Status -->
+    <footer class="hud-bottombar" id="hud-bottombar">
+      <!-- Status Badge -->
+      <div class="hud-status-badge glass-panel" id="tracking-status-badge">
+        Menyiapkan kontrol...
+      </div>
+
+      <!-- Quick Action Controls -->
+      <div class="hud-action-buttons">
+        <button id="btn-open-hangar" class="btn-hud" aria-label="Pilih burung" title="Pilih burung">
+          <span class="btn-icon">🦅</span>
+          <span class="btn-text">Burung</span>
+        </button>
+        <button id="btn-restart-flight" class="btn-hud btn-restart" aria-label="Ulangi (R)" title="Ulangi (R)">
+          <span class="btn-icon">🔄</span>
+          <span class="btn-text">Ulang</span>
+        </button>
+        <button id="btn-toggle-camera" class="btn-hud" aria-label="Ganti kamera / tombol" title="Ganti kamera / tombol">
+          <span class="btn-icon">📷</span>
+          <span id="btn-camera-text" class="btn-text">Kamera</span>
+        </button>
+        <button id="btn-toggle-audio" class="btn-hud" aria-label="Suara" title="Suara">
+          <span class="btn-icon" id="audio-icon">🔊</span>
+          <span id="audio-text" class="btn-text">Suara</span>
+        </button>
+        <button id="btn-open-help" class="btn-hud" aria-label="Bantuan & jeda" title="Bantuan & jeda">
+          <span class="btn-icon">⏸️</span>
+          <span class="btn-text">Jeda</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Webcam Picture-In-Picture HUD (Bottom Right) -->
+    <aside class="pip-webcam-container glass-panel" id="pip-webcam-container">
+      <div class="pip-header">
+        <span class="pip-indicator live"></span>
+        <span class="pip-title">KAMERA GERAK</span>
+        <button id="btn-minimize-pip" class="pip-toggle" aria-label="Minimize webcam view">_</button>
+      </div>
+      <div class="pip-viewport">
+        <!-- Hidden video element capturing stream -->
+        <video id="webcam-video" playsinline muted autoplay></video>
+        <!-- Canvas overlay with mirror video + hand landmarks + clap meter -->
+        <canvas id="webcam-overlay"></canvas>
+      </div>
+      <div class="pip-controls-guide">
+        <span>🪽 Ayun = kepak</span>
+        <span>✈️ Miring = belok</span>
+      </div>
+    </aside>
+
+    <!-- Mobile / Touch Virtual Flight Controls Layer -->
+    <div id="touch-controls-layer" class="touch-controls-layer">
+      <!-- Left side: Steer Thumbpad / Virtual Joystick -->
+      <div id="touch-stick-zone" class="touch-stick-zone">
+        <div id="touch-stick-base" class="touch-stick-base">
+          <div id="touch-stick-knob" class="touch-stick-knob"></div>
+          <span class="stick-hint">BELOK · NAIK/TURUN</span>
+        </div>
+      </div>
+
+      <!-- Right side: Flight Action Buttons (Flap & Airbrake) -->
+      <div class="touch-actions-zone">
+        <button id="btn-touch-brake" class="btn-touch-circle btn-touch-brake" aria-label="Rem udara">
+          <span class="touch-btn-icon">🛑</span>
+          <span class="touch-btn-text">REM</span>
+        </button>
+        <button id="btn-touch-flap" class="btn-touch-circle btn-touch-flap" aria-label="Kepakkan sayap">
+          <span class="touch-btn-icon">🪽</span>
+          <span class="touch-btn-text">KEPAK</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- First-visit step-by-step intro -->
+    <div id="intro-modal" class="game-modal-backdrop">
+      <div class="game-modal-card glass-panel-modal intro-card">
+        <div class="modal-badge" id="intro-badge">LANGKAH 1 / 4</div>
+        <div class="intro-dots" id="intro-dots"><i class="on"></i><i></i><i></i><i></i></div>
+        <div class="intro-step" data-step="0">
+          <div class="intro-art">🪽</div>
+          <h2 class="modal-title-sm">1. Kepakkan sayap</h2>
+          <p class="modal-subtitle">Ayun kedua lengan ke bawah untuk naik. Tanpa kamera: tekan <kbd>Spasi</kbd> atau tombol 🪽.</p>
+        </div>
+        <div class="intro-step" data-step="1" hidden>
+          <div class="intro-art">✈️</div>
+          <h2 class="modal-title-sm">2. Belok &amp; menukik</h2>
+          <p class="modal-subtitle">Miringkan lengan untuk belok. Turunkan lengan untuk <b>menukik</b>: sayap melipat ke belakang dan kamu melesat cepat!</p>
+        </div>
+        <div class="intro-step" data-step="2" hidden>
+          <div class="intro-art">⭕</div>
+          <h2 class="modal-title-sm">3. Kejar hadiah</h2>
+          <div class="reward-table">
+            <div><span>⭕ Cincin emas</span><b>+250 × combo</b></div>
+            <div><span>🚀 Cincin biru</span><b>turbo!</b></div>
+            <div><span>🪶 Bulu emas</span><b>+150 &amp; 3 🪙</b></div>
+            <div><span>😎 Lolos tipis dari rintangan</span><b>+50</b></div>
+            <div><span>🪙 Tiap 100 skor</span><b>+1 koin</b></div>
+          </div>
+        </div>
+        <div class="intro-step" data-step="3" hidden>
+          <div class="intro-art">🐦‍⬛🎈</div>
+          <h2 class="modal-title-sm">4. Awas rintangan terbang!</h2>
+          <p class="modal-subtitle">Gagak dan balon udara menghalangi jalan. Kalau tertabrak kamu <b>tidak jatuh</b>, tapi melambat dan combo hilang. Koin dipakai untuk beli <b>skin</b> burung di Hangar.</p>
+        </div>
+        <div class="modal-actions" style="margin-top: 1.2rem;">
+          <button id="btn-intro-next" class="btn-primary-glow"><span>Lanjut</span><span class="btn-arrow">➔</span></button>
+          <button id="btn-intro-skip" class="btn-secondary-flat">Lewati</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Welcome / Start Modal -->
+    <div id="welcome-modal" class="game-modal-backdrop visible">
+      <div class="game-modal-card glass-panel-modal">
+        <div class="modal-badge">GAME TERBANG 3D</div>
+        <h1 class="modal-title">AEROWING 3D</h1>
+        <p class="modal-subtitle">Jadi burung &amp; terbang melintasi kepulauan langit pakai gerakan tubuhmu!</p>
+
+        <div class="instructions-grid">
+          <div class="instruction-card">
+            <div class="instruction-icon">🪽</div>
+            <div>
+              <h3>Kepakkan tangan</h3>
+              <p>Ayun kedua lengan ke bawah untuk terbang naik</p>
+            </div>
+          </div>
+          <div class="instruction-card">
+            <div class="instruction-icon">✈️</div>
+            <div>
+              <h3>Miringkan lengan</h3>
+              <p>Seperti sayap pesawat untuk belok kiri &amp; kanan</p>
+            </div>
+          </div>
+          <div class="instruction-card">
+            <div class="instruction-icon">⭕</div>
+            <div>
+              <h3>Lewati cincin emas</h3>
+              <p>Kejar combo, ambil bulu emas 🪶, hindari tebing</p>
+            </div>
+          </div>
+          <div class="instruction-card">
+            <div class="instruction-icon">⌨️</div>
+            <div>
+              <h3>Tanpa kamera?</h3>
+              <p class="keys-hint"><kbd>Spasi</kbd> kepak · <kbd>A</kbd><kbd>D</kbd> belok · <kbd>W</kbd><kbd>S</kbd> naik/turun</p>
+              <p class="touch-hint">Pakai stik &amp; tombol di layar</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bird Selection in Welcome Modal -->
+        <div class="welcome-bird-selection">
+          <div class="selection-heading">Pilih burungmu</div>
+          <div class="bird-selector-row">
+            <button type="button" class="bird-card-btn" data-bird="small">
+              <span class="bird-icon">🪽</span>
+              <div class="bird-meta">
+                <span class="bird-name">Walet Kilat</span>
+                <span class="bird-tag">Kecil / Lincah</span>
+                <span class="bird-best">Belum ada rekor</span>
+              </div>
+            </button>
+            <button type="button" class="bird-card-btn active" data-bird="medium">
+              <span class="bird-icon">🦅</span>
+              <div class="bird-meta">
+                <span class="bird-name">Elang Langit</span>
+                <span class="bird-tag">Sedang / Seimbang</span>
+                <span class="bird-best">Belum ada rekor</span>
+              </div>
+            </button>
+            <button type="button" class="bird-card-btn" data-bird="large">
+              <span class="bird-icon">🔥</span>
+              <div class="bird-meta">
+                <span class="bird-name">Garuda Phoenix</span>
+                <span class="bird-tag">Besar / Meluncur</span>
+                <span class="bird-best">Belum ada rekor</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <div class="coin-line" id="welcome-coins">🪙 0 koin</div>
+          <button id="btn-start-game" class="btn-primary-glow">
+            <span>📷 MAIN PAKAI KAMERA</span>
+            <span class="btn-arrow">➔</span>
+          </button>
+          <button id="btn-start-keyboard" class="btn-secondary-flat">
+            Main pakai keyboard / layar sentuh
+          </button>
+          <button id="btn-replay-intro" class="btn-secondary-flat">❓ Cara main &amp; hadiah</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pre-Flight Controller Check / Calibration Modal -->
+    <div id="calibration-modal" class="game-modal-backdrop">
+      <div class="game-modal-card glass-panel-modal calibration-card">
+        <div class="modal-badge">PRE-FLIGHT CALIBRATION</div>
+        <h2 class="modal-title-sm">CONTROLLER CHECK</h2>
+        <p class="modal-subtitle">Pastikan kamera bisa melihat bahu &amp; kedua lenganmu</p>
+
+        <!-- Step Checklist -->
+        <div class="calibration-checklist">
+          <!-- Step 1: Body Detection -->
+          <div class="calib-item" id="calib-step-1">
+            <div class="calib-icon-box">👤</div>
+            <div class="calib-info">
+              <div class="calib-title">1. Deteksi Posisi Tubuh</div>
+              <div class="calib-desc">Posisikan diri agar bahu dan kedua lengan tampak di kamera</div>
+            </div>
+            <div class="calib-badge pending" id="calib-badge-1">Menunggu...</div>
+          </div>
+
+          <!-- Step 2: Horizontal Glide Wings -->
+          <div class="calib-item" id="calib-step-2">
+            <div class="calib-icon-box">↔️</div>
+            <div class="calib-info">
+              <div class="calib-title">2. Rentangkan Sayap Lurus (Gliding)</div>
+              <div class="calib-desc">Rentangkan kedua lengan mendatar sejajar bahu (tahan 1 detik)</div>
+              <div class="calib-progress-track">
+                <div class="calib-progress-bar" id="calib-progress-horizontal"></div>
+              </div>
+            </div>
+            <div class="calib-badge pending" id="calib-badge-2">Siap</div>
+          </div>
+
+          <!-- Step 3: Bank / Tilt Turn Test -->
+          <div class="calib-item" id="calib-step-3">
+            <div class="calib-icon-box">🔄</div>
+            <div class="calib-info">
+              <div class="calib-title">3. Uji Kemiringan / Belok</div>
+              <div class="calib-desc">Miringkan lengan seperti sayap pesawat ke kiri dan ke kanan</div>
+              <div class="calib-subchecks">
+                <span class="subcheck-badge" id="subcheck-roll-left">Belok Kiri [ ]</span>
+                <span class="subcheck-badge" id="subcheck-roll-right">Belok Kanan [ ]</span>
+              </div>
+            </div>
+            <div class="calib-badge pending" id="calib-badge-3">Belum</div>
+          </div>
+
+          <!-- Step 4: Flap Test (Option A) -->
+          <div class="calib-item" id="calib-step-4">
+            <div class="calib-icon-box">🪽</div>
+            <div class="calib-info">
+              <div class="calib-title">4. Uji Kepakan Sayap (Flap)</div>
+              <div class="calib-desc">Ayunkan kedua tangan ke bawah dengan cepat untuk uji daya angkat</div>
+            </div>
+            <div class="calib-badge pending" id="calib-badge-4">Ayunkan</div>
+          </div>
+        </div>
+
+        <!-- Live Telemetry & Feedback Banner -->
+        <div class="calib-feedback-box" id="calib-feedback">
+          <div class="feedback-pulse"></div>
+          <span id="calib-status-msg">Menghubungkan ke kamera & membaca postur tubuh...</span>
+        </div>
+        <div class="calib-feedback-box warning" id="calib-light-hint" hidden></div>
+
+        <!-- Action Footer -->
+        <div class="calib-footer">
+          <button id="btn-skip-calibration" class="btn-skip-glow" aria-label="Lewati Kalibrasi dan Langsung Terbang">
+            <span>⏩ Lewati & Langsung Terbang</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3... 2... 1... SOAR! Countdown Overlay -->
+    <div id="countdown-overlay" class="countdown-overlay">
+      <div id="countdown-number" class="countdown-number"></div>
+    </div>
+
+    <!-- Controls & Calibration Help Modal -->
+    <div id="help-modal" class="game-modal-backdrop">
+      <div class="game-modal-card glass-panel-modal">
+        <div class="modal-badge">⏸️ JEDA</div>
+        <h2 class="modal-title-sm">Cara Bermain</h2>
+        <div class="mechanics-list">
+          <div class="mechanic-item">
+            <span class="m-icon">⭕</span>
+            <div><strong>Cincin emas:</strong> terbang menembus cincin berurutan. Tiap cincin beruntun menaikkan combo (sampai ×10).</div>
+          </div>
+          <div class="mechanic-item">
+            <span class="m-icon">🚀</span>
+            <div><strong>Cincin biru:</strong> memberi dorongan turbo sesaat.</div>
+          </div>
+          <div class="mechanic-item">
+            <span class="m-icon">🌀</span>
+            <div><strong>Angin naik:</strong> masuk ke pusaran titik-titik putih untuk naik tanpa mengepak.</div>
+          </div>
+          <div class="mechanic-item">
+            <span class="m-icon">🪶</span>
+            <div><strong>Bulu emas:</strong> +150 poin &amp; 3 koin. Awas pohon, batu, tebing &amp; air!</div>
+          </div>
+          <div class="mechanic-item">
+            <span class="m-icon">🐦‍⬛</span>
+            <div><strong>Gagak &amp; balon:</strong> tertabrak = melambat &amp; combo hilang. Lolos tipis +50.</div>
+          </div>
+          <div class="mechanic-item">
+            <span class="m-icon">🪙</span>
+            <div><strong>Koin:</strong> 1 koin tiap 100 skor, +3 per bulu, +20 kalau rekor baru. Tukar dengan skin di Hangar.</div>
+          </div>
+        </div>
+        <div class="controls-table">
+          <div><span>Kepak / naik</span><b>Ayun lengan <i class="k">· <kbd>Spasi</kbd></i><i class="t">· tombol 🪽</i></b></div>
+          <div><span>Belok</span><b>Miring lengan <i class="k">· <kbd>A</kbd> <kbd>D</kbd></i><i class="t">· stik kiri-kanan</i></b></div>
+          <div><span>Naik / turun</span><b>Angkat / turunkan lengan <i class="k">· <kbd>W</kbd> <kbd>S</kbd></i><i class="t">· stik atas-bawah</i></b></div>
+          <div><span>Rem</span><b>Angkat tinggi kedua lengan <i class="k">· <kbd>Shift</kbd></i><i class="t">· tombol 🛑</i></b></div>
+          <div class="k"><span>Ulangi</span><b><kbd>R</kbd></b></div>
+        </div>
+        <button id="btn-close-help" class="btn-primary-glow" style="margin-top: 1.5rem; width: 100%;">
+          ▶ Lanjut Terbang
+        </button>
+      </div>
+    </div>
+
+    <!-- Victory / Course Completed Modal -->
+    <div id="victory-modal" class="game-modal-backdrop">
+      <div class="game-modal-card glass-panel-modal victory-card">
+        <div class="victory-crown">🏆</div>
+        <h2 class="modal-title">HEBAT!</h2>
+        <p class="modal-subtitle">Kamu menaklukkan kepulauan langit!</p>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">WAKTU</span>
+            <span id="victory-time" class="stat-num">01:42</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">TOTAL SKOR</span>
+            <span id="victory-score" class="stat-num">24,500</span>
+          </div>
+        </div>
+
+        <button id="btn-play-again" class="btn-primary-glow" style="margin-top: 1.5rem; width: 100%;">
+          Terbang Lagi
+        </button>
+      </div>
+    </div>
+
+    <!-- Hangar / Bird Selection Modal -->
+    <div id="hangar-modal" class="game-modal-backdrop">
+      <div class="game-modal-card glass-panel-modal hangar-card">
+        <div class="modal-badge">FLIGHT HANGAR</div>
+        <h2 class="modal-title-sm">PILIH SPESIES BURUNG</h2>
+        <p class="modal-subtitle">Tiap burung punya kecepatan, kelincahan &amp; corak bulu sendiri</p>
+
+        <div class="hangar-birds-list" id="hangar-birds-list">
+          <!-- Small Bird -->
+          <div class="hangar-bird-card" data-bird="small">
+            <div class="h-card-header">
+              <span class="h-icon">🪽</span>
+              <div class="h-info">
+                <div class="h-title">Walet Kilat</div>
+                <div class="h-tag small">KECIL / SUPER LINCAH</div>
+              </div>
+            </div>
+            <p class="h-desc">Bulu zamrud cerah. Berbelok sangat tajam di sela pepohonan hutan dan celah sempit.</p>
+            <div class="h-best-score">
+              <span class="h-stat-lbl">Rekor Terbaik</span>
+              <span class="h-best-value">Belum ada rekor</span>
+            </div>
+            <div class="h-stat-bars">
+              <div class="h-stat"><span class="h-stat-lbl">Kecepatan</span><div class="h-bar"><div class="h-bar-fill" style="width: 82%;"></div></div></div>
+              <div class="h-stat"><span class="h-stat-lbl">Kelincahan</span><div class="h-bar"><div class="h-bar-fill gold" style="width: 98%;"></div></div></div>
+              <div class="h-stat"><span class="h-stat-lbl">Meluncur</span><div class="h-bar"><div class="h-bar-fill" style="width: 72%;"></div></div></div>
+            </div>
+            <button type="button" class="btn-select-bird" data-bird="small">Pilih Burung Ini</button>
+          </div>
+
+          <!-- Medium Bird -->
+          <div class="hangar-bird-card selected" data-bird="medium">
+            <div class="h-card-header">
+              <span class="h-icon">🦅</span>
+              <div class="h-info">
+                <div class="h-title">Elang Langit</div>
+                <div class="h-tag medium">SEDANG / SEIMBANG</div>
+              </div>
+            </div>
+            <p class="h-desc">Bulu biru laut kerajaan dengan paruh emas. Keseimbangan sempurna kecepatan dan manuver.</p>
+            <div class="h-best-score">
+              <span class="h-stat-lbl">Rekor Terbaik</span>
+              <span class="h-best-value">Belum ada rekor</span>
+            </div>
+            <div class="h-stat-bars">
+              <div class="h-stat"><span class="h-stat-lbl">Kecepatan</span><div class="h-bar"><div class="h-bar-fill" style="width: 88%;"></div></div></div>
+              <div class="h-stat"><span class="h-stat-lbl">Kelincahan</span><div class="h-bar"><div class="h-bar-fill" style="width: 85%;"></div></div></div>
+              <div class="h-stat"><span class="h-stat-lbl">Meluncur</span><div class="h-bar"><div class="h-bar-fill" style="width: 86%;"></div></div></div>
+            </div>
+            <button type="button" class="btn-select-bird" data-bird="medium">Sedang Digunakan</button>
+          </div>
+
+          <!-- Large Bird -->
+          <div class="hangar-bird-card" data-bird="large">
+            <div class="h-card-header">
+              <span class="h-icon">🔥</span>
+              <div class="h-info">
+                <div class="h-title">Garuda Phoenix</div>
+                <div class="h-tag large">BESAR / JAGO MELUNCUR</div>
+              </div>
+            </div>
+            <p class="h-desc">Bulu merah kirmizi menyala. Bentang sayap raksasa, meluncur sangat awet dan menukik super kencang.</p>
+            <div class="h-best-score">
+              <span class="h-stat-lbl">Rekor Terbaik</span>
+              <span class="h-best-value">Belum ada rekor</span>
+            </div>
+            <div class="h-stat-bars">
+              <div class="h-stat"><span class="h-stat-lbl">Kecepatan</span><div class="h-bar"><div class="h-bar-fill gold" style="width: 98%;"></div></div></div>
+              <div class="h-stat"><span class="h-stat-lbl">Kelincahan</span><div class="h-bar"><div class="h-bar-fill" style="width: 68%;"></div></div></div>
+              <div class="h-stat"><span class="h-stat-lbl">Meluncur</span><div class="h-bar"><div class="h-bar-fill gold" style="width: 98%;"></div></div></div>
+            </div>
+            <button type="button" class="btn-select-bird" data-bird="large">Pilih Burung Ini</button>
+          </div>
+        </div>
+
+        <div class="skin-section">
+          <div class="skin-head"><h3>🎨 Skin burung</h3><span class="coin-line" id="hangar-coins">🪙 0</span></div>
+          <div class="skin-list" id="skin-list"></div>
+        </div>
+
+        <button id="btn-close-hangar" class="btn-primary-glow" style="margin-top: 1.5rem; width: 100%;">
+          ✔ Selesai
+        </button>
+      </div>
+    </div>
+
+    <!-- Game Over / Flight Crashed Modal -->
+    <div id="game-over-modal" class="game-modal-backdrop">
+      <div class="game-modal-card glass-panel-modal game-over-card">
+        <div class="modal-badge badge-danger">💥 PENERBANGAN BERAKHIR</div>
+        <h2 class="modal-title-danger">ADUH, NABRAK!</h2>
+        <p class="modal-subtitle-danger" id="game-over-reason">Burung menabrak tebing batu</p>
+
+        <div class="game-over-stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">JARAK TEMPUH</span>
+            <span id="game-over-distance" class="stat-num">0m</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">TOTAL SKOR</span>
+            <span id="game-over-score" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">CINCIN</span>
+            <span id="game-over-rings" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">BURUNG</span>
+            <span id="game-over-bird" class="stat-num-sm">Elang Langit</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">REKOR TERBAIK</span>
+            <span id="game-over-best" class="stat-num">0m</span>
+            <span id="game-over-new-best" class="new-best-badge" style="display: none;">🏆 REKOR BARU!</span>
+          </div>
+        </div>
+
+        <div class="reward-box" id="game-over-reward">
+          <div class="reward-title">🪙 Hadiah penerbangan ini</div>
+          <div class="reward-lines" id="reward-lines"></div>
+          <div class="reward-total">Total <b id="reward-total">+0</b> koin · saldo <b id="reward-balance">0</b></div>
+          <div class="reward-next" id="reward-next"></div>
+        </div>
+
+        <div class="modal-actions" style="margin-top: 1.5rem;">
+          <button id="btn-retry-crash" class="btn-primary-glow btn-retry-danger">
+            <span>🔄 COBA LAGI</span>
+          </button>
+          <button id="btn-change-bird-crash" class="btn-secondary-flat">
+            🦅 Ganti burung
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
