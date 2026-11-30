@@ -144,7 +144,7 @@ for (const game of gamesList) {
     // Jalankan build dengan VITE_BASE yang sesuai
     execSync('npm run build', {
       cwd: gameSrc,
-      env: { ...process.env, VITE_BASE: `/${game.name}/` },
+      env: { ...process.env, VITE_BASE: `${(process.env.SITE_BASE || "").replace(/\/$/, "")}/${game.name}/` },
       stdio: 'inherit'
     });
 

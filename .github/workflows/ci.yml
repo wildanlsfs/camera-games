@@ -1,8 +1,6 @@
 name: CI
 
-# NOTE: Deployment workflow is intentionally absent.
-# This workflow ONLY builds and validates the monorepo on push/PR.
-# DO NOT add any GitHub Pages deploy or publishing step here.
+# Deploy ada di pages.yml; workflow ini hanya memvalidasi build dan tes.
 
 on:
   push:
