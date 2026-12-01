@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAM_VIDEO, lowLightTune, LightMeter, brightFrame, DARK_HINT_ID, DIM_HINT_ID } from './CamLight';
+import { type MeterLike, isTvLike, liteOptions, BlankWatch, BLANK_HINT_ID, createDiag, type Diag } from './DeviceMode';
 
 type PoseLandmarker = import('@mediapipe/tasks-vision').PoseLandmarker;
 
@@ -140,7 +141,11 @@ export class MotionTracker {
   private lightMeter: LightMeter;
   private poseCanvas: HTMLCanvasElement;
   private poseCtx: CanvasRenderingContext2D | null;
-  private readonly poseW = 384;
+  // Mode ringan hanya di Android TV / ?lite=1 (?lite=0 mematikan); selain itu nilai tetap seperti semula (384, CAM_VIDEO).
+  private readonly lite = isTvLike(navigator.userAgent, new URLSearchParams(location.search));
+  private readonly poseW = this.lite ? liteOptions.poseW : 384;
+  private blankWatch = new BlankWatch();
+  private diag: Diag | null = null;
   private poseH = 216;
   private lastPoseTime = 0;
 
@@ -149,6 +154,12 @@ export class MotionTracker {
         this.canvas = previewCanvas;
         this.ctx = this.canvas.getContext('2d');
         this.lightMeter = new LightMeter(videoElement);
+        this.diag = createDiag(new URLSearchParams(location.search), {
+          video: videoElement,
+          meter: () => this.lightMeter as unknown as MeterLike, // 'at' private di TS, tapi ada saat runtime
+          blank: () => this.blankWatch.blank,
+          info: () => ({ numPoses: 1, delegate: 'CPU', lite: this.lite, poseW: this.poseW }),
+        });
         this.poseCanvas = document.createElement('canvas');
         this.poseCanvas.width = this.poseW;
         this.poseCanvas.height = this.poseH;
@@ -166,7 +177,7 @@ export class MotionTracker {
 
       try {
               const streamPromise = navigator.mediaDevices.getUserMedia({
-                        video: CAM_VIDEO,
+                        video: this.lite ? liteOptions.video : CAM_VIDEO,
                         audio: false
               });
 
@@ -376,7 +387,9 @@ export class MotionTracker {
 
           try {
                     if (this.poseLandmarker) {
+                                const t0 = this.diag ? performance.now() : 0;
                                 const results = this.poseLandmarker.detectForVideo(this.getPoseInput(videoW, videoH), this.nextPoseTimestamp(now));
+                                if (this.diag) this.diag.noteDetect(performance.now() - t0);
                                 this.processArmPoseLandmarks(results, now);
                     } else {
                                 this.processOpticalArmFallback(now);
@@ -390,8 +403,9 @@ export class MotionTracker {
           this.renderPreview();
 
           this.lightMeter.sample(now);
+          this.blankWatch.observe(this.lightMeter as unknown as MeterLike, this.video);
           const lvl = this.lightMeter.level;
-          this.motionData.lightHint = lvl === 'dark' ? DARK_HINT_ID : lvl === 'dim' ? DIM_HINT_ID : '';
+          this.motionData.lightHint = this.blankWatch.blank ? BLANK_HINT_ID : lvl === 'dark' ? DARK_HINT_ID : lvl === 'dim' ? DIM_HINT_ID : '';
       }
 
       return this.motionData;
@@ -400,7 +414,7 @@ export class MotionTracker {
   /** Pose-model input: always a downscaled canvas (cheap at 720p), brightened when the room is dark. */
   private getPoseInput(videoW: number, videoH: number): HTMLCanvasElement | HTMLVideoElement {
         const h = Math.max(2, Math.round(this.poseW * (videoH / videoW)));
-        const src = brightFrame(this.video, this.lightMeter.gain, this.poseW, h);
+        const src = brightFrame(this.video, this.blankWatch.blank ? 1 : this.lightMeter.gain, this.poseW, h);
         if (src !== this.video) return src as HTMLCanvasElement;
         if (!this.poseCtx) return this.video;
         if (this.poseCanvas.height !== h) this.poseCanvas.height = h;

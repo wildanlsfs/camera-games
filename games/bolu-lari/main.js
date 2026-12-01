@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sfx, unlock, setMuted, isMuted, music } from './audio.js';
 import { CAM_VIDEO, lowLightTune, LightMeter, DARK_HINT_ID, DIM_HINT_ID } from './cam-light.js';
+import { isTvLike, liteOptions, BlankWatch, BLANK_HINT_ID, createDiag } from './device-mode.js';
 import { createBolu } from './bolu.js';
 import { curve, curved } from './look.js';
 import { SKY_HORIZON, addSky, addGround, makeScenery, makeClouds, makeObstacles, makeCoins, makeDust, makePowerUps, makeCloudBoots, makeJetpack, makeCakeEaters, makeShieldBubble } from './world.js';
@@ -212,18 +213,25 @@ addEventListener('touchend', (e) => {
 // ---------------------------------------------------------------------------
 let landmarker = null, lastVideoTime = -1;
 let meter = null;
+// Mode ringan: hanya di Android TV / ?lite=1 (?lite=0 mematikan). Di perangkat lain semua nilai di bawah sama seperti sebelumnya.
+const LITE = isTvLike(navigator.userAgent, new URLSearchParams(location.search));
+const camVideo = LITE ? liteOptions.video : CAM_VIDEO;
+const numPoses = LITE ? liteOptions.numPoses : 3;
+const POSE_W = LITE ? liteOptions.poseW : 320;
+const blankWatch = new BlankWatch();
+const diag = createDiag(new URLSearchParams(location.search), { video: ui.video, meter: () => meter, blank: () => blankWatch.blank, info: () => ({ numPoses, delegate: 'GPU', lite: LITE, poseW: POSE_W }) });
 // Pose input is always a small frame (720p capture would otherwise cost far more), brightened when the room is dark.
 const poseSrc = document.createElement('canvas'); poseSrc.width = 320; poseSrc.height = 240;
 const poseSrcCtx = poseSrc.getContext('2d');
 function poseFrame() {
-  const v = ui.video, w = 320, h = Math.round(320 * (v.videoHeight || 480) / (v.videoWidth || 640));
+  const v = ui.video, w = POSE_W, h = Math.round(POSE_W * (v.videoHeight || 480) / (v.videoWidth || 640));
   if (poseSrc.width !== w || poseSrc.height !== h) { poseSrc.width = w; poseSrc.height = h; }
-  const g = meter ? meter.gain : 1;
+  const g = meter && !blankWatch.blank ? meter.gain : 1; // frame hitam: gain percuma
   if ('filter' in poseSrcCtx) poseSrcCtx.filter = g > 1.06 ? `brightness(${g.toFixed(2)}) contrast(1.08)` : 'none';
   poseSrcCtx.drawImage(v, 0, 0, w, h);
   return poseSrc;
 }
-function lightHint() { return !meter ? '' : meter.level === 'dark' ? DARK_HINT_ID : meter.level === 'dim' ? DIM_HINT_ID : ''; }
+function lightHint() { return !meter ? '' : blankWatch.blank ? BLANK_HINT_ID : meter.level === 'dark' ? DARK_HINT_ID : meter.level === 'dim' ? DIM_HINT_ID : ''; }
 const pose = { track: null, lostSince: 0, others: 0, ok: false, midX: .5, shoulderY: .5, sw: .2, handsUp: false, baseX: .5, baseY: .5, baseSW: .2, samples: [], armed: true, noDuckUntil: 0, jumpFlash: 0 };
 const pctx = ui.poseCanvas.getContext('2d');
 
@@ -233,10 +241,10 @@ async function startCamera() {
   const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
   landmarker = await vision.PoseLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
-    runningMode: 'VIDEO', numPoses: 3, // deteksi beberapa orang, lalu kunci ke pemain (lihat trackPlayer)
+    runningMode: 'VIDEO', numPoses, // deteksi beberapa orang, lalu kunci ke pemain (lihat trackPlayer)
   });
   ui.camStatus.textContent = 'izinkan kamera ya…';
-  const stream = await navigator.mediaDevices.getUserMedia({ video: CAM_VIDEO, audio: false });
+  const stream = await navigator.mediaDevices.getUserMedia({ video: camVideo, audio: false });
   ui.video.srcObject = stream; await ui.video.play();
   lowLightTune(stream.getVideoTracks()[0]).catch(() => {});
   meter = new LightMeter(ui.video);
@@ -311,8 +319,10 @@ function drawSkeleton(lm, color, width, dots) {
 function readPose(now) {
   if (!landmarker || ui.video.readyState < 2 || ui.video.currentTime === lastVideoTime) return;
   lastVideoTime = ui.video.currentTime;
-  if (meter) meter.sample(now);
+  if (meter) { meter.sample(now); blankWatch.observe(meter, ui.video); }
+  const t0 = diag ? performance.now() : 0;
   const res = landmarker.detectForVideo(poseFrame(), now);
+  if (diag) diag.noteDetect(performance.now() - t0);
   const all = res.landmarks || [];
   const lm = processFrame(all, now);
   pctx.clearRect(0, 0, ui.poseCanvas.width, ui.poseCanvas.height);
@@ -351,7 +361,7 @@ function applyPose(now) {
   if (Math.abs(up) < jumpT * .5) pose.baseY += (pose.shoulderY - pose.baseY) * .01;
 
   const lhs = lightHint();
-  if (lhs && meter.level === 'dark') { ui.camStatus.textContent = lhs; return; }
+  if (lhs && (blankWatch.blank || meter.level === 'dark')) { ui.camStatus.textContent = lhs; return; }
   ui.camStatus.textContent = jumped ? 'lompat! 🦘' : input.duck ? 'merunduk 🙇' : pose.handsUp ? 'tangan ke atas 🙌' : ['condong kiri ⬅️', 'tegak 🙂', 'condong kanan ➡️'][input.lane];
 }
 

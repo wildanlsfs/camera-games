@@ -50,6 +50,21 @@ if (fs.existsSync(kartDir)) {
   console.log(res.status === 0 ? '✅ [kart-race-turbo] Semua tes LULUS\n' : '⚠️ [kart-race-turbo] Tes selesai dengan kegagalan yang diketahui (balance tests)\n');
 }
 
+// 2b. bolu-lari + birds: device-mode (isTvLike, BlankWatch)
+const boluDir = path.join(ROOT_DIR, 'games', 'bolu-lari');
+if (fs.existsSync(path.join(boluDir, 'test'))) {
+  console.log('▶️ [bolu-lari] Menjalankan test unit: node --test test/*.test.mjs ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.mjs'], { cwd: boluDir, stdio: 'inherit', shell: true });
+  results.push({
+    name: 'bolu-lari',
+    command: 'node --test test/*.test.mjs',
+    exitCode: res.status,
+    passed: res.status === 0,
+    note: 'Termasuk paritas games/birds/src/systems/DeviceMode.ts'
+  });
+  console.log(res.status === 0 ? '✅ [bolu-lari] Semua tes LULUS\n' : '❌ [bolu-lari] Ada tes GAGAL\n');
+}
+
 // 3. birds: cek jika ada pengujian
 const birdsDir = path.join(ROOT_DIR, 'games', 'birds');
 if (fs.existsSync(birdsDir)) {
