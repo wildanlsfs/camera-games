@@ -229,7 +229,7 @@ export function createBolu(skin = {}) {
     if (blink > 0) blink -= dt;
     const ey = Math.min(blink > 0 ? .12 : 1, 1 - .45 * c);
     eyes.forEach((e) => { e.eye.scale.y += (ey - e.eye.scale.y) * k(40); });
-    brows.forEach((br, i) => { br.position.y = .29 + (mood === 'dizzy' ? .04 : st === 'air' ? .03 : -.03 * c); br.rotation.z = Math.PI / 2 + (i ? 1 : -1) * (mood === 'dizzy' ? -.3 : .18 + .2 * c); });
+    brows.forEach((br, i) => { br.position.y = .29 + (mood === 'angry' ? -.02 : mood === 'dizzy' ? .04 : st === 'air' ? .03 : -.03 * c); br.rotation.z = Math.PI / 2 + (i ? 1 : -1) * (mood === 'dizzy' ? -.3 : mood === 'angry' ? .55 : .18 + .2 * c); });
   }
 
   setMood('happy');

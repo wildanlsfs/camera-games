@@ -28,6 +28,7 @@ Teknologi: [Three.js](https://threejs.org) — dunia kartun prosedural (tanpa fi
   - ☁️ **Sepatu Awan**: Bolu memakai sepatu wool/gulali, lompat lebih tinggi dan bisa lompat lagi di udara (lompat ganda).
   - 🚀 **Roket**: roket di punggung Bolu, terbang di atas rintangan (kebal), bintang ikut tersedot; di akhir mendarat pelan lalu kebal sebentar.
 - **Pemakan Kue** 🍰: monster kotak ungu **tanpa wajah** datang dari depan di satu jalur dan berlari ke arah Bolu. Hindari dengan pindah jalur, lompat tinggi (Sepatu Awan) atau terbang (Roket); perisai juga menahannya. Muncul setelah ±12 detik, tidak pernah bersamaan dengan rintangan, dan baris rintangan baru ditahan selama ia berlari, jadi selalu ada jalur aman.
+- **Boss Bolu Hitam** ⚫: muncul di **1000 m**, lalu lagi tiap 1000 m. Jalur yang akan dipukul menyala merah; **pindah jalur** untuk menghindar (kena pukul = game over; perisai/roket menahannya). Kalau meleset, ia **pusing** 💫: **lompat/angkat tangan** untuk memukulnya. 3 pukulan = kalah (+30 ⭐); tiap kali kalah makin cepat. Logika murni di `boss-logic.js` (9 tes).
 - **Upgrade** memperpanjang durasi tiap power-up (5 level, ⭐ 100–800).
 
 ## Progres jangka panjang (`progress.js`)

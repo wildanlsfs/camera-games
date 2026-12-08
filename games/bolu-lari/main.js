@@ -3,6 +3,7 @@ import { sfx, unlock, setMuted, isMuted, music } from './audio.js';
 import { CAM_VIDEO, lowLightTune, LightMeter, DARK_HINT_ID, DIM_HINT_ID } from './cam-light.js';
 import { isTvLike, liteOptions, BlankWatch, BLANK_HINT_ID, createDiag } from './device-mode.js';
 import { createBolu } from './bolu.js';
+import { createBoss, BOSS_CFG } from './boss-logic.js';
 import { curve, curved } from './look.js';
 import { SKY_HORIZON, addSky, addGround, makeScenery, makeClouds, makeObstacles, makeCoins, makeDust, makePowerUps, makeCloudBoots, makeJetpack, makeCakeEaters, makeShieldBubble } from './world.js';
 import { SKINS, TRAILS, TOPPER_ICON, POWERS, UP_PRICES, UP_MAX, powerDuration, save, persist, skinById, trailById, isOwned, ownsTrail } from './skins.js';
@@ -159,6 +160,16 @@ const obstacles = makeObstacles(scene);
 const coins = makeCoins(scene);
 const powerUps = makePowerUps(scene);
 const eaters = makeCakeEaters(scene);
+// Boss Bolu Hitam: muncul tiap 1000 m. Logika di boss-logic.js; di sini hanya model, penanda jalur & efek.
+const boss = createBoss();
+const bossModel = createBolu({ body: '#26222f', belly: '#3d3849', limbs: '#16131d', cream: '#5a2d82', shoe: '#e63946', topper: 'horn', sprinkles: ['#e63946', '#7b61ff', '#ffffff'], hands: '#5a2d82' });
+bossModel.root.traverse((o) => { if (o.isMesh && o.material.isMeshToonMaterial) o.castShadow = true; });
+bossModel.root.scale.setScalar(1.7); bossModel.root.visible = false; bossModel.setMood('angry'); scene.add(bossModel.root);
+const bossMark = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 14), new THREE.MeshBasicMaterial({ color: '#ff2d2d', transparent: true, opacity: .35, depthWrite: false }));
+bossMark.rotation.x = -Math.PI / 2; bossMark.position.y = .06; bossMark.visible = false; scene.add(bossMark);
+const bossUi = { box: document.getElementById('boss'), hp: document.getElementById('boss-hp'), tip: document.getElementById('boss-tip') };
+function bossHide() { bossModel.root.visible = false; bossMark.visible = false; bossUi.box.hidden = true; }
+function bossReset() { boss.reset(); bossHide(); bossModel.setMood('angry'); }
 
 // Konfeti saat ambil bintang / rekor
 const confetti = [];
@@ -386,6 +397,7 @@ function resetRun() {
   obstacles.forEach((o) => { o.active = false; o.mesh.visible = false; });
   coins.forEach((c) => { c.active = false; c.mesh.visible = false; });
   powerUps.forEach((p) => { p.active = false; p.mesh.visible = false; });
+  bossReset();
   eaters.forEach((e) => { e.active = false; e.mesh.visible = false; }); state.nextEater = 14; state.air2 = false; state.fly = 0;
   player.position.set(0, 0, PLAYER_Z); bolu.setMood('happy');
   renderPowers();
@@ -411,6 +423,7 @@ function tickCalib(now) {
 }
 
 function gameOver() {
+  bossHide();
   state.mode = 'over'; state.overT = 0; music.stop(.4); sfx.bump(); bolu.setMood('dizzy'); dust.puff(player.position.x, PLAYER_Z - .6, 8, .8);
   state.pw = { magnet: 0, shield: 0, double: 0, boots: 0, rocket: 0 }; renderPowers();
   const record = state.score > state.best;
@@ -540,10 +553,12 @@ function tickPlay(dt) {
 
   // lompat — boleh langsung dari jongkok (jongkok dibatalkan)
   const bootsOn = state.pw.boots > 0, flying = state.pw.rocket > 0;
+  const jumpReq = input.jump && !state.jumping;
   if (input.jump && !state.jumping && !flying) { state.vy = tune.jumpV * (bootsOn ? 1.3 : 1); state.jumping = true; state.diving = false; state.slideOnLand = false; state.slide = 0; state.air2 = false; bootsOn ? sfx.boing() : sfx.jump(); run.jumps++; }
   else if (input.jump && state.jumping && bootsOn && !state.air2 && !state.diving) { // sepatu awan: lompat lagi di udara
     state.air2 = true; state.vy = tune.jumpV * 1.15; sfx.boing(); run.jumps++; dust.puff(player.position.x, state.y * 0 + PLAYER_Z, 6, .6); burst(player.position.x, state.y + .2, 0, 10);
   }
+  const jumpNow = jumpReq && !flying;
   input.jump = false;
   // merunduk saat di udara → menukik turun, lalu langsung jongkok begitu mendarat
   if (input.duckEdge && state.jumping && !state.diving) { state.diving = true; state.slideOnLand = true; state.vy = Math.min(state.vy, -tune.jumpV * 1.2); sfx.duck(); run.dives++; run.ducks++; }
@@ -584,7 +599,7 @@ function tickPlay(dt) {
   scenery.scroll(dz);
   clouds.scroll(dz, dt);
   state.nextSpawnZ += dz;
-  if (state.nextSpawnZ > SPAWN_Z + state.gap && !eaters.some((x) => x.active)) { spawnRow(SPAWN_Z); state.nextSpawnZ = SPAWN_Z; state.gap = nextGap(); }
+  if (state.nextSpawnZ > SPAWN_Z + state.gap && !eaters.some((x) => x.active) && !boss.active && state.dist < boss.nextAt - 60) { spawnRow(SPAWN_Z); state.nextSpawnZ = SPAWN_Z; state.gap = nextGap(); }
 
   const px = player.position.x, pyTop = state.y + (sliding ? 1.0 : 1.9);
   for (const o of obstacles) {
@@ -604,6 +619,7 @@ function tickPlay(dt) {
       if (hit) { gameOver(); return; }
     }
   }
+  if (tickBoss(dt, px, jumpNow)) return;
   const magnet = state.pw.magnet > 0 || state.pw.rocket > 0, value = state.pw.double > 0 ? 2 : 1;
   for (const c of coins) {
     if (!c.active) continue;
@@ -627,7 +643,7 @@ function tickPlay(dt) {
   // Pemakan Kue: monster kotak tanpa wajah datang dari depan di satu jalur. Hindari dengan pindah jalur (seperti dinding peti), atau lompat tinggi dengan Sepatu Awan / terbang dengan Roket.
   // Adil: tidak muncul kalau akan tiba bersamaan dengan baris rintangan (selisih < 1 dtk), dan selama ia berlari
   // baris rintangan baru ditahan, jadi selalu ada satu jalur yang aman.
-  if (state.elapsed > 12 && (state.nextEater -= dt) <= 0) {
+  if (state.elapsed > 12 && !boss.active && state.dist < boss.nextAt - 90 && (state.nextEater -= dt) <= 0) {
     const vE = state.speed + 6 + state.speed * .35, tE = -SPAWN_Z / vE;
     const clash = obstacles.some((o) => o.active && Math.abs(-o.mesh.position.z / state.speed - tE) < 1.0);
     const e = clash ? null : eaters.find((x) => !x.active);
@@ -662,6 +678,46 @@ function tickPlay(dt) {
   if (state.score >= state.nextMilestone) { toast(['Hebat! 🌟', 'Wow, terus! 🚀', 'Juara! 🏆'][Math.floor(Math.random() * 3)]); state.nextMilestone += 150; }
   ui.score.textContent = state.score; ui.dist.textContent = Math.floor(state.dist); ui.coins.textContent = state.coinsTaken;
   ui.gesture.textContent = sliding ? '🙇 MERUNDUK' : state.diving ? '⬇️ MENUKIK' : state.jumping ? '🦘 LOMPAT' : ['⬅️ KIRI', '🙂 TENGAH', '➡️ KANAN'][state.targetLane];
+}
+
+// Boss Bolu Hitam: aba-aba (jalur merah) → pukulan. Pindah jalur untuk menghindar; kalau meleset ia pusing, lompat untuk memukulnya.
+function tickBoss(dt, px, jumped) {
+  const nearLane = LANE_X.findIndex((x) => Math.abs(px - x) < 1.2);
+  const lane = state.y >= 2.2 ? -1 : nearLane;
+  const clear = !obstacles.some((o) => o.active) && !eaters.some((e) => e.active);
+  const prot = state.pw.shield > 0 || state.pw.rocket > 0 || state.invuln > 0;
+  const was = boss.phase;
+  const ev = boss.update(dt, { dist: state.dist, lane, jumped, protectedNow: prot, clear });
+  const R = bossModel.root;
+  if (ev.includes('enter')) { R.visible = true; bossUi.box.hidden = false; bossModel.setMood('angry'); R.position.set(LANE_X[1], 0, -40); toast('⚫ Bolu Hitam datang! Hindari pukulannya!', 2000); sfx.nom(); }
+  if (ev.includes('windup')) { bossMark.visible = true; bossModel.setMood('angry'); bossUi.tip.textContent = '⚠️ Pindah jalur!'; sfx.swish(); }
+  if (ev.includes('punch')) { bossMark.visible = false; sfx.swish(); bossUi.tip.textContent = ''; }
+  if (ev.includes('blocked')) { if (state.pw.shield > 0) { state.pw.shield = 0; state.invuln = Math.max(state.invuln, .6); renderPowers(); } sfx.shieldPop(); toast('Pukulan tertahan! 🛡️'); burst(px, 1.4, PLAYER_Z - .5, 20); }
+  if (ev.includes('dodged')) { sfx.cheer(); bossModel.setMood('dizzy'); bossUi.tip.textContent = '💫 Lompat untuk memukul!'; toast('Meleset! Bolu Hitam pusing 💫', 1500); }
+  if (ev.includes('recovered')) bossModel.setMood('angry');
+  if (ev.includes('boss-hit')) { sfx.thud(); burst(R.position.x, 2.4, R.position.z, 18); bossModel.setMood('angry'); bossUi.tip.textContent = ''; }
+  if (ev.includes('defeated')) { bossModel.setMood('dizzy'); state.coinsTaken += BOSS_CFG.reward; sfx.cheer(); burst(R.position.x, 2.5, R.position.z, 40); bossUi.tip.textContent = ''; toast(`Bolu Hitam kalah! +${BOSS_CFG.reward} ⭐`, 2200); }
+  if (ev.includes('leave')) bossHide();
+  if (ev.includes('hit-player')) { sfx.thud(); bossHide(); gameOver(); return true; }
+  if (!boss.active) return false;
+  // posisi & animasi
+  const k = Math.min(1, dt * 6);
+  let tx = LANE_X[boss.target] ?? 0, tz = -14, hop = 0;
+  switch (boss.phase) {
+    case 'enter': tx = LANE_X[1]; tz = -14; R.position.z += (tz - R.position.z) * Math.min(1, dt * 3); R.position.x += (tx - R.position.x) * k; break;
+    case 'windup': R.position.x += (tx - R.position.x) * Math.min(1, dt * 8); R.position.z += (-14 - R.position.z) * k; R.position.y = Math.sin(boss.t * 22) * .08; R.rotation.z = Math.sin(boss.t * 30) * .06; break;
+    case 'punch': R.position.x = tx; R.position.z += (PLAYER_Z - 1.6 - R.position.z) * Math.min(1, boss.punchProgress * 1.2 + dt * 6); R.rotation.z = 0; R.position.y = 0; break;
+    case 'dizzy': R.position.x += (px - R.position.x) * Math.min(1, dt * 2.5); R.position.z += (-2.6 - R.position.z) * Math.min(1, dt * 3); R.rotation.z = Math.sin(boss.t * 5) * .14; R.position.y = 0; break;
+    case 'hurt': R.position.z += (-9 - R.position.z) * Math.min(1, dt * 5); R.rotation.z = Math.sin(boss.t * 30) * .12; break;
+    case 'defeated': R.position.z -= dt * 12; R.position.y += dt * 2; R.rotation.z += dt * 6; break;
+  }
+  if (boss.phase !== 'defeated') R.rotation.z = boss.phase === 'dizzy' || boss.phase === 'hurt' || boss.phase === 'windup' ? R.rotation.z : 0;
+  bossMark.visible = boss.phase === 'windup' && Math.sin(boss.t * 18) > -.3;
+  bossMark.position.set(LANE_X[boss.target] ?? 0, .06, -6);
+  bossMark.material.opacity = .25 + Math.min(.4, boss.t * .35);
+  bossModel.update(dt, { state: boss.phase === 'dizzy' || boss.phase === 'defeated' ? 'dizzy' : 'idle', speed: 0, vy: 0, lean: 0 });
+  bossUi.hp.textContent = '❤'.repeat(Math.max(0, boss.hp)) + '🖤'.repeat(Math.max(0, BOSS_CFG.hp - boss.hp));
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -817,7 +873,7 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
-if (new URLSearchParams(location.search).has('debug')) window.__game = { state, save, run, endRun, daily, renderProgress, gameOver, setTrail, grantPower, powerUps, eaters, boots, jetpack, openShop, pose, input, setPoseFrom, applyPose, processFrame, renderer, scene, setSkin, beginPlay, get pixelRatio() { return pixelRatio; }, music, get tune() { return tune; }, get player() { return player; } };
+if (new URLSearchParams(location.search).has('debug')) window.__game = { boss, bossModel, state, save, run, endRun, daily, renderProgress, gameOver, setTrail, grantPower, powerUps, eaters, boots, jetpack, openShop, pose, input, setPoseFrom, applyPose, processFrame, renderer, scene, setSkin, beginPlay, get pixelRatio() { return pixelRatio; }, music, get tune() { return tune; }, get player() { return player; } };
 
 let lastSize = '';
 function resize() {

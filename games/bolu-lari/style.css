@@ -203,3 +203,9 @@ h2 { margin: 0 0 6px; font-size: 28px; font-weight: 700; }
 }
 
 .prog.after { margin: 14px 0 0; }
+
+#boss { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
+  padding: 8px 16px; border-radius: 999px; background: rgba(30, 20, 40, .82); color: #fff; font-weight: 800; box-shadow: 0 4px 14px rgba(0,0,0,.3); pointer-events: none; max-width: 92vw; }
+#boss[hidden] { display: none; }
+#boss .boss-hp { letter-spacing: 2px; }
+#boss .boss-tip { font-size: .85em; color: #ffd23f; }

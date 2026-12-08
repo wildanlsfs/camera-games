@@ -35,6 +35,8 @@ export const sfx = {
   boing: () => { tone(260, { type: 'sine', dur: .2, vol: .3, slide: 520 }); tone(520, { type: 'triangle', dur: .16, vol: .14, slide: 400, delay: .05 }); },
   rocket: () => { tone(140, { type: 'sawtooth', dur: .6, vol: .2, slide: 600 }); tone(300, { type: 'triangle', dur: .5, vol: .15, slide: 900, delay: .1 }); },
   nom: () => [196, 165, 196, 165].forEach((f, i) => tone(f, { type: 'square', dur: .1, vol: .16, delay: i * .12 })),
+  swish: () => tone(700, { type: 'sawtooth', dur: .22, vol: .18, slide: -520 }),
+  thud: () => { tone(110, { type: 'square', dur: .25, vol: .3, slide: -60 }); tone(70, { type: 'sawtooth', dur: .3, vol: .2, delay: .02 }); },
   buy: () => [523, 784, 1046, 1318].forEach((f, i) => tone(f, { type: 'triangle', dur: .16, vol: .22, delay: i * .07 })),
   nope: () => tone(220, { type: 'square', dur: .18, vol: .15, slide: -60 }),
 };
