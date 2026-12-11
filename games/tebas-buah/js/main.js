@@ -1,6 +1,7 @@
 // Tebas Buah! — tebas buah dengan ayunan tangan (webcam) atau geser jari/mouse.
 // Kamera 3D diam; buah dilempar dari bawah di bidang z = 0. Tebasan dihitung di ruang layar dari ruas
 // antara dua posisi tangan berturut-turut, jadi tetap kena walau data pose hanya ±15 kali per detik.
+import { camErrorInfo, openCameraStream, pickFirstVideo } from './cam-access.js';
 import * as THREE from 'three';
 import { FRUITS, NORMAL, makeFruit, makeHalves } from './fruits.js';
 import { createHands, drawSkeleton } from './hands.js';
@@ -734,7 +735,7 @@ function lightHint() {
   if (lv === 'dark') camLine(DARK_HINT_ID, 'bad'); else if (lv === 'dim') camLine(DIM_HINT_ID, 'bad'); else camLine('siap ✓', 'ok');
 }
 function camLine(text, cls = '') { const el = $('cam-line'); el.textContent = text; el.className = cls; }
-let camStream = null, camGen = 0;
+let camStream = null, camGen = 0, resumeCam = false;
 async function startCamera() {
   if (camReady) return;
   if (camStarting) return camStarting;
@@ -743,7 +744,7 @@ async function startCamera() {
     $('cam').hidden = false; applyCam();
     camLoad('Izinkan kamera ya 📷'); camLine('menyiapkan…', 'busy');
     if (!DEBUG) $('cam-status').textContent = 'menyiapkan kamera…';
-    const gum = navigator.mediaDevices.getUserMedia({ video: CAM_VIDEO, audio: false })
+    const gum = openCameraStream(navigator.mediaDevices, pickFirstVideo(CAM_VIDEO, navigator.userAgent))
       .then((st) => { if (!pipe) camLoad('Memuat pembaca gerakan…'); return st; });
     const order = FORCE && PIPE_NAME[FORCE] ? [FORCE] : ['wgpu', 'wcpu', 'ugpu'];
     const fresh = !pipe;   // pembaca pose sudah siap dari sesi kamera sebelumnya? (tidak perlu diuji ulang)
@@ -752,7 +753,8 @@ async function startCamera() {
     try { [first, stream] = await Promise.all([prep, gum]); }
     catch (e) { gum.then((st) => st.getTracks().forEach((t) => t.stop())).catch(() => {}); throw e; }
     camStream = stream;
-    video.srcObject = stream; await video.play();
+    video.muted = true; video.setAttribute('playsinline', ''); video.srcObject = stream;
+    try { await video.play(); } catch (e) { stream.getTracks().forEach((t) => t.stop()); camStream = null; video.srcObject = null; throw Object.assign(e, { name: 'AbortError' }); }
     try { lowLightTune(stream.getVideoTracks()[0]).catch(() => {}); } catch { /* opsional */ }
     meter = new LightMeter(video); lightShown = '';
     fitPoseCanvas();
@@ -788,20 +790,20 @@ function fitPoseCanvas() {
   $('cam').style.setProperty('--cam-ar', `${vw} / ${vh}`);
 }
 video.addEventListener('resize', fitPoseCanvas);
-const CAM_ERR = {
-  NotAllowedError: 'Izin kamera ditolak. Ketuk ikon kamera 🔒 di bilah alamat, pilih <b>Izinkan</b>, lalu coba lagi.',
-  SecurityError: 'Izin kamera ditolak. Ketuk ikon kamera 🔒 di bilah alamat, pilih <b>Izinkan</b>, lalu coba lagi.',
-  NotFoundError: 'Kamera tidak ditemukan di perangkat ini.',
-  OverconstrainedError: 'Kamera tidak ditemukan di perangkat ini.',
-  NotReadableError: 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi itu (misalnya video call), lalu coba lagi.',
-  InsecureError: 'Kamera hanya bisa dipakai dari alamat <b>https://</b> (atau localhost).',
-  PoseLoadError: 'Pembaca gerakan belum termuat. Sambungkan ke internet sekali, lalu coba lagi.',
-};
+const camEnv = () => ({ secure: window.isSecureContext !== false, hasMediaDevices: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), ua: navigator.userAgent });
 function showCamError(err) {
-  $('camerr-msg').innerHTML = CAM_ERR[err && err.name] || 'Ada masalah saat menyalakan kamera. Coba lagi ya.';
-  $('camerr').hidden = false;
+  const info = camErrorInfo(err, camEnv());
+  $('camerr-title').textContent = info.title; $('camerr-msg').textContent = info.msg;
+  $('camerr-steps').innerHTML = info.steps.map((t) => `<li>${t}</li>`).join(''); $('camerr-steps').hidden = !info.steps.length;
+  $('btn-cam-retry').hidden = !info.canRetry;
+  $('camperm').hidden = true; $('camerr').hidden = false;
 }
 $('btn-cam-retry').onclick = () => { sfx.click(); $('camerr').hidden = true; setInput('camera'); };
+// pra-izin: kamera baru diminta setelah "Izinkan Kamera" diketuk (gestur pengguna)
+let camAsked = false;
+function askCamera() { sfx.click(); if (camAsked || state.input === 'camera') return setInput('camera'); $('camperm').hidden = false; }
+$('btn-allow').onclick = () => { sfx.click(); camAsked = true; $('camperm').hidden = true; setInput('camera'); };
+$('btn-perm-touch').onclick = () => { sfx.click(); $('camperm').hidden = true; setInput('touch'); };
 $('btn-cam-touch').onclick = () => { sfx.click(); $('camerr').hidden = true; setInput('touch'); };
 // kotak kamera: posisi kiri/kanan & dilipat
 function applyCam() {
@@ -926,11 +928,11 @@ function setInput(inp) {
   state.input = inp; saved.input = inp; save(saved); renderMenu();
   makeRenderer(inp === 'camera');
   if (state.mode === 'menu') menuFruits();
-  if (inp === 'camera') startCamera().then(() => { if (state.input !== 'camera') stopCamera(); }).catch((err) => { console.warn(err); if (state.input === 'camera') { setInput('touch'); showCamError(err); } });
+  if (inp === 'camera') startCamera().then(() => { camAsked = true; if (state.input !== 'camera') stopCamera(); }).catch((err) => { console.warn(err); if (state.input === 'camera') { setInput('touch'); showCamError(err); } });
   else stopCamera();
   syncUi(true);
 }
-document.querySelectorAll('.mode button').forEach((b) => b.addEventListener('click', () => { unlock(); sfx.click(); setInput(b.dataset.input); }));
+document.querySelectorAll('.mode button').forEach((b) => b.addEventListener('click', () => { unlock(); if (b.dataset.input === 'camera') askCamera(); else { sfx.click(); setInput('touch'); } }));
 $('btn-practice').onclick = () => { sfx.click(); startPractice(); };
 $('btn-pause').onclick = () => (state.mode === 'paused' ? resumeGame() : pauseGame());
 $('btn-resume').onclick = resumeGame;
@@ -1035,6 +1037,8 @@ async function setWake(on) {
   } catch { wake = null; }
 }
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (camReady || camStarting) { resumeCam = true; stopCamera(); } }
+  else if (resumeCam) { resumeCam = false; if (state.input === 'camera') startCamera().catch((err) => { console.warn(err); setInput('touch'); showCamError(err); }); }
   if (document.hidden) { if (['play', 'count', 'practice', 'resume'].includes(state.mode)) pauseGame(); }
   else if (wakeWant) setWake(true);
 });
@@ -1186,7 +1190,8 @@ makeRenderer(state.input === 'camera');
 applyCam();
 goMenu();
 syncUi(true);
-if (state.input === 'camera') setInput('camera');
+// Kamera TIDAK dinyalakan otomatis saat dimuat (izin harus dari gestur): pilihan kamera tersimpan hanya diberi isyarat.
+if (state.input === 'camera') { state.input = 'touch'; renderMenu(); $('cam-line').textContent = 'ketuk untuk nyalakan'; }
 frame();
 
 if (DEBUG) {

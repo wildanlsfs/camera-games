@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sfx, unlock, setMuted, isMuted, music } from './audio.js';
+import { camErrorInfo, createCamSession, pickFirstVideo } from './cam-access.js';
 import { CAM_VIDEO, lowLightTune, LightMeter, DARK_HINT_ID, DIM_HINT_ID } from './cam-light.js';
 import { isTvLike, liteOptions, BlankWatch, BLANK_HINT_ID, createDiag } from './device-mode.js';
 import { createBolu } from './bolu.js';
@@ -246,21 +247,42 @@ function lightHint() { return !meter ? '' : blankWatch.blank ? BLANK_HINT_ID : m
 const pose = { track: null, lostSince: 0, others: 0, ok: false, midX: .5, shoulderY: .5, sw: .2, handsUp: false, baseX: .5, baseY: .5, baseSW: .2, samples: [], armed: true, noDuckUntil: 0, jumpFlash: 0 };
 const pctx = ui.poseCanvas.getContext('2d');
 
+const camEnv = (extra) => ({ secure: window.isSecureContext !== false, hasMediaDevices: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), ua: navigator.userAgent, ...extra });
+const camSession = createCamSession({
+  video: ui.video, firstVideo: LITE ? camVideo : pickFirstVideo(camVideo, navigator.userAgent),
+  onStream: (stream) => {
+    lowLightTune(stream.getVideoTracks()[0]).catch(() => {});
+    meter = new LightMeter(ui.video); lastVideoTime = -1;
+    ui.poseCanvas.width = ui.video.videoWidth || 640; ui.poseCanvas.height = ui.video.videoHeight || 480;
+    ui.camStatus.textContent = 'kamera aktif';
+  },
+  onLost: (e) => { ui.camStatus.textContent = 'kamera terputus'; if (state.mode === 'play') togglePause(); showCamError(e); },
+});
+let modelPromise = null;
+function loadModel() {
+  return modelPromise || (modelPromise = (async () => {
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+    const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    landmarker = await vision.PoseLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+      runningMode: 'VIDEO', numPoses, // deteksi beberapa orang, lalu kunci ke pemain (lihat trackPlayer)
+    });
+  })().catch((e) => { modelPromise = null; throw Object.assign(e, { name: 'PoseLoadError' }); }));
+}
+// Dipanggil dari gestur (tap). Kamera diminta DULU (selagi gestur masih segar, penting di iOS), lalu model dimuat.
 async function startCamera() {
-  ui.camStatus.textContent = 'memuat…';
-  const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
-  const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-  landmarker = await vision.PoseLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
-    runningMode: 'VIDEO', numPoses, // deteksi beberapa orang, lalu kunci ke pemain (lihat trackPlayer)
-  });
   ui.camStatus.textContent = 'izinkan kamera ya…';
-  const stream = await navigator.mediaDevices.getUserMedia({ video: camVideo, audio: false });
-  ui.video.srcObject = stream; await ui.video.play();
-  lowLightTune(stream.getVideoTracks()[0]).catch(() => {});
-  meter = new LightMeter(ui.video);
-  ui.poseCanvas.width = ui.video.videoWidth || 640; ui.poseCanvas.height = ui.video.videoHeight || 480;
+  await camSession.start();
+  ui.camStatus.textContent = 'memuat…';
+  await loadModel();
   ui.camStatus.textContent = 'kamera aktif'; input.source = 'pose';
+}
+function showCamError(e) {
+  const info = camErrorInfo(e, camEnv());
+  $('camerr-title').textContent = info.title; $('camerr-msg').textContent = info.msg;
+  $('camerr-steps').innerHTML = info.steps.map((t) => `<li>${t}</li>`).join(''); $('camerr-steps').hidden = !info.steps.length;
+  $('btn-cam-retry').hidden = !info.canRetry;
+  show(ui.start, false); show($('camperm'), false); show($('camerr'), true);
 }
 
 function setPoseFrom(lm) {
@@ -897,17 +919,21 @@ btnMusic.addEventListener('click', () => {
   if (music.on && state.mode === 'play') music.start();
   toast(music.on ? 'Musik nyala 🎵' : 'Musik mati');
 });
-$('btn-start').addEventListener('click', async () => {
-  unlock();
-  const btn = $('btn-start'); btn.disabled = true; btn.textContent = 'Sebentar ya…';
-  try { await startCamera(); beginCalib(); }
-  catch (e) {
-    btn.disabled = false; btn.textContent = '📷 Nyalakan kamera & main';
-    ui.camStatus.textContent = 'kamera gagal';
-    toast(e.name === 'NotAllowedError' ? 'Izin kamera ditolak 😢' : 'Kamera tidak bisa dipakai');
-    console.warn(e);
-  }
-});
+// Tombol utama membuka layar pra-izin; kamera baru diminta saat "Izinkan Kamera" diketuk.
+$('btn-start').addEventListener('click', () => { unlock(); show(ui.start, false); show($('camperm'), true); });
+let camBusy = false;
+async function requestCamera() {
+  if (camBusy) return; camBusy = true;
+  const btn = $('btn-allow'), retry = $('btn-cam-retry'); btn.disabled = true; btn.textContent = 'Menunggu izin…'; retry.disabled = true;
+  try { await startCamera(); show($('camperm'), false); show($('camerr'), false); beginCalib(); }
+  catch (e) { console.warn(e); camSession.stop(); showCamError(e); }
+  finally { camBusy = false; btn.disabled = false; btn.textContent = '📷 Izinkan Kamera'; retry.disabled = false; }
+}
+$('btn-allow').addEventListener('click', () => { unlock(); requestCamera(); });
+$('btn-cam-retry').addEventListener('click', () => { unlock(); show($('camerr'), false); show($('camperm'), true); requestCamera(); });
+const noCam = () => { unlock(); show($('camperm'), false); show($('camerr'), false); input.source = 'keyboard'; beginPlay(); };
+$('btn-cam-nocam').addEventListener('click', noCam); $('btn-perm-nocam').addEventListener('click', noCam);
+$('btn-perm-back').addEventListener('click', () => { show($('camperm'), false); show(ui.start, true); });
 $('btn-keys').addEventListener('click', () => { unlock(); input.source = 'keyboard'; show(ui.start, false); beginPlay(); });
 $('btn-retry').addEventListener('click', () => { unlock(); beginPlay(); });
 $('btn-resume').addEventListener('click', togglePause);

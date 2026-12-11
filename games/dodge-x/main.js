@@ -2,6 +2,7 @@ import { CAM_VIDEO, lowLightTune, LightMeter, DARK_HINT_ID, DIM_HINT_ID } from '
 import { synthLandmarks, poseById, calibCheck, ASPECT as _A } from './pose-lib.js';
 import { SlotTracker, calibCheck2 } from './players.js';
 import { sfx, isMuted, setMuted } from './audio.js';
+import { CameraSession, askCamera } from './cam-access.js';
 import { ASPECT, START_POINTS, MAX_ROUND, VIS_MIN, BONES, Machine, placeXs, bodyPoints, hitTest, scoreRound, winner, toGame, hitRadius, makeRng } from './dodge-logic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,22 +22,25 @@ const best = () => +(localStorage.getItem('dodgex:best') || 0);
 // ------------------------------------------------------------------ layout
 let W = 0, H = 0, sc = 1, ox = 0, oy = 0;
 function resize() {
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  W = stage.width = Math.round(innerWidth * dpr); H = stage.height = Math.round(innerHeight * dpr);
+  const dpr = Math.min(2, devicePixelRatio || 1), vv = window.visualViewport, vw = Math.round((vv && vv.width) || innerWidth), vh = Math.round((vv && vv.height) || innerHeight);
+  stage.style.height = vh + 'px'; stage.style.width = vw + 'px';
+  W = stage.width = Math.round(vw * dpr); H = stage.height = Math.round(vh * dpr);
   sc = Math.min(W / ASPECT, H); ox = (W - ASPECT * sc) / 2; oy = (H - sc) / 2;
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+resize();
 const zoneOf = (i) => (S.n === 2 ? { x0: i * ASPECT / 2, x1: (i + 1) * ASPECT / 2 } : { x0: 0, x1: ASPECT });
 
 // ------------------------------------------------------------------ kamera + pose
-async function openStream() {
-  const stream = await navigator.mediaDevices.getUserMedia({ video: CAM_VIDEO, audio: false });
-  video.srcObject = stream; await video.play();
+const cam = new CameraSession(video, { onLost: () => { S.camOn = false; } });
+cam.bindLifecycle();
+function onStream(stream) {
   lowLightTune(stream.getVideoTracks()[0]).catch(() => {});
   meter = new LightMeter(video); S.camOn = true;
 }
 const poseSrc = document.createElement('canvas'), poseCtx = poseSrc.getContext('2d');
-async function startCamera(n) {
+async function loadModel(n) {
   if (!landmarker) {
     const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
     const vision = await import(V);
@@ -46,7 +50,6 @@ async function startCamera(n) {
       runningMode: 'VIDEO', numPoses: n,
     });
   } else { try { await landmarker.setOptions({ numPoses: n }); } catch (_) {} }
-  if (!S.camOn) await openStream();
 }
 function poseFrame() {
   const w = S.n === 2 ? 480 : 320, h = Math.round((w * (video.videoHeight || 480)) / (video.videoWidth || 640));
@@ -90,14 +93,18 @@ function readPose(now) {
 window.__injectPose = (x) => { injected = !x ? null : Array.isArray(x[0]) ? x : [x]; if (!x) tracker.reset(); };
 
 // ------------------------------------------------------------------ alur game
-function show(name) { for (const k of ['menu', 'calib', 'summary']) ui[k].hidden = k !== name; ui.mute.hidden = name !== 'play'; }
+function show(name) { for (const k of ['menu', 'calib', 'summary']) ui[k].hidden = k !== name; ui.mute.hidden = name !== 'play'; $('rotate-hint').hidden = !(name === 'calib' || name === 'play'); }
 function begin(n, camera) {
   S.n = n; S.source = camera ? 'pose' : 'demo'; tracker.setPlayers(n); m = new Machine(n);
   pup[0].cx = ASPECT * (n === 2 ? 0.25 : 0.5); pup[1].cx = ASPECT * 0.75;
   if (!camera) return startGame();
-  $('menu-msg').textContent = 'Menyiapkan kamera...';
-  startCamera(n).then(() => { S.mode = 'calib'; calibHold = 0; ui.title.textContent = n === 2 ? 'Mundur, berdiri berdampingan, seluruh badan terlihat' : 'Mundur sampai seluruh badan terlihat'; show('calib'); })
-    .catch((e) => { $('menu-msg').textContent = 'Kamera tidak bisa dibuka (' + (e && e.name || 'error') + '). Pakai "Coba tanpa kamera".'; });
+  const go = () => { S.mode = 'calib'; calibHold = 0; ui.title.textContent = n === 2 ? 'Mundur, berdiri berdampingan, seluruh badan terlihat' : 'Mundur sampai seluruh badan terlihat'; show('calib'); };
+  if (cam.live) { loadModel(n).then(go).catch(() => { S.mode = 'menu'; show('menu'); }); return; }
+  S.mode = 'menu'; ui.menu.hidden = true;
+  askCamera({ session: cam, afterOpen: async () => { await loadModel(n); onStream(cam.stream); } }).then((r) => {
+    if (r === 'ok') { S.mode = 'calib'; calibHold = 0; ui.title.textContent = n === 2 ? 'Mundur, berdiri berdampingan, seluruh badan terlihat' : 'Mundur sampai seluruh badan terlihat'; show('calib'); }
+    else { S.n = 1; S.source = 'demo'; tracker.setPlayers(1); m = new Machine(1); pup[0].cx = ASPECT * 0.5; startGame(); }
+  });
 }
 function startGame() {
   S.players = Array.from({ length: S.n }, () => ({ points: START_POINTS, alive: true, passed: 0 }));
@@ -230,7 +237,7 @@ function drawHud(c) {
     c.fillStyle = p.points > 40 ? COL.ok : p.points > 20 ? COL.gold : COL.x; c.fillRect(left0 + 0.02, y + 0.06, (w * 0.78 - 0.04) * clamp(p.points / START_POINTS), 0.008);
   }
   if (S.n === 1) chip(c, `Babak ${m.round}/${MAX_ROUND}`, ASPECT - 0.2, 0.052, 0.032, COL.gold);
-  else chip(c, `Babak ${m.round}/${MAX_ROUND}`, ASPECT / 2, 0.955, 0.024, COL.gold);
+  else chip(c, `Babak ${m.round}/${MAX_ROUND}`, ASPECT / 2, 0.135, 0.024, COL.gold);
 }
 function render() {
   drawBg(g); g.save(); g.translate(ox, oy); g.scale(sc, sc);
@@ -251,19 +258,19 @@ function render() {
       const text = 'Kena: ' + h.parts.slice(0, 3).join(', '), size = 0.024, w = text.length * size * 0.55 + size * 1.2, hh = size * 1.8;
       const cx = clamp(x.x, z.x0 + w / 2 + 0.01, z.x1 - w / 2 - 0.01);
       const cands = []; for (let q = 0; q < 12; q++) cands.push(x.y + x.r + 0.04 + q * hh * 1.1, x.y - x.r - 0.04 - q * hh * 1.1);
-      const y = cands.find((yy) => yy > 0.2 && yy < 0.95 && !placed.some((b) => Math.abs(b.y - yy) < hh * 1.05 && Math.abs(b.x - cx) < (b.w + w) / 2)) ?? 0.9;
+      const y = cands.find((yy) => yy > 0.2 && yy < 0.88 && !placed.some((b) => Math.abs(b.y - yy) < hh * 1.05 && Math.abs(b.x - cx) < (b.w + w) / 2)) ?? 0.9;
       placed.push({ x: cx, y, w }); chip(g, text, cx, y, size, '#fff', 'rgba(200,20,50,.92)');
     });
   }
   drawHud(g);
   // angka besar 3 detik terakhir
-  if (m.phase === 'count' && m.left <= 3) { const n = Math.ceil(m.left), f = 1 - (m.left % 1 || 1); g.globalAlpha = 0.3 * (1 - f * 0.6); g.font = `700 ${0.55 - f * 0.1}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(n, ASPECT / 2, 0.55); g.globalAlpha = 1; chip(g, 'Cepat cari posisi aman!', ASPECT / 2, 0.135, 0.03, COL.x, 'rgba(15,18,38,.85)', COL.x); }
-  if (m.phase === 'intro') chip(g, `Babak ${m.round}: hindari ${S.xs.reduce((a, b) => a + b.length, 0) / S.n} X!`, ASPECT / 2, 0.135, 0.034, '#fff', 'rgba(15,18,38,.85)', COL.gold);
-  if (m.phase === 'count' && m.left > 3) chip(g, 'Cari posisi aman!', ASPECT / 2, 0.135, 0.028, COL.gold);
-  if (m.phase === 'freeze') { const y = clamp(m.t / m.duration); g.fillStyle = 'rgba(61,220,132,.2)'; g.fillRect(0, 0, ASPECT, y); g.fillStyle = '#fff'; g.shadowColor = COL.ok; g.shadowBlur = 20; g.fillRect(0, y - 0.004, ASPECT, 0.008); g.shadowBlur = 0; chip(g, 'SCAN!', ASPECT / 2, 0.135, 0.036, COL.ok); }
+  if (m.phase === 'count' && m.left <= 3) { const n = Math.ceil(m.left), f = 1 - (m.left % 1 || 1); g.globalAlpha = 0.3 * (1 - f * 0.6); g.font = `700 ${0.55 - f * 0.1}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(n, ASPECT / 2, 0.55); g.globalAlpha = 1; chip(g, 'Cepat cari posisi aman!', ASPECT / 2, 0.962, 0.03, COL.x, 'rgba(15,18,38,.85)', COL.x); }
+  if (m.phase === 'intro') chip(g, `Babak ${m.round}: hindari ${S.xs.reduce((a, b) => a + b.length, 0) / S.n} X!`, ASPECT / 2, 0.962, 0.034, '#fff', 'rgba(15,18,38,.85)', COL.gold);
+  if (m.phase === 'count' && m.left > 3) chip(g, 'Cari posisi aman!', ASPECT / 2, 0.962, 0.028, COL.gold);
+  if (m.phase === 'freeze') { const y = clamp(m.t / m.duration); g.fillStyle = 'rgba(61,220,132,.2)'; g.fillRect(0, 0, ASPECT, y); g.fillStyle = '#fff'; g.shadowColor = COL.ok; g.shadowBlur = 20; g.fillRect(0, y - 0.004, ASPECT, 0.008); g.shadowBlur = 0; chip(g, 'SCAN!', ASPECT / 2, 0.962, 0.036, COL.ok); }
   if (m.phase === 'result') { // banner hasil
     const tot = S.res.reduce((a, r) => a + (r ? r.touched : 0), 0), ok = S.res.every((r) => !r || r.touched === 0 && r.visible);
-    chip(g, ok ? 'LOLOS! Keren!' : S.n === 1 ? `Kena ${tot} X!` : 'Ada yang kena!', ASPECT / 2, 0.135, 0.04, ok ? COL.ok : COL.x, 'rgba(15,18,38,.88)', ok ? COL.ok : COL.x);
+    chip(g, ok ? 'LOLOS! Keren!' : S.n === 1 ? `Kena ${tot} X!` : 'Ada yang kena!', ASPECT / 2, 0.962, 0.04, ok ? COL.ok : COL.x, 'rgba(15,18,38,.88)', ok ? COL.ok : COL.x);
   }
   for (const f of S.floats) { const a = S.clock - f.t; if (a > 1.8) continue; g.globalAlpha = 1 - clamp((a - 1.45) / 0.35); g.font = `700 0.07px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#0f1226'; g.lineWidth = 0.014; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.color === COL.x ? '#ff5a78' : f.color; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1; }
   for (const p of S.parts) { const a = S.clock - p.t; if (a > 2) continue; g.fillStyle = p.c; g.fillRect(p.x + p.vx * a, p.y + p.vy * a + 0.7 * a * a, 0.014, 0.014); }

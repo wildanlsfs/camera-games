@@ -209,3 +209,37 @@ h2 { margin: 0 0 6px; font-size: 28px; font-weight: 700; }
 #boss[hidden] { display: none; }
 #boss .boss-hp { letter-spacing: 2px; }
 #boss .boss-tip { font-size: .85em; color: #ffd23f; }
+
+/* izin kamera + perbaikan HP */
+.big-ico { font-size: 44px; line-height: 1; margin-bottom: 4px; }
+.steps { text-align: left; margin: 0 0 14px; padding-left: 1.3em; display: grid; gap: 6px; font-size: 14px; line-height: 1.35; color: var(--ink); }
+#camperm .btn.soft, #camerr .btn.soft { min-height: 48px; }
+.btn, .tab, .chip { min-height: 44px; touch-action: manipulation; }
+html, body { overscroll-behavior: none; }
+.overlay { overscroll-behavior: contain; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+#toast { top: calc(max(12px, env(safe-area-inset-top)) + 60px); max-width: calc(100vw - 24px); white-space: normal; text-align: center; font-size: clamp(15px, 4.6vmin, 20px); }
+#cam { left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
+@media (max-width: 640px) { #cam { width: min(120px, 28vw); } }
+@media (max-height: 480px) { #cam { width: min(110px, 20vw); } #powers { top: 52px; } }
+@media (max-height: 480px) { .big-ico { display: none; } .steps { font-size: 12px; gap: 3px; margin-bottom: 8px; } #camperm .lead, #camerr .lead { font-size: 14px; margin: 2px 0 8px; } #camperm .fine { display: block; margin-top: 6px; } }
+.round { flex: 0 0 auto; }
+.pill { white-space: nowrap; }
+.pill.gesture { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#start { place-items: safe center; padding-top: 88px; }
+@media (max-height: 480px) { #start { padding-top: 10px; } }
+@media (max-width: 430px) { .pill.gesture { max-width: 36vw; } }
+.round { position: relative; } .round::after { content: ''; position: absolute; inset: -6px; }
+/* HP mendatar: layar hasil/jeda dipadatkan agar semua tombol terlihat tanpa menggulir */
+@media (max-height: 480px) {
+  #over, #pause { padding-top: 62px; }
+  #over .card.small { width: min(520px, 100%); padding: 10px 16px 10px; }
+  #over .stars { display: none; }
+  #over h2 { font-size: 20px; }
+  #over .lead { margin: 2px 0 4px; font-size: 14px; }
+  #over .earned { margin: 0 0 4px; font-size: 15px; }
+  #over .over-prog { margin: 0 0 6px; }
+  #over .btn.big { padding: 8px 14px; }
+  #over .btn.soft { display: inline-block; width: calc(50% - 5px); margin-top: 6px; padding: 8px 6px; font-size: 15px; }
+  #over .fine { display: none; }
+}
+@media (max-width: 380px) { .pill.gesture { display: none; } }

@@ -10,7 +10,8 @@ import { createMatch } from './match.js';
 import { display } from './scoring.js';
 import { createMover, createSwingDetector, bodyFromLandmarks } from './motion.js';
 import { sfx, unlock, setMuted } from './audio.js';
-import { CAM_VIDEO, lowLightTune } from './cam-light.js';
+import { lowLightTune } from './cam-light.js';
+import { CameraSession, askCamera } from './cam-access.js';
 import { armsFromLandmarks, fakeLandmarks } from './livearm.js';
 import { zoneFromInput } from './aim.js';
 
@@ -42,7 +43,8 @@ const aimBig = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 40), new THREE.
 aimBig.rotation.x = -Math.PI / 2; aimBig.position.y = 0.02; aimBig.visible = false; scene.add(aimBig);
 
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const vv = window.visualViewport, w = Math.round((vv && vv.width) || window.innerWidth), h = Math.round((vv && vv.height) || window.innerHeight);
+  document.documentElement.style.setProperty('--app-h', h + 'px');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.has('lite') ? 1 : 1.75));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
@@ -50,7 +52,9 @@ function resize() {
   if (court.fitCamera) court.fitCamera(camera, camera.aspect);
   camera.updateProjectionMatrix();
 }
-window.addEventListener('resize', resize); resize();
+window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+resize();
 
 // ------------------------------------------------------------------ settings
 const S = { level: 'mudah', hand: 'right', twoPlayer: false, source: 'keyboard', muted: false };
@@ -93,7 +97,10 @@ window.__injectPose = (b) => {
 };
 window.__injectLandmarks = (lm, slot = 0) => { S.source = 'pose'; slots[slot].lm = lm; return feedBody(bodyFromLandmarks(lm, slot === 0 ? S.hand : 'right'), performance.now() / 1000, slot, lm); };
 
-async function startCamera() {
+const camSession = new CameraSession(video, { onLost: () => { pose.stream = null; } });
+camSession.bindLifecycle();
+async function loadModel() {
+  if (pose.landmarker) return;
   const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
   const vision = await import(base);
   const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
@@ -101,8 +108,9 @@ async function startCamera() {
     baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
     runningMode: 'VIDEO', numPoses: 2,
   });
-  pose.stream = await navigator.mediaDevices.getUserMedia({ video: CAM_VIDEO, audio: false });
-  video.srcObject = pose.stream; await video.play();
+}
+function onStream() {
+  pose.stream = camSession.stream;
   lowLightTune(pose.stream.getVideoTracks()[0]).catch(() => {});
   S.source = 'pose';
 }
@@ -313,7 +321,7 @@ function step(dt) {
   for (const e of evs) if (e.type === 'swing' && e.side === 1 && !S.twoPlayer) { const c = chars[1]; c.play(m.phase === 'rally' && m.stats.pointHits <= 1 && e.stroke === 'serve' ? 'serve' : e.stroke, { power: e.power }); if (m.stats.pointHits === 0) c.play('serve'); }
 }
 window.__tg = {
-  chars, slots, sync: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) syncVisuals(dt); renderer.render(scene, camera); },
+  hud, chars, slots, sync: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) syncVisuals(dt); renderer.render(scene, camera); },
   closeCam: (on) => { if (on) { camera.position.set(0, 2.6, 13.8); camera.lookAt(0, 1.2, 10); camera.fov = 40; } else { court.setupCamera(camera); } camera.updateProjectionMatrix(); },
   match: null, S, game, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); },
   startNoCam: () => { S.source = 'keyboard'; startMatch(); }, startMatch, pose, onPlayerSwing,
@@ -400,9 +408,10 @@ function enterCalibration() {
 const pick = (v, ...alts) => (typeof v === 'string' ? v : v && (v.id ?? v.value ?? v.level ?? v.hand ?? v.mode)) ?? alts[0];
 hud.on('start-camera', async () => {
   unlock(); sfx.click();
-  hud.showScreen('scr-calib'); hud.setCalibration({ stage: 'stand', hint: 'Memuat kamera...', progress: 0 });
-  try { await startCamera(); enterCalibration(); }
-  catch (err) { console.warn('camera failed', err); hud.toast && hud.toast('Kamera tidak bisa dipakai. Main pakai keyboard ya!', 2600, 'warn'); S.source = 'keyboard'; hud.showScreen('scr-menu'); }
+  if (camSession.live) { try { await loadModel(); onStream(); enterCalibration(); hud.showScreen('scr-calib'); } catch (e) { hud.toast && hud.toast('Model gerakan gagal dimuat. Cek internet.', 2600, 'warn'); } return; }
+  const r = await askCamera({ session: camSession, afterOpen: async () => { await loadModel(); onStream(); } });
+  if (r === 'ok') { hud.showScreen('scr-calib'); hud.setCalibration({ stage: 'stand', hint: 'Berdiri di tengah', progress: 0 }); enterCalibration(); }
+  else { S.source = 'keyboard'; hud.showScreen('scr-menu'); hud.toast && hud.toast('Main tanpa kamera: geser jari / panah, ketuk untuk memukul.', 2800, 'info'); }
 });
 hud.on('start-nocamera', () => { unlock(); sfx.click(); S.source = 'keyboard'; hud.showScreen('scr-menu'); });
 hud.on('calib-done', () => { clearInterval(calibTimer); if (pose.body) { mover.calibrate(pose.body.cx, pose.body.sw); calibrated = true; } hud.showScreen('scr-menu'); });

@@ -7,6 +7,7 @@ import { World } from './entities/World';
 import { WaypointManager } from './entities/Waypoints';
 import { FlightPhysics, FlightInput } from './systems/FlightPhysics';
 import { MotionTracker, MotionData } from './systems/MotionTracker';
+import { detectInAppBrowser, detectPlatform, type CamErrorInfo } from './systems/CamAccess';
 import { recordRun } from './systems/ScoreStore';
 import { HUD } from './ui/HUD';
 
@@ -339,11 +340,13 @@ class Game {
     btnStart.addEventListener('click', () => {
       this.audio.init();
       document.getElementById('welcome-modal')!.classList.remove('visible');
-      this.controlMode = 'camera';
-      if (this.isTouchDevice) {
-        this.touchControlsEl.classList.add('active');
-      }
-      this.startCalibrationFlow();
+      this.openCamModal(() => {
+        this.controlMode = 'camera';
+        if (this.isTouchDevice) {
+          this.touchControlsEl.classList.add('active');
+        }
+        this.startCalibrationFlow();
+      });
     });
 
     // Start with Keyboard / Touch Controls
@@ -351,20 +354,14 @@ class Game {
     btnKeyboard.addEventListener('click', () => {
       this.audio.init();
       document.getElementById('welcome-modal')!.classList.remove('visible');
-      this.hud.resetTimer();
-      this.isRunning = true;
-      this.controlMode = 'keyboard';
-      document.getElementById('pip-webcam-container')!.style.display = 'none';
-      document.body.classList.remove('cam-mode');
-      document.getElementById('btn-camera-text')!.textContent = 'Tombol';
-      this.touchControlsEl.classList.toggle('active', this.isTouchDevice);
-      this.requestWakeLock();
-      this.restartGame();
+      this.startKeyboardMode();
     });
+
+    this.setupCamModal();
 
     // Toggle Camera
     const btnToggleCam = document.getElementById('btn-toggle-camera')!;
-    btnToggleCam.addEventListener('click', async () => {
+    btnToggleCam.addEventListener('click', () => {
       if (this.controlMode === 'camera') {
         this.controlMode = 'keyboard';
         document.getElementById('btn-camera-text')!.textContent = 'Tombol';
@@ -373,14 +370,8 @@ class Game {
         this.touchControlsEl.classList.toggle('active', this.isTouchDevice);
         this.motionTracker.stop();
       } else {
-        this.controlMode = 'camera';
-        document.getElementById('btn-camera-text')!.textContent = 'Kamera';
-        document.getElementById('pip-webcam-container')!.style.display = 'block';
-        document.body.classList.add('cam-mode');
-        if (!this.isTouchDevice) {
-          this.touchControlsEl.classList.remove('active');
-        }
-        await this.motionTracker.start();
+        // Izin kamera hanya diminta dari tap pengguna, lewat layar izin
+        this.openCamModal(() => this.enterCameraMode());
       }
     });
 
@@ -616,6 +607,103 @@ class Game {
     });
   }
 
+  private enterCameraMode(): void {
+    this.controlMode = 'camera';
+    document.getElementById('btn-camera-text')!.textContent = 'Kamera';
+    document.getElementById('pip-webcam-container')!.style.display = 'block';
+    document.body.classList.add('cam-mode');
+    if (!this.isTouchDevice) {
+      this.touchControlsEl.classList.remove('active');
+    }
+  }
+
+  private startKeyboardMode(): void {
+    this.hud.resetTimer();
+    this.isRunning = true;
+    this.controlMode = 'keyboard';
+    this.motionTracker.stop();
+    document.getElementById('pip-webcam-container')!.style.display = 'none';
+    document.body.classList.remove('cam-mode');
+    document.getElementById('btn-camera-text')!.textContent = 'Tombol';
+    this.touchControlsEl.classList.toggle('active', this.isTouchDevice);
+    this.requestWakeLock();
+    this.restartGame();
+  }
+
+  private camOnSuccess: (() => void) | null = null;
+  private camSkipMode: 'keyboard' | 'close' = 'keyboard';
+
+  /** Tampilkan layar pra-izin. Kamera baru diminta saat tombol "Izinkan Kamera" diketuk. */
+  private openCamModal(onSuccess: () => void, err?: CamErrorInfo | null, skipMode: 'keyboard' | 'close' = 'keyboard'): void {
+    this.camOnSuccess = onSuccess;
+    this.camSkipMode = skipMode;
+    this.renderCamModal(err || null);
+    document.getElementById('cam-modal')!.classList.add('visible');
+  }
+
+  private renderCamModal(err: CamErrorInfo | null, busy = false): void {
+    const ua = navigator.userAgent;
+    const inApp = detectInAppBrowser(ua);
+    const card = document.querySelector('#cam-modal .cam-card')!;
+    const title = document.getElementById('cam-title')!;
+    const msg = document.getElementById('cam-msg')!;
+    const steps = document.getElementById('cam-steps')!;
+    const inAppEl = document.getElementById('cam-inapp')!;
+    const allow = document.getElementById('btn-cam-allow') as HTMLButtonElement;
+    const allowText = document.getElementById('btn-cam-allow-text')!;
+    const skip = document.getElementById('btn-cam-skip')!;
+    card.classList.toggle('error', !!err);
+    if (err) {
+      title.textContent = err.title;
+      msg.textContent = err.message;
+      steps.innerHTML = '';
+      err.steps.forEach((t) => { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); });
+      steps.hidden = false;
+      allow.hidden = !err.canRetry;
+      allowText.textContent = '🔄 Coba lagi';
+    } else {
+      title.textContent = 'Izinkan kamera';
+      msg.textContent = 'Kamera dipakai untuk membaca gerakan lengan dan tubuhmu. Video diproses langsung di perangkatmu: tidak dikirim ke server mana pun dan tidak disimpan.';
+      steps.hidden = true;
+      allow.hidden = false;
+      allowText.textContent = '📷 Izinkan Kamera';
+    }
+    if (inApp && !err) {
+      inAppEl.hidden = false;
+      inAppEl.textContent = `Kamu membuka game dari dalam aplikasi ${inApp}. Browser seperti ini sering memblokir kamera; kalau gagal, buka tautan di ${detectPlatform(ua) === 'ios' ? 'Safari' : 'Chrome'}.`;
+    } else {
+      inAppEl.hidden = true;
+    }
+    allow.disabled = busy;
+    if (busy) allowText.textContent = 'Menunggu izin kamera...';
+    skip.textContent = this.camSkipMode === 'close' ? 'Tutup (tetap pakai tombol layar)' : 'Main tanpa kamera (layar sentuh / keyboard)';
+  }
+
+  private setupCamModal(): void {
+    const modal = document.getElementById('cam-modal')!;
+    document.getElementById('btn-cam-allow')!.addEventListener('click', async () => {
+      this.renderCamModal(null, true);
+      const ok = await this.motionTracker.start();
+      if (ok) {
+        modal.classList.remove('visible');
+        const cb = this.camOnSuccess;
+        this.camOnSuccess = null;
+        cb?.();
+      } else {
+        this.renderCamModal(this.motionTracker.lastError);
+      }
+    });
+    document.getElementById('btn-cam-skip')!.addEventListener('click', () => {
+      modal.classList.remove('visible');
+      this.camOnSuccess = null;
+      if (this.camSkipMode === 'keyboard') this.startKeyboardMode();
+    });
+    this.motionTracker.onResumeFailed = (e) => {
+      if (this.controlMode !== 'camera') return;
+      this.openCamModal(() => {}, e, 'close');
+    };
+  }
+
   /**
    * Pre-Flight Controller Check flow
    */
@@ -630,9 +718,11 @@ class Game {
     document.body.classList.add('cam-mode');
 
     this.requestWakeLock();
-    this.motionTracker.start().catch((err) => {
-      console.warn('Webcam initialization notice:', err);
-    });
+    if (!this.motionTracker.isCameraRunning) {
+      this.motionTracker.start().catch((err) => {
+        console.warn('Webcam initialization notice:', err);
+      });
+    }
 
     // Skip button for experienced players
     const btnSkip = document.getElementById('btn-skip-calibration')!;

@@ -3,6 +3,7 @@ import { buildWorld, setupSky, groundAt, walkable, blockAt, islandRadius, ARENA_
 import { makeHero, makeBrute, makeBoss, makeSkeleton, makeWitch, makeCreeper, makeArrow, makeOrb, makeLog, makeBall, makeSlime, makeBat, makeDummy, makeGem, makeHeart, makePunchWavePool, makeDebris, makeBlob, animateHumanoid, PUNCH_T, easeOutBack } from './characters.js';
 import { SLOTS, ITEMS, loadWardrobe, saveWardrobe, applyLook, owns, buy, swatchOf, sleeveOf } from './wardrobe.js';
 import { createMotion, drawSkeleton } from './motion.js';
+import { camErrorInfo, createCamSession, pickFirstVideo } from './cam-access.js';
 import { CAM_VIDEO, lowLightTune, LightMeter, brightFrame, DARK_HINT_ID, DIM_HINT_ID } from './cam-light.js';
 import { sfx, music, unlock, setMuted, isMuted } from './audio.js';
 
@@ -138,33 +139,53 @@ function startPoseWorker() {
     w.postMessage({ type: 'init' });
   });
 }
+const camSession = createCamSession({
+  video: ui.video, firstVideo: pickFirstVideo(CAM_VIDEO, navigator.userAgent),
+  onStream: (stream) => {
+    lowLightTune(stream.getVideoTracks()[0]).catch(() => {});        // best effort, tidak menunggu
+    meter = new LightMeter(ui.video); lastVideoTime = -1;
+    // Frame pose diperkecil (model cukup ~320 px); koordinat landmark tetap ternormalisasi.
+    const vw = ui.video.videoWidth || 640, vh = ui.video.videoHeight || 480;
+    poseW = 320; poseH = Math.max(2, Math.round(320 * vh / vw));
+    ui.pose.width = poseW; ui.pose.height = poseH;
+    ui.camStatus.textContent = 'kamera aktif';
+  },
+  onLost: (e) => { ui.camStatus.textContent = 'kamera terputus'; if (playing()) togglePause(); showCamError(e); },
+});
+let modelPromise = null;
+function loadModel() {
+  return modelPromise || (modelPromise = (async () => {
+    try {
+      poseWorker = await startPoseWorker();
+      landmarker = { worker: true };
+    } catch (err) {
+      console.warn('pose worker tidak tersedia, deteksi di thread utama:', err && err.message);
+      poseWorker = null;
+      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+      const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      landmarker = await vision.PoseLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+        runningMode: 'VIDEO', numPoses: 2,
+      });
+    }
+  })().catch((e) => { modelPromise = null; landmarker = null; throw Object.assign(e, { name: 'PoseLoadError' }); }));
+}
+// Hanya dipanggil dari gestur (tombol "Izinkan Kamera"). Kamera diminta DULU selagi gestur masih segar (iOS), lalu model dimuat.
 async function startCamera() {
-  ui.camStatus.textContent = 'memuat…';
-  try {
-    poseWorker = await startPoseWorker();
-    landmarker = { worker: true };
-  } catch (err) {
-    console.warn('pose worker tidak tersedia, deteksi di thread utama:', err && err.message);
-    poseWorker = null;
-    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
-    const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    landmarker = await vision.PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
-      runningMode: 'VIDEO', numPoses: 2,
-    });
-  }
   ui.camStatus.textContent = 'izinkan kamera ya…';
-  const stream = await navigator.mediaDevices.getUserMedia({ video: CAM_VIDEO, audio: false });
-  ui.video.srcObject = stream; await ui.video.play();
-  const vtrack = stream.getVideoTracks()[0];
-  lowLightTune(vtrack).catch(() => {});        // best effort, tidak menunggu
-  meter = new LightMeter(ui.video);
-  // Frame pose diperkecil (kamera 720p, model cukup ~320 px); koordinat landmark tetap ternormalisasi.
-  const vw = ui.video.videoWidth || 640, vh = ui.video.videoHeight || 480;
-  poseW = 320; poseH = Math.max(2, Math.round(320 * vh / vw));
-  ui.pose.width = poseW; ui.pose.height = poseH;
+  if (!camSession.active) await camSession.start();
+  ui.camStatus.textContent = 'memuat…';
+  await loadModel();
   ui.camStatus.textContent = 'kamera aktif';
   ctl.source = 'pose';
+}
+const camEnv = () => ({ secure: window.isSecureContext !== false, hasMediaDevices: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), ua: navigator.userAgent });
+function showCamError(e) {
+  const info = camErrorInfo(e, camEnv());
+  $('camerr-title').textContent = info.title; $('camerr-msg').textContent = info.msg;
+  $('camerr-steps').innerHTML = info.steps.map((t) => `<li>${t}</li>`).join(''); $('camerr-steps').hidden = !info.steps.length;
+  $('btn-cam-retry').hidden = !info.canRetry;
+  ui.calib.hidden = true; ui.cam.hidden = true; ui.start.hidden = true; $('camperm').hidden = true; $('camerr').hidden = false;
 }
 function readPose(now) {
   if (meter) meter.sample();
@@ -637,6 +658,7 @@ function gameOver() {
   ].map(([i, l, v]) => `<li><span>${i}</span><b>${v}</b><small>${l}</small></li>`).join('');
   setTimeout(() => { ui.over.hidden = false; ui.hud.hidden = true; ui.touch.hidden = true; ui.reticle.hidden = true; ui.prompt.hidden = true; }, 900);
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden && (state.mode === 'play' || state.mode === 'tutorial')) togglePause(); });
 function togglePause() {
   if (!playing() && state.mode !== 'paused') return;
   if (state.mode === 'paused') { state.mode = state.prevMode; ui.pause.hidden = true; music.resume(); return; }
@@ -651,21 +673,30 @@ renderHearts();
 // ---------------------------------------------------------------------------
 // Tombol layar
 // ---------------------------------------------------------------------------
-$('btn-camera').addEventListener('click', async () => {
-  unlock(); sfx.check();
-  ui.start.hidden = true; ui.cam.hidden = false; ui.calib.hidden = false; ui.calibHint.textContent = 'Menyalakan kamera…';
-  state.after = 'game';
-  try { if (!landmarker) await startCamera(); ctl.source = 'pose'; beginCalib(); }
-  catch (e) { console.warn(e); ui.calib.hidden = true; ui.start.hidden = false; ui.cam.hidden = true; toast('Kamera tidak bisa dibuka 😢 — coba main pakai keyboard', 2600); }
-});
-$('btn-keys').addEventListener('click', () => { unlock(); sfx.check(); ctl.source = 'keyboard'; ui.cam.hidden = true; beginGame(); });
-// ruang latihan: pakai kamera kalau bisa (memang untuk membiasakan badan), kalau tidak pakai keyboard/sentuh
-$('btn-practice').addEventListener('click', async () => {
-  unlock(); sfx.check(); state.after = 'practice';
-  ui.start.hidden = true; ui.cam.hidden = false; ui.calib.hidden = false; ui.calibHint.textContent = 'Menyalakan kamera…';
-  try { if (!landmarker) await startCamera(); ctl.source = 'pose'; beginCalib(); }
-  catch (e) { console.warn(e); ui.calib.hidden = true; ui.cam.hidden = true; ctl.source = 'keyboard'; toast('Kamera tidak bisa dibuka — latihan pakai keyboard/sentuh', 2400); beginPractice(); }
-});
+// Tombol MAIN / Ruang latihan membuka layar pra-izin; kamera baru diminta saat "Izinkan Kamera" diketuk.
+function openPerm(after) { unlock(); sfx.check(); state.after = after; ui.start.hidden = true; $('camerr').hidden = true; $('camperm').hidden = false; }
+$('btn-camera').addEventListener('click', () => openPerm('game'));
+$('btn-practice').addEventListener('click', () => openPerm('practice'));
+let camBusy = false;
+async function requestCamera() {
+  if (camBusy) return; camBusy = true;
+  const btn = $('btn-allow'), retry = $('btn-cam-retry'); btn.disabled = true; retry.disabled = true; btn.textContent = 'Menunggu izin…';
+  try {
+    ui.cam.hidden = false;
+    await startCamera();
+    $('camperm').hidden = true; $('camerr').hidden = true; ui.calib.hidden = false; beginCalib();
+  } catch (e) { console.warn(e); camSession.stop(); showCamError(e); }
+  finally { camBusy = false; btn.disabled = false; retry.disabled = false; btn.textContent = '📷 Izinkan Kamera'; }
+}
+$('btn-allow').addEventListener('click', () => { unlock(); requestCamera(); });
+$('btn-cam-retry').addEventListener('click', () => { unlock(); $('camerr').hidden = true; $('camperm').hidden = false; requestCamera(); });
+function noCamera() {
+  unlock(); $('camperm').hidden = true; $('camerr').hidden = true; ui.cam.hidden = true; ctl.source = 'keyboard';
+  if (state.after === 'practice') beginPractice(); else beginGame();
+}
+$('btn-perm-nocam').addEventListener('click', noCamera); $('btn-cam-nocam').addEventListener('click', noCamera);
+$('btn-perm-back').addEventListener('click', () => { $('camperm').hidden = true; ui.start.hidden = false; });
+$('btn-keys').addEventListener('click', () => { unlock(); sfx.check(); ctl.source = 'keyboard'; ui.cam.hidden = true; state.after = 'game'; beginGame(); });
 $('btn-again').addEventListener('click', () => { unlock(); state.after = 'game'; if (ctl.source === 'pose') beginCalib(); else beginGame(); });
 $('btn-tutorial').addEventListener('click', () => { state.forceTutorial = true; state.after = 'game'; unlock(); if (ctl.source === 'pose') beginCalib(); else beginGame(); });
 $('btn-resume').addEventListener('click', () => { ui.pauseMsg.hidden = true; togglePause(); });

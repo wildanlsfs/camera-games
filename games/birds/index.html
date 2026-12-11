@@ -292,6 +292,21 @@
       </div>
     </div>
 
+    <!-- Layar pra-izin kamera -->
+    <div id="cam-modal" class="game-modal-backdrop" role="dialog" aria-labelledby="cam-title">
+      <div class="game-modal-card glass-panel-modal cam-card">
+        <div class="cam-icon" id="cam-icon" aria-hidden="true">📷</div>
+        <h2 class="modal-title-sm" id="cam-title">Izinkan kamera</h2>
+        <p class="modal-subtitle" id="cam-msg">Kamera dipakai untuk membaca gerakan lengan dan tubuhmu. Video diproses langsung di perangkatmu: tidak dikirim ke server mana pun dan tidak disimpan.</p>
+        <p class="cam-inapp" id="cam-inapp" hidden></p>
+        <ol class="cam-steps" id="cam-steps" hidden></ol>
+        <div class="modal-actions">
+          <button id="btn-cam-allow" class="btn-primary-glow" type="button"><span id="btn-cam-allow-text">📷 Izinkan Kamera</span></button>
+          <button id="btn-cam-skip" class="btn-secondary-flat" type="button">Main tanpa kamera (layar sentuh / keyboard)</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Pre-Flight Controller Check / Calibration Modal -->
     <div id="calibration-modal" class="game-modal-backdrop">
       <div class="game-modal-card glass-panel-modal calibration-card">

@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Tenis Gerak</title>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -10,7 +10,7 @@
 <body data-active-screen="scr-title">
   <main id="viewport-root" aria-label="Area permainan Tenis Gerak">
     <canvas id="game" aria-label="Lapangan permainan 3D Tenis Gerak"></canvas>
-    <video id="cam" playsinline muted hidden aria-hidden="true"></video>
+    <video id="cam" playsinline webkit-playsinline muted autoplay hidden aria-hidden="true"></video>
 
     <div id="hud">
       <div id="split-divider" class="split-divider is-hidden" aria-hidden="true"></div>

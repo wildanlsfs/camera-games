@@ -376,3 +376,66 @@ body.touch-ui .pr-btns .chip.sq { flex: none; }
   body.touch-ui .pr-btns .chip { font-size: 10px; letter-spacing: -.2px; }
   body.touch-ui .pr-btns .chip, body.touch-ui .pr-btns .chip.sq { min-height: 50px; font-size: 11px; padding: 4px 3px; white-space: normal; line-height: 1.1; }
 }
+
+/* izin kamera + perbaikan HP */
+.big-ico { font-size: 44px; line-height: 1; margin-bottom: 4px; text-align: center; }
+.steps { text-align: left; margin: 0 0 14px; padding-left: 1.3em; display: grid; gap: 6px; font-size: 14px; line-height: 1.35; }
+.btn, .chip { min-height: 44px; touch-action: manipulation; }
+html, body { overscroll-behavior: none; }
+.overlay { overscroll-behavior: contain; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+@media (max-height: 480px) { .big-ico { display: none; } .steps { font-size: 12px; gap: 3px; margin-bottom: 8px; } #camperm .lead, #camerr .lead { font-size: 14px; margin: 2px 0 8px; } #camperm .fine { margin-top: 6px; } }
+
+/* HUD HP: tidak boleh keluar layar; tombol bulat kecil diperluas area sentuhnya (>= 44 px) lewat ::after */
+.round, .chip.sq { position: relative; }
+.round::after, .chip.sq::after { content: ''; position: absolute; inset: -5px; }
+#hud .row { min-width: 0; }
+.pill.gesture { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hud .row.second { flex-wrap: nowrap; }
+#hud .row.second .spacer { flex: 0 1 0; }
+#hud .row.second .pill.gesture { flex: 1 1 auto; max-width: 46vw; }
+#energy { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 560px) {
+  #hud .row { gap: 5px; }
+  #hearts { padding: 6px 7px; gap: 2px; } #hearts i { width: 12px; height: 11px; }
+  .pill { padding: 6px 8px; } .pill.wave { padding: 6px 8px; }
+  .round { width: 36px; height: 36px; flex: 0 0 auto; }
+  #energy { width: 50vw; }
+  .tab { min-height: 44px; } #prompt-skip { min-height: 44px; } #pr-prev { min-width: 44px; }
+  .chip.sq { width: 44px; }
+}
+.tab, #prompt-skip, .chip { min-height: 44px; }
+/* menu: bisa digulir bila layar pendek, tidak terpotong di atas */
+.menu { overflow-y: auto; overscroll-behavior: contain; align-items: safe center; }
+.chips { flex-wrap: wrap; }
+@media (max-height: 520px) {
+  .menu-panel { margin-left: 0; }
+  .records { display: none; }
+  .btn { min-height: 44px; }
+  .btn.soft { padding-top: 6px; padding-bottom: 6px; }
+  .btn.soft small { display: none; }
+  .btn.play small { font-size: 11px; }
+  .logo span { font-size: 32px; }
+}
+@media (max-width: 400px) {
+  #hud .row { flex-wrap: nowrap; }
+  #hud .row:not(.second) .spacer { flex: 1 1 0; min-width: 0; }
+  #hearts { padding: 6px 6px; gap: 1px; }
+  #hearts i { width: 9px; height: 9px; }
+  .pill.wave { padding: 5px 6px; } .pill.wave small { display: none; }
+  .pill { font-size: 14px; padding: 5px 7px; }
+  .round { width: 34px; height: 34px; }
+}
+@media (max-height: 520px) { .menu-panel { width: min(470px, 100%); } .chips { gap: 5px; } }
+@media (max-width: 400px) {
+  #hud .row { gap: 4px; }
+  #hearts { padding: 5px 5px; } #hearts i { width: 8px; height: 8px; }
+  .pill { font-size: 13px; padding: 5px 6px; gap: 3px; } .pill.wave { padding: 5px 5px; }
+  .round { width: 32px; height: 32px; font-size: 13px; }
+  #hud .row:not(.second) .spacer { flex: 0 0 0; }
+}
+@media (max-width: 400px) {
+  body.cam-mode .pill { font-size: 13px; padding: 5px 6px; }
+  body.cam-mode #hearts i { width: 8px; height: 8px; }
+  body.cam-mode #energy { height: 24px; width: 50vw; }
+  body.cam-mode .pill.gesture { font-size: 12px; }
+}

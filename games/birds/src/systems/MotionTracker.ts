@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mapCameraError, cameraConstraintLadder, acquireCamera, isSecureOrigin, isMobileUA, type CamErrorInfo } from './CamAccess';
 import { CAM_VIDEO, lowLightTune, LightMeter, brightFrame, DARK_HINT_ID, DIM_HINT_ID } from './CamLight';
 import { type MeterLike, isTvLike, liteOptions, BlankWatch, BLANK_HINT_ID, createDiag, type Diag } from './DeviceMode';
 
@@ -171,26 +172,55 @@ export class MotionTracker {
         this.diffCtx = this.diffCanvas.getContext('2d', { willReadFrequently: true });
   }
 
-  public async start(): Promise<boolean> {
+  /** Error terakhir dari start() (null bila berhasil), sudah dipetakan ke pesan Indonesia. */
+  public lastError: CamErrorInfo | null = null;
+  private starting: Promise<boolean> | null = null;
+  private suspended = false;
+  private lifecycleBound = false;
+
+  /** Harus dipanggil dari gestur pengguna (tap tombol). Aman dipanggil ulang (stream lama dilepas dulu). */
+  public start(): Promise<boolean> {
+        if (this.starting) return this.starting;
+        this.starting = this.doStart().finally(() => { this.starting = null; });
+        return this.starting;
+  }
+
+  private async doStart(): Promise<boolean> {
+        this.lastError = null;
         this.motionData.statusText = 'Membuka kamera...';
-        console.log('[MotionTracker] Requesting webcam...');
+        this.releaseStream();
+        this.bindLifecycle();
+        const ua = navigator.userAgent;
+        const secure = isSecureOrigin(location, window.isSecureContext);
+        if (!secure || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+              this.lastError = mapCameraError(null, { ua, secure, hasMediaDevices: !!navigator.mediaDevices?.getUserMedia });
+              return this.failStart();
+        }
 
       try {
-              const streamPromise = navigator.mediaDevices.getUserMedia({
-                        video: this.lite ? liteOptions.video : CAM_VIDEO,
-                        audio: false
+              const ladder = cameraConstraintLadder({
+                        mobile: isMobileUA(ua, navigator.maxTouchPoints),
+                        preferred: this.lite ? liteOptions.video : CAM_VIDEO,
               });
-
-          const timeoutPromise = new Promise<MediaStream>((_, reject) =>
-                    setTimeout(() => reject(new Error('Camera permission timed out')), 5000)
-                                                                );
-
-          const stream = await Promise.race([streamPromise, timeoutPromise]);
+              const stream = await acquireCamera(navigator.mediaDevices, ladder);
+              this.video.muted = true;
+              this.video.setAttribute('playsinline', '');
               this.video.srcObject = stream;
-              lowLightTune(stream.getVideoTracks()[0]).catch(() => {});
+              const track = stream.getVideoTracks()[0];
+              track?.addEventListener('ended', () => {
+                        if (this.video.srcObject === stream && !this.suspended) {
+                                  this.releaseStream();
+                                  this.lastError = mapCameraError(Object.assign(new Error('ended'), { name: 'NotReadableError' }), { ua });
+                                  this.motionData.statusText = this.lastError.title;
+                        }
+              });
+              lowLightTune(track).catch(() => {});
 
           await new Promise<void>((resolve) => {
+                    let done = false;
                     const onReady = () => {
+                                if (done) return;
+                                done = true;
                                 this.video.play().catch(() => {});
                                 this.isCameraRunning = true;
                                 this.motionData.trackingActive = true;
@@ -201,9 +231,10 @@ export class MotionTracker {
                                                       onReady();
                                           } else {
                                                       this.video.onloadeddata = onReady;
-                                                      setTimeout(onReady, 400);
+                                                      setTimeout(onReady, 1500);
                                           }
           });
+          this.video.play().catch(() => {});
 
           this.motionData.statusText = 'Memuat pelacak gerakan...';
               console.log('[MotionTracker] Loading MediaPipe PoseLandmarker with CPU SIMD...');
@@ -213,22 +244,54 @@ export class MotionTracker {
           return true;
       } catch (err) {
               console.warn('[MotionTracker] Camera failed to start:', err);
-              this.motionData.statusText = 'Kamera tidak tersedia. Pakai keyboard / tombol layar.';
-              this.motionData.trackingActive = false;
-              return false;
+              this.lastError = mapCameraError(err, { ua, secure });
+              return this.failStart();
       }
   }
+
+  private failStart(): boolean {
+        this.motionData.statusText = (this.lastError ? this.lastError.title + '. ' : '') + 'Pakai keyboard / tombol layar.';
+        this.motionData.trackingActive = false;
+        this.isCameraRunning = false;
+        return false;
+  }
+
+  private releaseStream(): void {
+        const stream = this.video.srcObject as MediaStream | null;
+        if (stream) {
+              stream.getTracks().forEach((track) => track.stop());
+              this.video.srcObject = null;
+        }
+  }
+
+  /** Matikan kamera saat tab/app tersembunyi (hemat baterai, lampu kamera mati) dan nyalakan lagi saat kembali. */
+  private bindLifecycle(): void {
+        if (this.lifecycleBound) return;
+        this.lifecycleBound = true;
+        document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'hidden') {
+                    if (this.isCameraRunning) {
+                          this.suspended = true;
+                          this.releaseStream();
+                          this.isCameraRunning = false;
+                          this.motionData.trackingActive = false;
+                          this.motionData.statusText = 'Kamera dijeda';
+                    }
+              } else if (this.suspended) {
+                    this.suspended = false;
+                    this.start().then((ok) => { if (!ok) this.onResumeFailed?.(this.lastError); });
+              }
+        });
+  }
+  public onResumeFailed: ((e: CamErrorInfo | null) => void) | null = null;
 
   /**
      * Release the webcam so the browser's camera indicator turns off.
      * Safe to call even if the camera was never started.
      */
   public stop(): void {
-        const stream = this.video.srcObject as MediaStream | null;
-        if (stream) {
-              stream.getTracks().forEach((track) => track.stop());
-              this.video.srcObject = null;
-        }
+        this.suspended = false;
+        this.releaseStream();
 
       this.isCameraRunning = false;
         this.motionData.trackingActive = false;

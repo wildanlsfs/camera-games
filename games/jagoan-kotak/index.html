@@ -24,7 +24,7 @@
 
   <!-- kamera -->
   <div id="cam" hidden>
-    <video id="video" playsinline muted></video>
+    <video id="video" playsinline muted autoplay></video>
     <canvas id="pose"></canvas>
     <div id="cam-status">kamera mati</div>
   </div>
@@ -135,6 +135,31 @@
         <p>⌨️ Keyboard: W jalan · Shift lari · A/D belok · Q dongak · J/K tinju · L perisai · Spasi lompat (2× di udara = ganda, tahan C dulu = tinggi) · C jongkok · U jurus</p>
       </div>
       <button class="btn big" id="howto-close">Siap! 💪</button>
+    </div>
+  </section>
+
+  <!-- pra-izin kamera -->
+  <section id="camperm" class="overlay" hidden>
+    <div class="card small">
+      <div class="big-ico" aria-hidden="true">📷</div>
+      <h2>Jagoan butuh kameramu</h2>
+      <p class="lead">Kamera dipakai untuk membaca gerakan badanmu (jalan di tempat, tinju, lompat). Gambar diproses di perangkat ini saja dan tidak dikirim ke mana pun.</p>
+      <button class="btn big" id="btn-allow" type="button">📷 Izinkan Kamera</button>
+      <button class="btn soft" id="btn-perm-nocam" type="button">⌨️ Main tanpa kamera</button>
+      <button class="btn soft" id="btn-perm-back" type="button">← Kembali</button>
+      <p class="fine">Browser akan menampilkan pertanyaan izin. Pilih "Izinkan".</p>
+    </div>
+  </section>
+
+  <!-- kamera gagal -->
+  <section id="camerr" class="overlay" hidden>
+    <div class="card small" role="alert">
+      <div class="big-ico" aria-hidden="true">😢</div>
+      <h2 id="camerr-title">Kamera belum bisa dipakai</h2>
+      <p class="lead" id="camerr-msg"></p>
+      <ol id="camerr-steps" class="steps" hidden></ol>
+      <button class="btn big" id="btn-cam-retry" type="button">🔁 Coba lagi</button>
+      <button class="btn soft" id="btn-cam-nocam" type="button">⌨️ Main tanpa kamera</button>
     </div>
   </section>
 

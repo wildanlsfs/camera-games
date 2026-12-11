@@ -2,17 +2,18 @@
 <html lang="id">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <title>Hindari X!</title>
 <meta name="description" content="Cari posisi aman sebelum waktu habis! Kalau ada badanmu yang menyentuh tanda X, poinmu berkurang. Main sendiri atau berdua di depan webcam." />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<video id="video" playsinline muted></video>
+<video id="video" playsinline webkit-playsinline muted autoplay></video>
 <canvas id="stage"></canvas>
 <button id="btn-mute" class="round" aria-label="Bisukan suara" hidden></button>
 
+<div id="rotate-hint" hidden>Miringkan HP ke samping (lanskap) supaya seluruh badanmu muat</div>
 <section id="menu" class="screen">
   <div class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 18L82 82M82 18L18 82" stroke="#fff" stroke-width="30" stroke-linecap="round"/><path d="M18 18L82 82M82 18L18 82" stroke="#ff3b5c" stroke-width="20" stroke-linecap="round"/></svg></div>
   <h1>Hindari <span>X!</span></h1>

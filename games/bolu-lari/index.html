@@ -23,7 +23,7 @@
 
   <!-- kamera + overlay pose -->
   <div id="cam" aria-label="Pratinjau kamera" hidden>
-    <video id="video" playsinline muted></video>
+    <video id="video" playsinline muted autoplay></video>
     <canvas id="pose"></canvas>
     <div id="cam-status">kamera mati</div>
   </div>
@@ -78,7 +78,32 @@
         <h3>Misi hari ini</h3>
         <ul class="missions" id="missions"></ul>
       </div>
-      <p class="fine">Berdiri ±1,5 m dari kamera, badan sampai pinggang terlihat. Video diproses di HP/laptopmu saja, tidak dikirim ke mana pun.</p>
+      <p class="fine">Berdiri ±1,5 m dari kamera, badan sampai pinggang terlihat. Kamera hanya dipakai di perangkatmu untuk membaca gerakan badan; gambar tidak dikirim ke mana pun.</p>
+    </div>
+  </section>
+
+  <!-- pra-izin kamera -->
+  <section id="camperm" class="overlay" hidden>
+    <div class="card small">
+      <div class="big-ico" aria-hidden="true">📷</div>
+      <h2>Bolu butuh kameramu</h2>
+      <p class="lead">Kamera dipakai untuk membaca gerakan badanmu (condong, lompat, jongkok). Gambar diproses di perangkatmu saja dan tidak dikirim ke mana pun.</p>
+      <button id="btn-allow" class="btn big" type="button">📷 Izinkan Kamera</button>
+      <button id="btn-perm-nocam" class="btn soft" type="button">⌨️ Main tanpa kamera</button>
+      <button id="btn-perm-back" class="btn soft" type="button">← Kembali</button>
+      <p class="fine">Browser akan menampilkan pertanyaan izin. Pilih "Izinkan".</p>
+    </div>
+  </section>
+
+  <!-- kamera gagal -->
+  <section id="camerr" class="overlay" hidden>
+    <div class="card small" role="alert">
+      <div class="big-ico" aria-hidden="true">😢</div>
+      <h2 id="camerr-title">Kamera belum bisa dipakai</h2>
+      <p id="camerr-msg" class="lead"></p>
+      <ol id="camerr-steps" class="steps" hidden></ol>
+      <button id="btn-cam-retry" class="btn big" type="button">🔁 Coba lagi</button>
+      <button id="btn-cam-nocam" class="btn soft" type="button">⌨️ Main tanpa kamera</button>
     </div>
   </section>
 

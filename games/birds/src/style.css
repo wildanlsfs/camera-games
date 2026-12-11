@@ -2198,3 +2198,19 @@ body.has-touch .controls-table .t { display: inline; }
 .reward-total { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,.3); font-size: .98rem; }
 .reward-total b, .reward-lines b { color: #ffd24a; }
 .reward-next { margin-top: 4px; font-size: .85rem; opacity: .85; }
+
+
+/* ===== Layar izin kamera + penyempurnaan HP ===== */
+.cam-card { max-width: 460px; }
+.cam-icon { font-size: clamp(2rem, 9vmin, 3rem); line-height: 1; margin-bottom: 0.4rem; }
+.cam-steps { text-align: left; margin: 0.6rem 0 0.2rem 1.2rem; font-size: clamp(0.8rem, 3.4vmin, 0.95rem); line-height: 1.45; color: #cfe6f5; }
+.cam-steps li { margin-bottom: 0.25rem; }
+.cam-inapp { margin: 0.5rem 0; padding: 0.55rem 0.7rem; border-radius: 10px; background: rgba(255, 170, 0, 0.14); border: 1px solid rgba(255, 190, 60, 0.55); color: #ffe2a0; font-size: clamp(0.78rem, 3.3vmin, 0.92rem); text-align: left; }
+.cam-card.error .cam-icon, .cam-card.error .modal-title-sm { color: #ffb4a0; }
+.cam-card .btn-primary-glow, .cam-card .btn-secondary-flat { min-height: 48px; width: 100%; }
+html, body { overscroll-behavior: none; }
+button, .btn-hud, .pip-toggle { touch-action: manipulation; }
+
+/* Notifikasi sementara: boleh melipat baris dan tidak menabrak kolom tombol kanan di HP */
+.hud-notification { white-space: normal; max-width: min(90vw, calc(100vw - 170px)); font-size: clamp(0.9rem, 3.4vmin, 1.9rem); line-height: 1.2; padding: 0.4rem 1rem; }
+.hud-notification { max-width: min(92vw, calc(100vw - 150px)); letter-spacing: 0.04em; font-size: clamp(0.85rem, 3.1vmin, 1.9rem); top: 22%; }

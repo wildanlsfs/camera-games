@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; touch-action
 /* layar (menu, hasil, jeda, pengaturan) */
 .screen { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: calc(var(--st) + var(--gap)) calc(var(--sr) + var(--gap)) calc(var(--sb) + var(--gap)) calc(var(--sl) + var(--gap)); pointer-events: none; }
 .screen > * { pointer-events: auto; }
-#settings, #camerr, #install { z-index: 9; background: rgba(30,18,10,.45); pointer-events: auto; }
+#settings, #camperm, #camerr, #install { z-index: 9; background: rgba(30,18,10,.45); pointer-events: auto; }
 
 /* menu: kartu di kiri, buah pilihan mode di kanan (tegak: kartu di atas, buah di bawah) */
 #menu { place-items: center start; }
@@ -219,3 +219,7 @@ body.cam .hud-row { font-size: 1.15em; }
   #cam { width: clamp(110px, 12rem, 26vw); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::after, *::before { animation: none !important; transition: none !important; } }
+
+/* izin kamera */
+.dialog .steps { font-size: .95rem; }
+#camperm .fine.dark, #camerr .fine.dark { text-align: center; }

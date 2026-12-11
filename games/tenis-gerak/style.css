@@ -35,18 +35,27 @@ body {
   font-family: var(--font-main);
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
+html, body { height: 100dvh; }
+
 #viewport-root {
-  position: relative;
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
+  height: var(--app-h, 100dvh);
   overflow: hidden;
   container-type: size;
   container-name: stage;
 }
 
 #game {
+  touch-action: none;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -84,6 +93,7 @@ button {
 #hud {
   position: absolute;
   inset: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   z-index: 10;
   pointer-events: none;
 }
@@ -627,7 +637,10 @@ body[data-active-screen="scr-calib"] #pip-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: rgba(10, 22, 36, 0.64);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1385,4 +1398,114 @@ body[data-active-screen="scr-calib"] #pip-wrap {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==========================================================================
+   HP (potret & lanskap pendek): HUD ringkas, kartu muat tanpa terpotong
+   ========================================================================== */
+@media (max-height: 520px) {
+  .scoreboard { min-width: 150px; width: 22%; }
+  .score-rows { min-height: 40px; max-height: 52px; height: 15vh; }
+  .score-status { min-height: 16px; max-height: 20px; }
+  .pip-box { min-width: 96px; width: 16%; }
+  #hud[data-split="true"] .pip-box--p1 { min-width: 90px; }
+  #hud[data-split="true"] .pip-box--p2 { min-width: 84px; height: auto; aspect-ratio: 4 / 3; max-width: 120px; left: 26%; }
+  .power-widget { min-height: 96px; height: 38%; bottom: 14%; }
+  .modal-card { padding: 10px 16px; border-radius: 16px; }
+  .modal-card--menu { gap: 6px; width: min(720px, 100%); }
+  .modal-title { font-size: clamp(18px, 6vh, 26px); margin: 0; }
+  .menu-label { font-size: 12px; }
+  .menu-group { gap: 4px; }
+  .diff-grid { gap: 6px; }
+  .diff-card { min-height: 52px; padding: 6px 8px; gap: 1px; }
+  .diff-desc { font-size: 11px; line-height: 1.15; }
+  .toggle-btn { min-height: 44px; }
+  .play-main-btn { min-height: 46px; padding: 6px 16px; margin-top: 0; font-size: 20px; }
+  .title-wrap { padding: 4px; }
+  .title-emblem { display: none; }
+  .game-subtitle { margin: 4px 0 8px; font-size: 14px; }
+  .title-actions { flex-direction: row !important; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .cta-btn { min-height: 46px; padding: 6px 16px; font-size: 16px; }
+  .title-help { display: none; }
+  .calib-layout { padding: 4px 2%; gap: 8px; }
+  .calib-card { padding: 8px 14px; }
+  .calib-figure-wrap { width: 72px; height: 72px; margin-bottom: 4px; }
+  .calib-stage-title { font-size: 18px; margin: 0; }
+  .calib-hint { font-size: 12px; margin: 2px 0 6px; }
+  .sec-btn { min-height: 44px; padding: 4px 14px; font-size: 14px; }
+  .result-badge { display: none; }
+  .result-title { font-size: clamp(22px, 8vh, 34px); margin: 0; }
+  .result-score { font-size: clamp(26px, 9vh, 40px); margin: 0; }
+  .stat-box { padding: 4px 8px; }
+  .stats-grid { gap: 6px; margin: 4px 0; }
+  .action-btn { min-height: 46px; padding: 6px 18px; }
+  .pause-sub { font-size: 13px; margin: 2px 0; }
+  .toast-overlay { top: 17%; }
+  .big-msg { top: 21%; font-size: clamp(20px, 7vh, 30px); padding: 4px 18px; border-width: 3px; }
+}
+@media (max-width: 520px) and (min-aspect-ratio: 0) {
+  .scoreboard { width: 62%; min-width: 0; max-width: 260px; left: 2%; }
+  .pip-box { width: 34%; min-width: 0; max-width: none; right: 2%; }
+  .pip-label { font-size: 9px; padding: 1px 5px; top: 4px; left: 4px; }
+  .pip-badge { font-size: 9px; padding: 2px 6px; bottom: 4px; left: 4px; }
+  #hud[data-split="true"] .pip-box--p1 { width: 30%; min-width: 0; }
+  #hud[data-split="true"] .pip-box--p2 { left: 2%; right: auto; top: 21%; width: 28%; min-width: 0; height: auto; aspect-ratio: 4 / 3; max-width: none; }
+  .pip-badge { white-space: nowrap; overflow: hidden; }
+  #pip-status-text { overflow: hidden; text-overflow: ellipsis; }
+  .pip-badge-dot { display: none; }
+  .power-widget { right: 2%; bottom: 14%; }
+  .toast-overlay { top: 21%; max-width: 92%; }
+  .toast-pill { padding: 8px 14px; font-size: 14px; }
+  .big-msg { top: 25%; font-size: clamp(22px, 8vw, 34px); padding: 6px 16px; white-space: normal; max-width: 92%; }
+  .game-title { font-size: clamp(30px, 11vw, 52px); }
+  .modal-card--menu { width: 100%; }
+  .diff-grid { grid-template-columns: 1fr; gap: 6px; }
+  .diff-card { min-height: 56px; }
+  body[data-active-screen="scr-calib"] #pip-wrap { width: 62%; max-width: none; min-width: 0; right: 50%; top: auto; bottom: 4%; transform: translate(50%, 0); }
+  .calib-layout { grid-template-columns: 1fr; align-items: start; }
+  .calib-pip-slot { display: none; }
+  .calib-card { width: 100%; padding: 12px; }
+  .calib-figure-wrap { width: 96px; height: 96px; }
+  .stats-grid { gap: 6px; }
+  .toggle-btn { min-height: 44px; }
+  .menu-row-split { grid-template-columns: 1fr; gap: 8px; }
+}
+@media (max-height: 520px) and (orientation: landscape) { .modal-card--menu .menu-row-split { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 520px) { .toast-overlay { top: 14%; } .toast-pill { padding: 4px 12px; font-size: 13px; border-width: 2px; } .big-msg { top: 18%; } }
+@media (max-width: 520px){
+  .toast-overlay{ top:13%; max-width:92vw; }
+  .toast-pill{ padding:6px 12px; font-size:13px; border-width:2px; }
+  .toast-text{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+}
+
+/* Toast/banner di zona bebas: tengah-bawah, di atas deretan tombol dan di antara tombol (kiri) dan bar kekuatan (kanan) */
+.toast-overlay, .toast-overlay {
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 2.5% + 56px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * 84px) !important;
+  display: flex;
+  justify-content: center;
+}
+.toast-pill { max-width: 100%; }
+.toast-text { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; text-align: center; line-height: 1.2; }
+@media (max-height: 520px) { .toast-overlay { bottom: calc(env(safe-area-inset-bottom) + 6px); max-width: calc(100% - 2 * 150px) !important; } .toast-pill { padding: 4px 12px; font-size: 13px; } }
+
+/* Nama pemain di papan skor tidak boleh terpotong */
+.player-name { overflow: visible; text-overflow: clip; letter-spacing: 0; }
+@media (max-height: 520px) {
+  .scoreboard { min-width: 176px; font-size: 12px; }
+  .score-row { grid-template-columns: auto 1fr auto 2em 2.3em; gap: 0.3em; padding-left: 0.4em; }
+  #hud[data-split="true"] .pip-box--p2 { left: calc(2% + 184px); }
+}
+@media (max-width: 520px) { .scoreboard { min-width: 190px; } }
+@media (max-width: 520px) { .pip-label { white-space: nowrap; font-size: 8px; } #hud[data-split="true"] .pip-box--p1 { width: 34%; } #pip-status-text { font-size: 9px; } }
+/* HP sempit, 2 pemain: PiP kamera 1 lebih lebar, lencana tidak terpotong, label tidak mepet */
+@media (max-width: 520px) {
+  #hud[data-split="true"] .pip-box--p1 { width: 112px; min-width: 112px; }
+  #hud[data-split="true"] .pip-label { left: 6px; top: 6px; max-width: calc(100% - 12px); overflow: hidden; }
+  #hud[data-split="true"] .pip-badge { max-width: calc(100% - 12px); white-space: nowrap; font-size: 8px; padding: 2px 5px; }
+  #hud[data-split="true"] .pip-badge-dot { display: none; }
+  #hud[data-split="true"] #pip-status-text { overflow: visible; text-overflow: clip; font-size: 8px; }
 }

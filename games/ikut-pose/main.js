@@ -4,6 +4,7 @@ import { sfx, isMuted, setMuted } from './audio.js';
 import { figureAt, drawSilhouette, drawGallery, GALLERY_PER_PAGE } from './figure.js';
 import { WAVE_SIZE, MAX_LIVES, MATCH, levelConfig, buildWave, planSpawns, wallScale, pushHist, bestInWindow, judge, isEarly, resolveWall, starsFor } from './wall-logic.js';
 import { SlotTracker, calibCheck2 } from './players.js';
+import { CameraSession, askCamera } from './cam-access.js';
 
 const $ = (id) => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
@@ -96,14 +97,14 @@ function poseFrame() {
   return poseSrc;
 }
 const lightHint = () => (!meter ? '' : meter.level === 'dark' ? DARK_HINT_ID : meter.level === 'dim' ? DIM_HINT_ID : '');
-async function openStream() {
-  const stream = await navigator.mediaDevices.getUserMedia({ video: CAM_VIDEO, audio: false });
-  ui.video.srcObject = stream; await ui.video.play();
+const camSession = new CameraSession(ui.video, { onLost: () => { state.camOn = false; } });
+camSession.bindLifecycle();
+function onStream(stream) {
   lowLightTune(stream.getVideoTracks()[0]).catch(() => {});
   meter = new LightMeter(ui.video);
   ui.video.hidden = false; state.camOn = true;
 }
-async function startCamera(n) {
+async function loadModel(n) {
   if (!landmarker) {
     const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
     const vision = await import(V);
@@ -113,7 +114,6 @@ async function startCamera(n) {
       runningMode: 'VIDEO', numPoses: n,
     });
   } else { try { await landmarker.setOptions({ numPoses: n }); } catch (_) {} }
-  if (!state.camOn) await openStream();
 }
 function readPose(now) {
   if (meter) meter.sample(now);
@@ -226,11 +226,14 @@ function endRound() {
 
 // ------------------------------------------------------------------ gambar
 function resize() {
-  const d = Math.min(window.devicePixelRatio || 1, 1.5);
-  ui.stage.width = Math.round(innerWidth * d); ui.stage.height = Math.round(innerHeight * d);
+  const d = Math.min(window.devicePixelRatio || 1, 1.5), vv = window.visualViewport, vw = (vv && vv.width) || innerWidth, vh = (vv && vv.height) || innerHeight;
+  ui.stage.style.width = vw + 'px'; ui.stage.style.height = vh + 'px'; document.documentElement.style.setProperty('--vh', vh + 'px');
+  ui.stage.width = Math.round(vw * d); ui.stage.height = Math.round(vh * d);
   for (const w of state.walls) w.key = '';
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+resize();
 
 function toScr(p) {
   const W = ui.stage.width, H = ui.stage.height, vw = ui.video.videoWidth || 16, vh = ui.video.videoHeight || 9;
@@ -287,7 +290,7 @@ function drawWalls() {
   }
 }
 function drawGuide() {
-  const W = ui.stage.width, H = ui.stage.height, n = state.nPlayers, bw = Math.min(H * 0.5, (W / n) * 0.8), bh = H * 0.78, y = (H - bh) / 2 + H * 0.05;
+  const W = ui.stage.width, H = ui.stage.height, n = state.nPlayers, bw = Math.min(H * 0.5, (W / n) * 0.8), portrait = W < H * 0.9, bh = H * (portrait ? 0.6 : 0.78), y = portrait ? H * 0.34 : (H - bh) / 2 + H * 0.05;
   ctx.save(); ctx.setLineDash([H * 0.03, H * 0.02]); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.75)';
   for (let i = 0; i < n; i++) { ctx.beginPath(); const x = zoneX(i, n) - bw / 2; ctx.roundRect ? ctx.roundRect(x, y, bw, bh, bw * 0.3) : ctx.rect(x, y, bw, bh); ctx.stroke(); }
   ctx.restore();
@@ -388,9 +391,12 @@ function updateCalib(dt, now) {
 async function begin(variant, wantCam, n = 1) {
   state.variant = variant; state.nPlayers = n; state.source = 'demo'; tracker.setPlayers(n); state.pmatching = [false, false];
   if (wantCam) {
-    ui.menuMsg.textContent = 'Memuat model pose (butuh internet sebentar)...';
-    try { await startCamera(n); state.source = 'pose'; ui.menuMsg.textContent = ''; }
-    catch (e) { ui.menuMsg.textContent = 'Kamera tidak bisa dipakai, jadi pakai mode tanpa kamera (tombol Cocok!).'; state.source = 'demo'; }
+    if (camSession.live) { try { await loadModel(n); state.source = 'pose'; } catch (_) { ui.menuMsg.textContent = 'Model gerakan gagal dimuat. Cek internet lalu coba lagi.'; return; } }
+    else {
+      ui.menu.hidden = true;
+      const r = await askCamera({ session: camSession, afterOpen: async () => { await loadModel(n); onStream(camSession.stream); } });
+      if (r === 'ok') state.source = 'pose'; else { ui.menu.hidden = false; ui.menuMsg.textContent = 'Main tanpa kamera: ketuk layar atau tombol Cocok! untuk mencocokkan pose.'; }
+    }
   }
   if (state.source === 'pose') { state.mode = 'calib'; calibHold = 0; ui.calibTitle.textContent = n === 2 ? 'Berdiri berdampingan di depan kamera' : 'Berdiri di depan kamera'; showScreen('calib'); }
   else newGame(1);
@@ -430,7 +436,7 @@ const debugApi = {
   failWall() { const w = ensureWall(); if (state.mode === 'play' && w) resolveActive(w, 'miss'); },
   nearWall(sec = 0.7) { const w = ensureWall(); if (w) state.rt = Math.max(state.rt, w.arriveAt - sec); },
   finish() { while (state.mode === 'play' && ensureWall()) resolveActive(ensureWall(), 'ok'); },
-  async cam() { await openStream(); },
+  async cam() { await camSession.open(); onStream(camSession.stream); },
   calib(n = 1) { ui.calibTitle.textContent = n === 2 ? 'Berdiri berdampingan di depan kamera' : 'Berdiri di depan kamera'; state.variant = 'klasik'; state.nPlayers = n; state.source = 'pose'; tracker.setPlayers(n); state.mode = 'calib'; calibHold = 0; showScreen('calib'); },
   gallery(p = 0) { galleryPage = p; state.mode = 'gallery'; for (const k of ['menu', 'calib', 'summary']) ui[k].hidden = true; ui.hud.hidden = true; },
   get holePoses() { const w = nextWall(); return w ? w.poses : null; },

@@ -119,10 +119,21 @@
     </div>
   </section>
 
+  <section id="camperm" class="screen" hidden>
+    <div class="dialog" role="dialog" aria-labelledby="camperm-title">
+      <h2 id="camperm-title">Butuh kameramu 📷</h2>
+      <p>Kamera dipakai untuk membaca ayunan tanganmu. Gambar diproses di perangkat ini saja dan tidak dikirim ke mana pun.</p>
+      <button class="chip big" id="btn-allow">📷 Izinkan Kamera</button>
+      <button class="chip ghost" id="btn-perm-touch">👆 Main dengan sentuhan</button>
+      <p class="fine dark">Browser akan bertanya izin. Pilih "Izinkan".</p>
+    </div>
+  </section>
+
   <section id="camerr" class="screen" hidden>
     <div class="dialog" role="alertdialog" aria-labelledby="camerr-title">
       <h2 id="camerr-title">Kamera belum bisa dipakai 📷</h2>
       <p id="camerr-msg"></p>
+      <ol id="camerr-steps" class="steps" hidden></ol>
       <button class="chip big" id="btn-cam-retry">🔁 Coba lagi</button>
       <button class="chip ghost" id="btn-cam-touch">👆 Main dengan sentuhan</button>
     </div>

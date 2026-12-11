@@ -8,6 +8,7 @@ import { RaceRenderer } from './renderer.js';
 import { SoundFX } from './audio.js';
 import { LanClient } from './net.js';
 import { checkAllFraming, guideFor } from './framing.js';
+import { mapCameraError, cameraConstraintLadder, acquireCamera, isSecureOrigin, isMobileUA, detectInAppBrowser, detectPlatform } from './cam-access.js';
 import { CAM_VIDEO, lowLightTune, LightMeter, brightFrame } from './cam-light.js';
 import { WheelTouch, stepKeyWheel, WHEEL_LIMIT_DEG } from './touchsteer.js';
 import { AdaptiveScale } from './perf.js';
@@ -664,6 +665,97 @@ function setPoseCount(n) {
 let camFrames = 0;
 let camFpsT0 = 0;
 
+let pumpGen = 0;
+const pumpVideoFrame = async (gen) => {
+  if (!state.webcamEnabled || gen !== pumpGen) return;
+  if (state.webcamReady && videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
+    lastVideoTime = videoEl.currentTime;
+    camFrames += 1;
+    const nowT = performance.now();
+    if (nowT - camFpsT0 >= 1000) {
+      state.camFps = Math.round((camFrames * 1000) / (nowT - camFpsT0));
+      camFrames = 0;
+      camFpsT0 = nowT;
+    }
+    if (poseWorker) {
+      if (!workerBusy) {
+        workerBusy = true;
+        createImageBitmap(poseSource(), { resizeWidth: state.poseW, resizeHeight: state.poseH })
+          .then((bmp) => poseWorker.postMessage({ type: 'frame', bitmap: bmp, ts: performance.now() }, [bmp]))
+          .catch(() => { workerBusy = false; });
+      }
+    } else if (mainThreadLandmarker) {
+      const t0 = performance.now();
+      try {
+        const res = mainThreadLandmarker.detectForVideo(videoEl, t0);
+        state.poseMs = performance.now() - t0;
+        state.latestPoses = (res.landmarks || []).map((lm, idx) => ({
+          landmarks: lm,
+          worldLandmarks: res.worldLandmarks ? res.worldLandmarks[idx] : null,
+        }));
+      } catch (_) {}
+    }
+  }
+  if ('requestVideoFrameCallback' in videoEl) {
+    videoEl.requestVideoFrameCallback(() => pumpVideoFrame(gen));
+  } else {
+    setTimeout(() => pumpVideoFrame(gen), 33);
+  }
+};
+function startPump() { pumpGen += 1; pumpVideoFrame(pumpGen); }
+
+let lastCamError = null;
+let camSuspended = false;
+let camStream = null;
+
+function stopCameraStream() {
+  const st = camStream || videoEl.srcObject;
+  if (st && st.getTracks) st.getTracks().forEach((t) => t.stop());
+  camStream = null;
+  videoEl.srcObject = null;
+}
+
+// Asks for the camera (only ever called from a tap). Phones: low resolution first; OverconstrainedError falls back to video:true.
+async function openCameraStream() {
+  const ua = navigator.userAgent;
+  const secure = isSecureOrigin(location, window.isSecureContext);
+  if (!secure || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+    const e = new Error('no mediaDevices'); e.__camInfo = mapCameraError(null, { ua, secure, hasMediaDevices: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) }); throw e;
+  }
+  stopCameraStream();
+  return acquireCamera(navigator.mediaDevices, cameraConstraintLadder({ mobile: isMobileUA(ua, navigator.maxTouchPoints), preferred: CAM_VIDEO }));
+}
+
+async function attachStream(stream) {
+  camStream = stream;
+  videoEl.muted = true;
+  videoEl.setAttribute('playsinline', '');
+  videoEl.srcObject = stream;
+  try { await videoEl.play(); } catch (_) { /* iOS may need a frame first; the pump waits for readyState */ }
+  const track = stream.getVideoTracks()[0];
+  if (track) track.addEventListener('ended', () => {
+    if (camStream === stream && !camSuspended) { stopCameraStream(); state.webcamEnabled = false; state.webcamReady = false; cameraStartPromise = null; pipStatusEl.textContent = '⌨️ Camera lost'; syncCameraUi(); }
+  });
+  lowLightTune(track).catch(() => {}); // best effort, never blocks
+}
+
+// Turn the camera off while the page is hidden (battery, camera light) and back on when the player returns.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'hidden') {
+    if (camStream) { camSuspended = true; stopCameraStream(); pipStatusEl.textContent = '⏸ Camera paused'; }
+  } else if (camSuspended) {
+    camSuspended = false;
+    try {
+      await attachStream(await openCameraStream());
+      pipStatusEl.textContent = '📷 Motion Active';
+      startPump();
+    } catch (err) {
+      console.warn('Camera could not resume:', err);
+      state.webcamEnabled = false; state.webcamReady = false; cameraStartPromise = null; pipStatusEl.textContent = '⌨️ Keyboard Mode'; syncCameraUi();
+    }
+  }
+});
+
 async function startWebcamAndWorker() {
   if (state.webcamEnabled && state.webcamReady) return true;
   if (cameraStartPromise) return cameraStartPromise;
@@ -671,13 +763,8 @@ async function startWebcamAndWorker() {
   cameraStartPromise = (async () => {
     try {
       pipStatusEl.textContent = '📷 Allow Camera...';
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: CAM_VIDEO,
-        audio: false,
-      });
-      videoEl.srcObject = stream;
-      await videoEl.play();
-      lowLightTune(stream.getVideoTracks()[0]).catch(() => {}); // best effort, never blocks
+      const stream = await openCameraStream();
+      await attachStream(stream);
       state.webcamEnabled = true;
 
       pipStatusEl.textContent = '⏳ Loading Pose AI...';
@@ -697,46 +784,11 @@ async function startWebcamAndWorker() {
         pipStatusEl.textContent = '📷 Motion Active';
       }
 
-      const pumpVideoFrame = async () => {
-        if (!state.webcamEnabled) return;
-        if (state.webcamReady && videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
-          lastVideoTime = videoEl.currentTime;
-          camFrames += 1;
-          const nowT = performance.now();
-          if (nowT - camFpsT0 >= 1000) {
-            state.camFps = Math.round((camFrames * 1000) / (nowT - camFpsT0));
-            camFrames = 0;
-            camFpsT0 = nowT;
-          }
-          if (poseWorker) {
-            if (!workerBusy) {
-              workerBusy = true;
-              createImageBitmap(poseSource(), { resizeWidth: state.poseW, resizeHeight: state.poseH })
-                .then((bmp) => poseWorker.postMessage({ type: 'frame', bitmap: bmp, ts: performance.now() }, [bmp]))
-                .catch(() => { workerBusy = false; });
-            }
-          } else if (mainThreadLandmarker) {
-            const t0 = performance.now();
-            try {
-              const res = mainThreadLandmarker.detectForVideo(videoEl, t0);
-              state.poseMs = performance.now() - t0;
-              state.latestPoses = (res.landmarks || []).map((lm, idx) => ({
-                landmarks: lm,
-                worldLandmarks: res.worldLandmarks ? res.worldLandmarks[idx] : null,
-              }));
-            } catch (_) {}
-          }
-        }
-        if ('requestVideoFrameCallback' in videoEl) {
-          videoEl.requestVideoFrameCallback(pumpVideoFrame);
-        } else {
-          setTimeout(pumpVideoFrame, 33);
-        }
-      };
-      pumpVideoFrame();
+      startPump();
       return true;
     } catch (err) {
       console.warn('Camera unavailable:', err);
+      lastCamError = err && err.__camInfo ? err.__camInfo : mapCameraError(err, { ua: navigator.userAgent, secure: isSecureOrigin(location, window.isSecureContext) });
       pipStatusEl.textContent = '⌨️ Keyboard Mode';
       cameraStartPromise = null;
       return false;
@@ -1004,6 +1056,7 @@ function openCalibration(afterCb) {
   stopCalibLoop();
   pendingAfterCalib = afterCb;
   calibTimerEl.textContent = 'Ready';
+  showCalibError(null);
   calibHintEl.textContent = state.mode === '2p'
     ? 'Player 1 stands on the LEFT, Player 2 stands on the RIGHT.'
     : 'Sit or stand facing the camera so your head and shoulders are visible.';
@@ -1019,19 +1072,48 @@ function finishCalibration() {
   if (cb) cb();
 }
 
-document.getElementById('btn-start-cam').addEventListener('click', async () => {
+const calibErrEl = document.getElementById('calib-error');
+const btnStartCam = document.getElementById('btn-start-cam');
+const btnStartCamTxt = btnStartCam.querySelector('strong');
+function showCalibError(info) {
+  calibErrEl.replaceChildren();
+  if (!info) { calibErrEl.classList.add('hidden'); btnStartCamTxt.textContent = 'Enable Camera'; btnStartCam.classList.remove('hidden'); return; }
+  const h = document.createElement('strong'); h.textContent = info.title; calibErrEl.appendChild(h);
+  const p = document.createElement('p'); p.textContent = info.message; calibErrEl.appendChild(p);
+  if (info.steps.length) { const ol = document.createElement('ol'); for (const t of info.steps) { const li = document.createElement('li'); li.textContent = t; ol.appendChild(li); } calibErrEl.appendChild(ol); }
+  calibErrEl.classList.remove('hidden');
+  btnStartCamTxt.textContent = 'Try again';
+  btnStartCam.classList.toggle('hidden', !info.canRetry);
+}
+// Pre-permission note: shown before the tap. Honest about what the camera is for; in-app browsers get a heads-up.
+(function initCalibNote() {
+  const note = document.getElementById('calib-privacy');
+  const inApp = detectInAppBrowser(navigator.userAgent);
+  if (inApp) {
+    const b = detectPlatform(navigator.userAgent) === 'ios' ? 'Safari' : 'Chrome';
+    const w = document.getElementById('calib-inapp'); w.textContent = `You are inside the ${inApp} app. These browsers often block the camera: if it fails, open this link in ${b}.`; w.classList.remove('hidden');
+  }
+  if (note) note.classList.remove('hidden');
+})();
+
+btnStartCam.addEventListener('click', async () => {
   if (camStarting || calibInterval) return; // already starting or running: a second click must not start a second loop
   camStarting = true;
   stopCalibLoop();
+  showCalibError(null);
+  btnStartCam.disabled = true;
   calibTimerEl.textContent = 'Loading Camera...';
-  calibHintEl.textContent = 'Please allow browser webcam access when prompted.';
+  calibHintEl.textContent = 'Please tap "Allow" when your browser asks for the camera.';
   let ok = false;
-  try { ok = await startWebcamAndWorker(); } finally { camStarting = false; }
+  try { ok = await startWebcamAndWorker(); } finally { camStarting = false; btnStartCam.disabled = false; }
   if (!ok) {
+    // Stay on this screen: show what went wrong and let the player try again or continue without the camera.
     calibTimerEl.textContent = 'No Camera';
-    finishCalibration();
+    calibHintEl.textContent = 'You can still play with touch or keyboard.';
+    showCalibError(lastCamError);
     return;
   }
+  showCalibError(null);
   if (state.screen !== 'calibrate' || !pendingAfterCalib) return; // left the screen while the camera was starting
 
   let heldSec = 0;

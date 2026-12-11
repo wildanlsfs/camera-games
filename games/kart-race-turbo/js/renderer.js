@@ -355,6 +355,8 @@ export class RaceRenderer {
     this._setupLights();
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => { this.resize(); setTimeout(() => this.resize(), 300); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
   }
 
   _setupLights() {

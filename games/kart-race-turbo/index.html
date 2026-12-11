@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Kart Race Turbo!</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./style.css" />
@@ -43,7 +43,7 @@
 
   <!-- Live Webcam PiP Widget (Bottom-Left like body-runner & jagoan-kotak) -->
   <div id="webcam-pip" class="webcam-pip">
-    <video id="webcam-video" playsinline muted></video>
+    <video id="webcam-video" playsinline muted autoplay></video>
     <canvas id="webcam-overlay" width="240" height="180"></canvas>
     <div class="pip-footer">
       <span id="pip-status">📷 Camera Off</span>
@@ -241,6 +241,9 @@
       <p id="calib-desc" class="card-lead">
         Match the frame, then hold an invisible steering wheel. Right hand on NOS to boost, left hand on FIRE.
       </p>
+      <p id="calib-privacy" class="calib-privacy hidden">The camera only reads your arm and body movement to steer. The picture is processed on this device: it is not recorded and not sent anywhere (Wi-Fi races only share your steering inputs).</p>
+      <p id="calib-inapp" class="calib-inapp hidden"></p>
+      <div id="calib-error" class="calib-error hidden" role="alert"></div>
       <div class="calib-stage" id="calib-stage">
         <canvas id="calib-canvas" width="640" height="480" aria-label="Camera preview with the ideal position frame"></canvas>
         <ul id="calib-tips" class="calib-tips" aria-live="polite"></ul>

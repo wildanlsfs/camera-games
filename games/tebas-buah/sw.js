@@ -6,11 +6,11 @@
 //   isinya tidak pernah berubah: CACHE DULU (cepat & hemat kuota). MediaPipe baru tersimpan setelah
 //   mode Kamera dipakai sekali saat online.
 // - Ganti VERSION kalau daftar SHELL berubah; cache versi lama dihapus saat versi baru aktif.
-const VERSION = 'tebas-v2';
+const VERSION = 'tebas-v3';
 const SHELL_CACHE = `${VERSION}-shell`, CDN_CACHE = `${VERSION}-cdn`;
 const SHELL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'favicon.svg',
-  'js/main.js', 'js/fruits.js', 'js/hands.js', 'js/look.js', 'js/audio.js', 'js/save.js', 'js/pose-worker.js',
+  'js/main.js', 'js/cam-access.js', 'js/fruits.js', 'js/hands.js', 'js/look.js', 'js/audio.js', 'js/save.js', 'js/pose-worker.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com', 'storage.googleapis.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
