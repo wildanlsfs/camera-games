@@ -31,6 +31,15 @@ if (fs.existsSync(ikutPoseDir)) {
   console.log(res.status === 0 ? '✅ [ikut-pose] Semua tes LULUS\n' : '❌ [ikut-pose] Ada tes GAGAL\n');
 }
 
+// 1b. dodge-x: node --test test/*.test.js
+const dodgeDir = path.join(ROOT_DIR, 'games', 'dodge-x');
+if (fs.existsSync(path.join(dodgeDir, 'test'))) {
+  console.log('▶️ [dodge-x] Menjalankan test unit: node --test test/*.test.js ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.js'], { cwd: dodgeDir, stdio: 'inherit', shell: true });
+  results.push({ name: 'dodge-x', command: 'node --test test/*.test.js', exitCode: res.status, passed: res.status === 0 });
+  console.log(res.status === 0 ? '✅ [dodge-x] Semua tes LULUS\n' : '❌ [dodge-x] Ada tes GAGAL\n');
+}
+
 // 2. kart-race-turbo: node --test tests/*.test.mjs
 const kartDir = path.join(ROOT_DIR, 'games', 'kart-race-turbo');
 if (fs.existsSync(kartDir)) {
@@ -63,6 +72,15 @@ if (fs.existsSync(path.join(boluDir, 'test'))) {
     note: 'Termasuk paritas games/birds/src/systems/DeviceMode.ts'
   });
   console.log(res.status === 0 ? '✅ [bolu-lari] Semua tes LULUS\n' : '❌ [bolu-lari] Ada tes GAGAL\n');
+}
+
+// 2c. tenis-gerak: fisika, skor, AI, deteksi ayunan, pemetaan gerak, simulasi bot
+const tenisDir = path.join(ROOT_DIR, 'games', 'tenis-gerak');
+if (fs.existsSync(path.join(tenisDir, 'test'))) {
+  console.log('▶️ [tenis-gerak] Menjalankan test unit: node --test test/*.test.mjs ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.mjs'], { cwd: tenisDir, stdio: 'inherit', shell: true });
+  results.push({ name: 'tenis-gerak', command: 'node --test test/*.test.mjs', exitCode: res.status, passed: res.status === 0 });
+  console.log(res.status === 0 ? '✅ [tenis-gerak] Semua tes LULUS\n' : '❌ [tenis-gerak] Ada tes GAGAL\n');
 }
 
 // 3. birds: cek jika ada pengujian

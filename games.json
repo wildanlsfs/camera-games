@@ -46,5 +46,21 @@
     "players": "1 - 2 Pemain",
     "camera": "Ya (Webcam)",
     "path": "./ikut-pose/"
+  },
+  {
+    "name": "dodge-x",
+    "title": "Hindari X!",
+    "description": "Cari posisi aman sebelum waktu habis: badan yang menyentuh tanda X mengurangi poin, 1 atau 2 pemain.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./dodge-x/"
+  },
+  {
+    "name": "tenis-gerak",
+    "title": "Tenis Gerak",
+    "description": "Game tenis 3D melawan komputer: geser badan untuk bergerak dan ayunkan tangan untuk memukul, atau main dengan keyboard/sentuh.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./tenis-gerak/"
   }
 ]

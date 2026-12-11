@@ -113,7 +113,7 @@ function getDirectorySize(dirPath) {
 
 // 5. Build atau salin setiap game
 const sizes = {};
-const ignoredInPlainCopy = ['node_modules', 'dist', 'test', 'tests', 'tools', 'docs', '.git', '.DS_Store'];
+const ignoredInPlainCopy = ['node_modules', 'dist', 'test', 'tests', 'tools', 'docs', '.git', '.DS_Store', 'shots'];
 
 for (const game of gamesList) {
   const gameSrc = path.join(ROOT_DIR, 'games', game.name);

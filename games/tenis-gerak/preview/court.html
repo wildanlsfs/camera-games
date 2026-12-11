@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pratinjau Lapangan - Tenis Gerak</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #11161d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+  <script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from 'three';
+    import { COLORS, BALL_R, CHAR_H } from '../js/constants.js';
+    import { createCourt, fitCamera, SUGGESTED_CAMERA } from '../js/court.js';
+
+    const params = new URLSearchParams(window.location.search);
+    const camMode = (params.get('cam') || 'broadcast').toLowerCase();
+    const aspectParam = params.get('aspect') || '16:9';
+    const frozenTimeParam = params.get('t');
+    const isFrozen = frozenTimeParam !== null && frozenTimeParam !== '';
+    const frozenTime = isFrozen ? Math.max(0, parseFloat(frozenTimeParam) || 0) : 0;
+    const rippleParam = params.get('ripple');
+
+    function parseAspect(str, fallback) {
+      if (!str) return fallback;
+      const parts = str.split(':').map(Number);
+      if (parts.length === 2 && parts[0] > 0 && parts[1] > 0) return parts[0] / parts[1];
+      const num = Number(str);
+      return Number.isFinite(num) && num > 0 ? num : fallback;
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const court = createCourt();
+    scene.add(court.group);
+    court.setupLights(scene);
+
+    // Two placeholder player cubes (height 1.8 at z = +9.5 and z = -9.5) + blob shadows
+    const placeholderGeo = new THREE.BoxGeometry(0.6, CHAR_H, 0.5);
+    const playerMesh = new THREE.Mesh(
+      placeholderGeo,
+      new THREE.MeshLambertMaterial({ color: COLORS.player }),
+    );
+    playerMesh.name = 'playerPlaceholder';
+    playerMesh.position.set(0, 0.9, 9.5);
+    playerMesh.castShadow = true;
+    playerMesh.receiveShadow = true;
+    scene.add(playerMesh);
+
+    const playerShadow = court.blobShadow(0.45);
+    playerShadow.position.set(0, 0.01, 9.5);
+    scene.add(playerShadow);
+
+    const opponentMesh = new THREE.Mesh(
+      placeholderGeo,
+      new THREE.MeshLambertMaterial({ color: COLORS.opponent }),
+    );
+    opponentMesh.name = 'opponentPlaceholder';
+    opponentMesh.position.set(0, 0.9, -9.5);
+    opponentMesh.castShadow = true;
+    opponentMesh.receiveShadow = true;
+    scene.add(opponentMesh);
+
+    const opponentShadow = court.blobShadow(0.45);
+    opponentShadow.position.set(0, 0.01, -9.5);
+    scene.add(opponentShadow);
+
+    // Yellow tennis ball (r = 0.11) at (1, 1.2, 3) + ground blob shadow
+    const ballMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(BALL_R, 16, 12),
+      new THREE.MeshLambertMaterial({ color: COLORS.ball }),
+    );
+    ballMesh.name = 'ballPlaceholder';
+    ballMesh.position.set(1, 1.2, 3);
+    ballMesh.castShadow = true;
+    scene.add(ballMesh);
+
+    const ballShadow = court.blobShadow(0.16);
+    ballShadow.position.set(1, 0.01, 3);
+    scene.add(ballShadow);
+
+    const camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.1, 320);
+
+    function applyCameraPreset(aspect) {
+      camera.aspect = aspect;
+      camera.up.set(0, 1, 0);
+
+      if (camMode === 'top') {
+        camera.fov = 48;
+        camera.position.set(0, 52, 2.2);
+        camera.lookAt(0, 0, -3.5);
+      } else if (camMode === 'side') {
+        camera.fov = 46;
+        camera.position.set(-23.5, 7.2, 4.8);
+        camera.lookAt(0, 0.8, -0.5);
+      } else if (camMode === 'low') {
+        camera.fov = 54;
+        camera.position.set(0, 2.2, 14.0);
+        camera.lookAt(0, 1.0, -2.0);
+      } else if (camMode === 'closeup-net' || camMode === 'closeup' || camMode === 'net') {
+        camera.fov = 45;
+        camera.position.set(-3.4, 2.25, 5.1);
+        camera.lookAt(-2.6, 1.25, -0.1);
+      } else {
+        court.setupCamera(camera);
+        fitCamera(camera, aspect);
+        return;
+      }
+      camera.updateProjectionMatrix();
+    }
+
+    function updateLayout() {
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+      const targetAspect = parseAspect(aspectParam, vw / vh);
+
+      let cw = vw;
+      let ch = Math.round(cw / targetAspect);
+      if (ch > vh) {
+        ch = vh;
+        cw = Math.round(ch * targetAspect);
+      }
+
+      renderer.setSize(cw, ch, true);
+      applyCameraPreset(cw / ch);
+    }
+
+    window.addEventListener('resize', () => {
+      updateLayout();
+      renderer.shadowMap.needsUpdate = true;
+    });
+
+    updateLayout();
+
+    if (rippleParam !== null) {
+      const strength = Math.max(0, Math.min(1, parseFloat(rippleParam) || 1));
+      court.net.ripple(strength);
+    }
+
+    if (isFrozen) {
+      court.update(frozenTime);
+    } else {
+      court.update(0);
+    }
+
+    // First full render (includes 2048 shadow map pass) -> record honest __stats & __ready
+    renderer.render(scene, camera);
+    window.__stats = {
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+    };
+    window.__court = court;
+    window.__suggestedCamera = SUGGESTED_CAMERA;
+    window.__ready = true;
+
+    // Freeze static shadow map re-renders for high frame rate on software/mobile GPUs
+    renderer.shadowMap.autoUpdate = false;
+
+    let lastNow = performance.now();
+    function animate(now) {
+      const dt = Math.min(0.1, (now - lastNow) * 0.001);
+      lastNow = now;
+      if (!isFrozen) {
+        court.update(dt);
+      }
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

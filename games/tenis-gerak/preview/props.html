@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tenis Gerak — Pratinjau Bola, Raket &amp; Efek</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #9bd3f5;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+  <script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from 'three';
+    import { COURT, COLORS, CAMERA } from '../js/constants.js';
+    import { createRacket } from '../js/racket.js';
+    import { createBallView } from '../js/ball-view.js';
+    import { createFx } from '../js/fx.js';
+
+    const params = new URLSearchParams(window.location.search);
+    const camMode = params.get('cam') || 'broadcast';
+    const fxMode = params.get('fx') || '';
+    const hasT = params.has('t');
+    const targetT = hasT ? Math.max(0, parseFloat(params.get('t')) || 0) : 0;
+    const isContrast = params.get('contrast') === '1';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9bd3f5);
+
+    // Camera presets: broadcast vs close
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const camera = camMode === 'close'
+      ? new THREE.PerspectiveCamera(35, aspect, 0.1, 100)
+      : new THREE.PerspectiveCamera(CAMERA.fov, aspect, 0.1, 140);
+
+    if (camMode === 'close') {
+      camera.position.set(0, 1.8, 4);
+      camera.lookAt(0, 1, 0);
+    } else {
+      camera.position.set(CAMERA.pos[0], CAMERA.pos[1], CAMERA.pos[2]);
+      camera.lookAt(CAMERA.look[0], CAMERA.look[1], CAMERA.look[2]);
+    }
+
+    // Friendly daylight lighting
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x7da068, 1.2);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xfffaf0, 1.25);
+    sun.position.set(5, 12, 12);
+    scene.add(sun);
+
+    // Outer green surround + blue court floor + white court lines
+    const outerGeo = new THREE.PlaneGeometry(64, 58);
+    outerGeo.rotateX(-Math.PI / 2);
+    const outerFloor = new THREE.Mesh(
+      outerGeo,
+      new THREE.MeshStandardMaterial({ color: COLORS.outerGreen, roughness: 0.9 })
+    );
+    outerFloor.position.set(0, -0.005, -4);
+    scene.add(outerFloor);
+
+    const courtW = COURT.doublesHalfW * 2;
+    const courtGeo = new THREE.PlaneGeometry(courtW, COURT.length);
+    courtGeo.rotateX(-Math.PI / 2);
+    const courtFloor = new THREE.Mesh(
+      courtGeo,
+      new THREE.MeshStandardMaterial({ color: COLORS.courtBlue, roughness: 0.82 })
+    );
+    scene.add(courtFloor);
+
+    const lineMat = new THREE.MeshBasicMaterial({ color: COLORS.line });
+    function addCourtLine(w, l, x, z) {
+      const g = new THREE.PlaneGeometry(w, l);
+      g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, lineMat);
+      m.position.set(x, 0.003, z);
+      scene.add(m);
+    }
+
+    const lw = COURT.lineW;
+    // Baselines & sidelines
+    addCourtLine(courtW + lw, lw, 0, -COURT.halfL);
+    addCourtLine(courtW + lw, lw, 0, COURT.halfL);
+    addCourtLine(lw, COURT.length, -COURT.doublesHalfW, 0);
+    addCourtLine(lw, COURT.length, COURT.doublesHalfW, 0);
+    addCourtLine(lw, COURT.length, -COURT.halfW, 0);
+    addCourtLine(lw, COURT.length, COURT.halfW, 0);
+    // Service lines, center service line, and net center line
+    addCourtLine(COURT.width, lw, 0, -COURT.serviceZ);
+    addCourtLine(COURT.width, lw, 0, COURT.serviceZ);
+    addCourtLine(lw, COURT.serviceZ * 2, 0, 0);
+    addCourtLine(courtW + 0.6, lw * 0.75, 0, 0);
+
+    // Standing oversized racket at (-1, 0.5, 0)
+    const racket = createRacket({ frame: 0xe83b3b, grip: 0x222222 });
+    racket.position.set(-1, 0.5, 0);
+    scene.add(racket);
+
+    // Main ball at (0, 1.2, 0) with 40-point simulated parabola trail
+    const ballView = createBallView();
+    scene.add(ballView.group);
+
+    function populateParabolaTrail() {
+      ballView.trail.clear();
+      const totalPts = 40;
+      const dtSim = 0.022;
+      for (let i = 0; i < totalPts; i++) {
+        const tau = (i - (totalPts - 1)) * dtSim; // -0.858 .. 0
+        const px = -5.1 * tau;
+        const py = 1.2 - 4.0 * tau - 4.9 * tau * tau;
+        const pz = 11.0 * tau;
+        ballView.trail.push(px, py, pz);
+      }
+      ballView.setPosition(0, 1.2, 0);
+    }
+    populateParabolaTrail();
+
+    // Optional far-court z = -11 contrast verification balls (court blue, outer green, sky)
+    const contrastBalls = [];
+    if (isContrast) {
+      const specs = [
+        { pos: [0, 0.9, -11], label: 'courtBlue' },
+        { pos: [7.2, 0.9, -11], label: 'outerGreen' },
+        { pos: [-3.2, 5.4, -11], label: 'sky' },
+      ];
+      for (const item of specs) {
+        const cb = createBallView();
+        cb.setPosition(item.pos[0], item.pos[1], item.pos[2]);
+        scene.add(cb.group);
+        contrastBalls.push({ label: item.label, view: cb, pos: item.pos });
+      }
+    }
+
+    // Pooled FX system
+    const fx = createFx(scene);
+    let activeRing = null;
+    let activeRange = null;
+
+    function triggerFxOnce(mode) {
+      const fxX = params.has('x') ? parseFloat(params.get('x')) : null;
+      const fxY = params.has('y') ? parseFloat(params.get('y')) : null;
+      const fxZ = params.has('z') ? parseFloat(params.get('z')) : null;
+
+      if (mode === 'dust') {
+        fx.dust(fxX ?? 0.65, fxZ ?? -0.45, 1.0);
+      } else if (mode === 'stars') {
+        fx.stars(fxX ?? 0.45, fxY ?? 1.25, fxZ ?? 0.0, 1.0);
+      } else if (mode === 'ring') {
+        if (!activeRing) activeRing = fx.ringSweetSpot(fxX ?? 0.75, fxZ ?? -0.55);
+      } else if (mode === 'range') {
+        if (!activeRange) {
+          activeRange = fx.rangeIndicator(1.35);
+          activeRange.setPos(fxX ?? 0, fxZ ?? -0.95);
+        }
+        if (params.get('pulse') === '1') activeRange.pulse();
+      } else if (mode === 'popup') {
+        const text = params.get('text') || 'SMASH!';
+        const color = params.get('color') || '#ffd23a';
+        fx.popup(text, fxX ?? 0.45, fxY ?? 1.25, fxZ ?? 0.0, color);
+      }
+    }
+
+    if (fxMode) {
+      triggerFxOnce(fxMode);
+    }
+
+    // Deterministic stepping up to ?t=<seconds>
+    if (hasT && targetT > 0) {
+      const step = 1 / 120;
+      let elapsed = 0;
+      while (elapsed + step <= targetT + 1e-9) {
+        fx.update(step);
+        ballView.update(step);
+        elapsed += step;
+      }
+      const rem = targetT - elapsed;
+      if (rem > 1e-7) {
+        fx.update(rem);
+        ballView.update(rem);
+      }
+      // Keep the 40-point reference parabola visible at (0, 1.2, 0) regardless of t
+      populateParabolaTrail();
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderer.render(scene, camera);
+    window.__props = { scene, camera, renderer, racket, ballView, fx, contrastBalls };
+    window.__ready = true;
+
+    let lastTime = performance.now();
+    let loopRepeatTimer = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      if (!hasT) {
+        fx.update(dt);
+        // Rotate ball core visually while keeping static preview parabola intact
+        const ballObj = ballView.group.userData.ball;
+        if (ballObj && ballObj.children[0]) {
+          ballObj.children[0].rotation.x += 6.0 * dt;
+          ballObj.children[0].rotation.y += 2.5 * dt;
+        }
+        if (fxMode === 'dust' || fxMode === 'stars' || fxMode === 'popup') {
+          loopRepeatTimer += dt;
+          if (loopRepeatTimer >= 1.2) {
+            loopRepeatTimer = 0;
+            triggerFxOnce(fxMode);
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

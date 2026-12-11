@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><title>preview karakter</title>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<style>html,body{margin:0;background:#222}canvas{display:block}</style></head><body><script type="module">
+import * as THREE from 'three';
+import { createCharacter } from '../js/character.js';
+const P = new URLSearchParams(location.search);
+const clip = P.get('clip') || 'idle', ms = +(P.get('ms') || 0), cam = P.get('cam') || 'front', hand = P.get('hand') || 'right';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x7ec8ff);
+s.add(new THREE.HemisphereLight(0xffffff, 0x88aa88, 0.9)); const d = new THREE.DirectionalLight(0xffffff, 1.1); d.position.set(4, 8, 5); s.add(d);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x2f6fb3 })); floor.rotation.x = -Math.PI / 2; s.add(floor);
+const a = createCharacter({ shirt: 0x3aa0ff, shorts: 0x1f4f9a, cap: 0xffffff, hand, racketFrame: 0xe23a3a });
+const b = createCharacter({ shirt: 0xff8a3a, shorts: 0xa84a12, cap: 0xffffff, hand: 'right', racketFrame: 0x2a9d5c });
+a.root.position.x = -0.9; b.root.position.x = 0.9; s.add(a.root, b.root);
+a.seek(clip, ms); b.seek(clip === 'idle' ? 'idle' : clip, ms);
+if (clip === 'idle') { a.update(0.5); b.update(0.5); } else { a.update(0); b.update(0); }
+const c = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+const pos = { front: [0, 1.5, -5.5], back: [0, 1.5, 5.5], side: [5.5, 1.3, 0], threeq: [3.5, 1.8, -4.5] }[cam];
+if (cam === 'broadcast') { c.fov = 52; c.position.set(0, 6.6, 17.4); a.root.position.set(-0.9, 0, 9); b.root.position.set(0.9, 0, 9); c.lookAt(0, 0.2, -3); }
+else { c.position.set(...pos); c.lookAt(0, 0.9, 0); }
+c.updateProjectionMatrix();
+
+const bb = new THREE.Box3().setFromObject(a.root); window.__height = bb.max.y - bb.min.y;
+let meshes = 0; a.root.traverse((o) => { if (o.isMesh) meshes++; }); window.__meshes = meshes;
+r.render(s, c); window.__ready = true;
+</script></body></html>

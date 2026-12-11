@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pratinjau Karakter Tenis Gerak</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../vendor/three.module.min.js"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #82cfff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #grid-overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      pointer-events: none;
+    }
+    .grid-cell {
+      position: relative;
+      border-right: 1px solid rgba(255, 255, 255, 0.35);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .grid-cell:nth-child(4n) { border-right: none; }
+    .grid-cell:nth-child(n+5) { border-bottom: none; }
+    .cell-label {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    #single-label {
+      position: fixed;
+      left: 14px;
+      top: 14px;
+      max-width: calc(100vw - 28px);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.74);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="grid-overlay" hidden></div>
+  <div id="single-label" hidden></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { createCharacter } from '../js/character.agy.js';
+
+    const SHOWCASE_MS = {
+      idle: 600,
+      run: 105,
+      forehand: 190,
+      backhand: 190,
+      serve: 640,
+      win: 675,
+      lose: 650,
+    };
+
+    const EXPECTED_JOINTS = [
+      'hips', 'spine', 'head',
+      'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR',
+      'hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR',
+    ];
+
+    const GRID_CELLS = [
+      { clip: 'idle', ms: 600, cam: 'front', label: 'idle (600 ms)' },
+      { clip: 'run', ms: 105, cam: 'front', label: 'run (105 ms)' },
+      { clip: 'forehand', ms: 190, cam: 'front', label: 'forehand (190 ms)' },
+      { clip: 'backhand', ms: 190, cam: 'front', label: 'backhand (190 ms)' },
+      { clip: 'serve', ms: 640, cam: 'front', label: 'serve (640 ms)' },
+      { clip: 'win', ms: 675, cam: 'front', label: 'win (675 ms)' },
+      { clip: 'lose', ms: 650, cam: 'front', label: 'lose (650 ms)' },
+      { clip: 'idle', ms: 600, cam: 'side', label: 'idle (tampak samping)' },
+    ];
+
+    const isGrid = location.search === '';
+    const params = new URLSearchParams(location.search);
+    const clipParam = params.get('clip');
+    const clip = Object.hasOwn(SHOWCASE_MS, clipParam) ? clipParam : 'idle';
+
+    let targetMs = SHOWCASE_MS[clip];
+    if (params.has('ms')) {
+      const parsed = Number(params.get('ms'));
+      if (Number.isFinite(parsed)) targetMs = parsed;
+    } else if (params.has('t')) {
+      const parsed = Number(params.get('t'));
+      if (Number.isFinite(parsed)) targetMs = parsed * 1000;
+    }
+
+    const camPreset = params.get('cam') || 'front';
+    const hand = params.get('hand') === 'left' ? 'left' : 'right';
+    const power = params.has('power')
+      ? Math.max(0, Math.min(1, Number(params.get('power')) || 0))
+      : 0.5;
+    const hasVx = params.has('vx');
+    const vx = hasVx ? Math.max(-1, Math.min(1, Number(params.get('vx')) || 0)) : undefined;
+    const isLive = params.get('live') === '1';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x82cfff);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa88, 0.9));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    dirLight.position.set(4, 8, 5);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.left = -12;
+    dirLight.shadow.camera.right = 12;
+    dirLight.shadow.camera.top = 12;
+    dirLight.shadow.camera.bottom = -12;
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 30;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 180),
+      new THREE.MeshStandardMaterial({ color: 0x3a8f5c, roughness: 0.9, metalness: 0 }),
+    );
+    floor.rotation.x = -Math.PI * 0.5;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 120);
+
+    const charA = createCharacter({
+      shirt: 0x3aa0ff,
+      shorts: 0x1f4f9a,
+      cap: 0xffffff,
+      hand,
+      racketFrame: 0xe23a3a,
+    });
+    const charB = createCharacter({
+      shirt: 0xff8a3a,
+      shorts: 0xa84a12,
+      cap: 0xffffff,
+      hand: 'right',
+      racketFrame: 0x2a9d5c,
+    });
+
+    scene.add(charA.root);
+
+    function addCourtReferenceLines() {
+      const lineMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.42,
+      });
+      const addLine = (w, d, x, z) => {
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lineMat);
+        line.rotation.x = -Math.PI * 0.5;
+        line.position.set(x, 0.004, z);
+        scene.add(line);
+      };
+      // Baseline (z = 11.885), net line (z = 0), sidelines (x = +/-4.115)
+      addLine(8.31, 0.08, 0, 11.885);
+      addLine(8.31, 0.08, 0, -11.885);
+      addLine(10.0, 0.08, 0, 0);
+      addLine(0.08, 23.77, -4.115, 0);
+      addLine(0.08, 23.77, 4.115, 0);
+    }
+
+    function computeDiagnostics() {
+      const savedPos = charA.root.position.clone();
+      const savedRot = charA.root.rotation.clone();
+      charA.root.position.set(0, 0, 0);
+      charA.root.rotation.set(0, 0, 0);
+      charA.seek('idle', 0);
+
+      const bb = new THREE.Box3().setFromObject(charA.root);
+      const minY = bb.min.y;
+      const maxY = bb.max.y;
+      const height = maxY - minY;
+
+      let meshCount = 0;
+      const aGeoSet = new Set();
+      charA.root.traverse((obj) => {
+        if (obj.isMesh) {
+          meshCount++;
+          aGeoSet.add(obj.geometry.uuid);
+        }
+      });
+
+      const bGeoSet = new Set();
+      charB.root.traverse((obj) => {
+        if (obj.isMesh) bGeoSet.add(obj.geometry.uuid);
+      });
+
+      const headMeshNames = [];
+      charA.joints.head.traverse((obj) => {
+        if (obj.isMesh) headMeshNames.push(obj.name);
+      });
+
+      const jointNames = Object.keys(charA.joints);
+      const allJointsValid = EXPECTED_JOINTS.every(
+        (name) => charA.joints[name] instanceof THREE.Object3D,
+      );
+
+      const pUpperEnd = new THREE.Vector3(0, -0.20, 0);
+      const pForearmStart = new THREE.Vector3(0, 0, 0);
+      charA.joints.shoulderR.localToWorld(pUpperEnd);
+      charA.joints.elbowR.localToWorld(pForearmStart);
+      const armJointGap = pUpperEnd.distanceTo(pForearmStart);
+
+      const pThighEnd = new THREE.Vector3(0, -0.23, 0);
+      const pCalfStart = new THREE.Vector3(0, 0, 0);
+      charA.joints.hipR.localToWorld(pThighEnd);
+      charA.joints.kneeR.localToWorld(pCalfStart);
+      const legJointGap = pThighEnd.distanceTo(pCalfStart);
+
+      const sharedGeoCheck = aGeoSet.size > 0
+        && aGeoSet.size === bGeoSet.size
+        && [...aGeoSet].every((id) => bGeoSet.has(id));
+
+      const times = [100, 190, 300];
+      const testClips = ['forehand', 'backhand', 'serve'];
+      const positions = { forehand: {}, backhand: {}, serve: {} };
+      const pairwiseDistances = {};
+      let minPairwiseDist = Infinity;
+
+      for (const cName of testClips) {
+        for (const tMs of times) {
+          charA.seek(cName, tMs, { power: 0.5 });
+          const wp = new THREE.Vector3();
+          charA.racketHead.getWorldPosition(wp);
+          positions[cName][tMs] = [
+            +wp.x.toFixed(4),
+            +wp.y.toFixed(4),
+            +wp.z.toFixed(4),
+          ];
+        }
+      }
+
+      for (const tMs of times) {
+        const fh = new THREE.Vector3(...positions.forehand[tMs]);
+        const bh = new THREE.Vector3(...positions.backhand[tMs]);
+        const sv = new THREE.Vector3(...positions.serve[tMs]);
+        const dFB = fh.distanceTo(bh);
+        const dFS = fh.distanceTo(sv);
+        const dBS = bh.distanceTo(sv);
+        minPairwiseDist = Math.min(minPairwiseDist, dFB, dFS, dBS);
+        pairwiseDistances[tMs] = {
+          forehand_backhand: +dFB.toFixed(4),
+          forehand_serve: +dFS.toFixed(4),
+          backhand_serve: +dBS.toFixed(4),
+        };
+      }
+
+      charA.root.position.copy(savedPos);
+      charA.root.rotation.copy(savedRot);
+
+      return {
+        height: +height.toFixed(4),
+        minY: +minY.toFixed(4),
+        maxY: +maxY.toFixed(4),
+        meshCount,
+        headMeshNames,
+        headMeshCount: headMeshNames.length,
+        jointNames,
+        allJointsValid,
+        armJointGap: +armJointGap.toFixed(6),
+        legJointGap: +legJointGap.toFixed(6),
+        sharedGeoCheck,
+        distinctPoseCheck: {
+          positions,
+          pairwiseDistances,
+          minPairwiseDist: +minPairwiseDist.toFixed(4),
+        },
+      };
+    }
+
+    function applySingleCameraLayout() {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const portraitScale = aspect < 0.85 ? 0.95 / aspect : 1;
+      if (camPreset === 'back') {
+        camera.fov = 40;
+        camera.position.set(0, 1.6, 6 * portraitScale);
+        camera.lookAt(0, 0.9, 0);
+        charA.root.position.set(-0.8, 0, 0);
+        charB.root.position.set(0.8, 0, 0);
+        charA.root.rotation.y = 0;
+        charB.root.rotation.y = 0;
+      } else if (camPreset === 'side') {
+        camera.fov = 40;
+        camera.position.set(6 * portraitScale, 1.4, 0);
+        camera.lookAt(0, 0.9, 0);
+        charA.root.position.set(0, 0, -0.8);
+        charB.root.position.set(0, 0, 0.8);
+        charA.root.rotation.y = 0;
+        charB.root.rotation.y = 0;
+      } else if (camPreset === 'broadcast') {
+        camera.fov = 52;
+        camera.position.set(0, 6.6, 17.4);
+        camera.lookAt(0, 0.2, -3);
+        charA.root.position.set(-0.8, 0, 9);
+        charB.root.position.set(0.8, 0, 9);
+        charA.root.rotation.y = 0;
+        charB.root.rotation.y = 0;
+      } else {
+        camera.fov = 40;
+        camera.position.set(0, 1.6, 6 * portraitScale);
+        camera.lookAt(0, 0.9, 0);
+        charA.root.position.set(-0.8, 0, 0);
+        charB.root.position.set(0.8, 0, 0);
+        charA.root.rotation.y = Math.PI;
+        charB.root.rotation.y = Math.PI;
+      }
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+
+    if (!isGrid) {
+      scene.add(charB.root);
+      if (camPreset === 'broadcast') addCourtReferenceLines();
+      applySingleCameraLayout();
+      window.__diag = computeDiagnostics();
+
+      const seekOpts = { power, ...(vx !== undefined ? { vx } : {}) };
+      if (isLive) {
+        if (vx !== undefined) {
+          charA.setRunDir(vx);
+          charB.setRunDir(vx);
+        } else if (clip === 'run') {
+          charA.setRunDir(0.85);
+          charB.setRunDir(0.85);
+        }
+        charA.play(clip, { power });
+        charB.play(clip, { power });
+        if (params.has('ms') || params.has('t')) {
+          charA.seek(clip, targetMs, seekOpts);
+          charB.seek(clip, targetMs, seekOpts);
+        }
+      } else {
+        charA.seek(clip, targetMs, seekOpts);
+        charB.seek(clip, targetMs, seekOpts);
+      }
+
+      const labelEl = document.getElementById('single-label');
+      labelEl.hidden = false;
+      const handLabel = hand === 'left' ? 'kiri' : 'kanan';
+      labelEl.textContent = isLive
+        ? `Pratinjau langsung: ${clip} · Kamera: ${camPreset} · Tangan: ${handLabel}`
+        : `Pratinjau: ${clip} (${Math.round(targetMs)} ms) · Kamera: ${camPreset} · Tangan: ${handLabel}`;
+    } else {
+      window.__diag = computeDiagnostics();
+      const overlay = document.getElementById('grid-overlay');
+      overlay.hidden = false;
+      for (const cell of GRID_CELLS) {
+        const div = document.createElement('div');
+        div.className = 'grid-cell';
+        const lbl = document.createElement('div');
+        lbl.className = 'cell-label';
+        lbl.textContent = cell.label;
+        div.appendChild(lbl);
+        overlay.appendChild(div);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (!isGrid) {
+        applySingleCameraLayout();
+      }
+    });
+
+    let lastNow = performance.now();
+    let replayCooldown = 0;
+    const isOneShot = clip === 'forehand' || clip === 'backhand' || clip === 'serve';
+
+    function renderFrame(now) {
+      const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
+      lastNow = now;
+
+      if (!isGrid) {
+        if (isLive) {
+          if (isOneShot && !charA.isBusy() && charA.clip === 'idle') {
+            replayCooldown += dt;
+            if (replayCooldown >= 0.45) {
+              replayCooldown = 0;
+              charA.play(clip, { power });
+              charB.play(clip, { power });
+            }
+          }
+          charA.update(dt);
+          charB.update(dt);
+        }
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+        renderer.render(scene, camera);
+      } else {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        renderer.setScissorTest(true);
+        for (let idx = 0; idx < GRID_CELLS.length; idx++) {
+          const cell = GRID_CELLS[idx];
+          const col = idx % 4;
+          const row = Math.floor(idx / 4);
+
+          const x0 = Math.floor((col * w) / 4);
+          const x1 = Math.floor(((col + 1) * w) / 4);
+          const cw = x1 - x0;
+
+          const top0 = Math.floor((row * h) / 2);
+          const top1 = Math.floor(((row + 1) * h) / 2);
+          const ch = top1 - top0;
+          const glY = h - top1;
+
+          camera.fov = 40;
+          camera.aspect = cw / Math.max(1, ch);
+          camera.updateProjectionMatrix();
+
+          charA.root.position.set(0, 0, 0);
+          if (cell.cam === 'side') {
+            charA.root.rotation.y = 0;
+            camera.position.set(4.6, 1.35, 0);
+            camera.lookAt(0, 1.05, 0);
+          } else {
+            charA.root.rotation.y = Math.PI;
+            camera.position.set(0, 1.35, 4.6);
+            camera.lookAt(0, 1.05, 0);
+          }
+
+          charA.seek(cell.clip, cell.ms);
+          renderer.setViewport(x0, glY, cw, ch);
+          renderer.setScissor(x0, glY, cw, ch);
+          renderer.render(scene, camera);
+        }
+        renderer.setScissorTest(false);
+      }
+
+      if (!window.__ready) {
+        window.__ready = true;
+      }
+      requestAnimationFrame(renderFrame);
+    }
+
+    requestAnimationFrame(renderFrame);
+  </script>
+</body>
+</html>
