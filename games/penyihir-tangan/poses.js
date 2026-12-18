@@ -47,6 +47,20 @@ export function leftMove(img, w) {
   return { move: !open ? 0 : facing > 0 ? 1 : facing < 0 ? -0.6 : 0, facing, open };
 }
 
+/**
+ * Buang deteksi ganda ("tangan hantu"): dua deteksi yang pusat telapaknya terlalu dekat dianggap satu tangan; yang skornya lebih tinggi dipertahankan.
+ * Mengembalikan indeks yang dipakai. Dua tangan asli yang saling berjauhan tidak terpengaruh.
+ */
+export function dedupeHands(landmarks, scores = []) {
+  const lm = landmarks || [], keep = [];
+  const order = lm.map((_, i) => i).sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0));
+  for (const i of order) {
+    const a = lm[i]; if (!a || a.length < 21) continue;
+    const pa = palmCenter(a), sa = Math.hypot(a[0].x - a[9].x, a[0].y - a[9].y) || 0.05;
+    if (keep.every((j) => { const b = lm[j], pb = palmCenter(b), sb = Math.hypot(b[0].x - b[9].x, b[0].y - b[9].y) || 0.05; return Math.hypot(pa.x - pb.x, pa.y - pb.y) > 1.6 * Math.max(sa, sb); })) keep.push(i);
+  }
+  return keep.sort((x, y) => x - y);
+}
 /** Titik tengah telapak, sudah dicermin (0..1; kiri layar = kecil). */
 export function palmCenter(img) { let x = 0, y = 0; for (const i of [0, 5, 9, 13, 17]) { x += img[i].x; y += img[i].y; } return { x: 1 - x / 5, y: y / 5 }; }
 /**

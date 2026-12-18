@@ -3,7 +3,7 @@
 //  - Tangan KANAN: pose menyiapkan sihir, melepas pose = melepaskan ke arah tangan.
 //  - KEPALA: menoleh sedikit = berputar (joystick kepala), mendongak/menunduk = melihat atas/bawah.
 import * as THREE from 'three';
-import { classifyRight, leftMove, assignIdx, palmCenter } from './poses.js';
+import { classifyRight, leftMove, assignIdx, palmCenter, dedupeHands } from './poses.js';
 import { rigJoints, aimFromJoints, aimSpear } from './handrig.js';
 import { faceRatios, createLook } from './look.js';
 import { SPELLS, createCaster } from './spells.js';
@@ -129,7 +129,7 @@ function groundPoint(origin, dir) {
 
 // ------------------------------------------------------------------ input
 const video = $('cam'), cam = new CameraSession(video, {}); cam.bindLifecycle && cam.bindLifecycle();
-let handsM = null, faceM = null, lastVT = -1, lastTs = 0, frameN = 0;
+let seenL = 0, seenR = 0, handsM = null, faceM = null, lastVT = -1, lastTs = 0, frameN = 0;
 async function loadModels() {
   if (handsM && faceM) return;
   const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', vision = await import(V), files = await vision.FilesetResolver.forVisionTasks(V + '/wasm');
@@ -145,9 +145,14 @@ function readCam(now) {
   if (inp.src !== 'cam' || !handsM || video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime; lastTs = Math.max(now, lastTs + 1); frameN++;
   let hr; try { hr = handsM.detectForVideo(video, lastTs); } catch (_) { return; }
-  const t0 = now / 1000, lm = hr.landmarks || [], wl = hr.worldLandmarks || [], a = assignIdx(lm, { left: inp.left && t0 - inp.leftT < 1 ? palmCenter(inp.left.img) : null, right: inp.right && t0 - inp.rightT < 1 ? palmCenter(inp.right.img) : null }, handHint(hr)), t = now / 1000;
-  if (a.left >= 0) { inp.left = { img: lm[a.left], w: wl[a.left] }; inp.leftT = t; }
-  if (a.right >= 0) { inp.right = { img: lm[a.right], w: wl[a.right] }; inp.rightT = t; }
+  const t0 = now / 1000, kp = dedupeHands(hr.landmarks || [], (hr.handedness || []).map((h) => (h && h[0] ? h[0].score : 0)));
+  const lm = kp.map((i) => hr.landmarks[i]), wl = kp.map((i) => (hr.worldLandmarks || [])[i]);
+  hr = { ...hr, handedness: kp.map((i) => (hr.handedness || [])[i]) };
+  const a = assignIdx(lm, { left: inp.left && t0 - inp.leftT < 1 ? palmCenter(inp.left.img) : null, right: inp.right && t0 - inp.rightT < 1 ? palmCenter(inp.right.img) : null }, handHint(hr)), t = now / 1000;
+  // tangan harus terlihat beberapa frame berturut-turut sebelum dipakai (kilatan deteksi sesaat diabaikan); sudah dipakai → langsung
+  seenL = a.left >= 0 ? seenL + 1 : 0; seenR = a.right >= 0 ? seenR + 1 : 0;
+  if (a.left >= 0 && (seenL >= 5 || t - inp.leftT < .4)) { inp.left = { img: lm[a.left], w: wl[a.left] }; inp.leftT = t; }
+  if (a.right >= 0 && (seenR >= 3 || t - inp.rightT < .4)) { inp.right = { img: lm[a.right], w: wl[a.right] }; inp.rightT = t; }
   if (frameN % (LITE ? 3 : 2) === 0 && faceM) { try { const fr = faceM.detectForVideo(video, lastTs + 0.5); const r = faceRatios((fr.faceLandmarks || [])[0]); if (r) { inp.face = r; inp.faceT = t; } } catch (_) {} }
 }
 const keys = new Set(); let mouse = { x: .5, y: .5 };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyRight, leftMove, palmFacing, assignIdx, palmCenter, fingerExt, dist3 } from '../poses.js';
+import { classifyRight, leftMove, palmFacing, assignIdx, palmCenter, dedupeHands, fingerExt, dist3 } from '../poses.js';
 import { synthHand } from '../synth.js';
 import { anchorOf, rigJoints, aimLocal, aimSpear, RIG } from '../handrig.js';
 import { faceRatios, createLook, LOOK } from '../look.js';
@@ -114,4 +114,11 @@ test('tombak: tidak pernah mengarah ke pemain (z<0) untuk semua putaran kepalan;
   }
   const lo = rigJoints(R({ cy: 0.85 }).img, R({ cy: 0.85 }).w), hi = rigJoints(R({ cy: 0.2 }).img, R({ cy: 0.2 }).w);
   assert.ok(aimSpear(lo).dir.y < aimSpear(hi).dir.y, 'tangan rendah membidik lebih bawah');
+});
+test('dedupeHands: deteksi ganda di tangan yang sama dibuang; dua tangan berjauhan dipertahankan', () => {
+  const a = R({ mx: 0.7 }), ghost = R({ mx: 0.72, cy: 0.56 }), far = R({ mx: 0.2 });
+  assert.deepEqual(dedupeHands([a.img, ghost.img], [0.9, 0.6]), [0], 'skor tinggi dipertahankan');
+  assert.deepEqual(dedupeHands([ghost.img, a.img], [0.5, 0.95]), [1]);
+  assert.deepEqual(dedupeHands([a.img, far.img], [0.9, 0.9]), [0, 1]);
+  assert.deepEqual(dedupeHands([], []), []);
 });
