@@ -1,0 +1,26 @@
+:root { --bg: #0d0a1f; --ink: #fff; --gold: #ffd36b; --violet: #9b7bff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: 'Fredoka', 'Baloo 2', 'Trebuchet MS', system-ui, sans-serif; overflow: hidden; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud .bar { position: absolute; left: 16px; display: flex; align-items: center; gap: 8px; font-size: 20px; }
+#hud .bar:nth-child(1) { top: 14px; } #hud .bar:nth-child(2) { top: 46px; }
+.meter { width: min(36vw, 260px); height: 16px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; border: 2px solid rgba(255,255,255,.5); }
+.meter i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff4d6d, #ff8fa3); transition: width .15s; }
+.meter.mana i { background: linear-gradient(90deg, #5b7cfa, #b18cff); }
+.score { position: absolute; top: 16px; right: 16px; font-size: 20px; background: rgba(13,10,31,.6); padding: 6px 14px; border-radius: 99px; }
+.spell { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: 700; background: rgba(13,10,31,.7); padding: 8px 20px; border-radius: 99px; border: 2px solid var(--violet); white-space: nowrap; }
+#pip { position: absolute; right: 16px; bottom: 16px; width: 200px; height: 150px; border-radius: 12px; border: 2px solid rgba(255,255,255,.6); background: #000; }
+#toast { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); font-size: clamp(22px, 5vw, 40px); font-weight: 700; text-shadow: 0 3px 12px #000; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+#toast.show { opacity: 1; }
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(13,10,31,.72); padding: 16px; }
+.screen[hidden] { display: none; }
+.card { width: min(560px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(160deg, #241a52, #120d2c); border: 2px solid var(--violet); border-radius: 22px; padding: 22px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+h1 { margin: 0 0 8px; font-size: clamp(26px, 6vw, 40px); color: var(--gold); }
+.moves { text-align: left; padding-left: 1.1em; line-height: 1.6; margin: 10px 0 16px; }
+button { font: inherit; font-weight: 700; color: #fff; border: 3px solid #fff; border-radius: 99px; padding: 12px 22px; margin: 6px; cursor: pointer; background: #6a4cff; font-size: 18px; min-height: 48px; }
+button.big { font-size: 22px; background: linear-gradient(90deg, #7b5cff, #c05cff); }
+button.ghost { background: rgba(255,255,255,.12); }
+button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
+.fine { font-size: 13px; opacity: .75; }
+@media (max-width: 600px) { #pip { width: 120px; height: 90px; } .spell { font-size: 18px; } }

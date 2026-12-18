@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Penyihir Tangan</title>
+  <meta name="description" content="Game sihir 3D: kendalikan sihir dengan gerakan tangan di depan kamera.">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <video id="cam" playsinline muted hidden></video>
+
+  <div id="hud" hidden>
+    <div class="bar"><span>❤️</span><div class="meter"><i id="hp"></i></div></div>
+    <div class="bar"><span>✨</span><div class="meter mana"><i id="mana"></i></div></div>
+    <div class="score">Skor <b id="score">0</b> · Gelombang <b id="wave">1</b></div>
+    <div id="spell" class="spell">—</div>
+    <canvas id="pip" width="200" height="150"></canvas>
+  </div>
+  <div id="toast"></div>
+
+  <section id="menu" class="screen">
+    <div class="card">
+      <h1>🔮 Penyihir Tangan</h1>
+      <p>Lindungi kristal dari monster bayangan dengan sihir dari tanganmu.</p>
+      <p><b>✋ Tangan KIRI = bergerak</b>: geser tangan ke atas = maju, ke bawah = mundur, ke kiri/kanan = ke samping. Tangan diam = berhenti.</p>
+      <p><b>🪄 Tangan KANAN = sihir</b> (arahkan tangan untuk membidik):</p>
+      <ul class="moves">
+        <li><b>☝️ Tunjuk</b> = 🔥 Bola Api (arahkan jari untuk membidik)</li>
+        <li><b>✌️ Dua jari</b> = ❄️ Tombak Es (menembus, memperlambat)</li>
+        <li><b>✊ Kepal, tahan, lalu buka ✋</b> = ⚡ Petir (kena semua)</li>
+        <li><b>✋ Telapak terbuka</b> = 🛡️ Perisai</li>
+      </ul>
+      <button id="go-cam" class="big">📷 Main dengan tangan</button>
+      <button id="go-demo" class="ghost">Coba tanpa kamera (mouse/keyboard)</button>
+      <p class="fine">Tanpa kamera: WASD/panah = gerak, arahkan mouse, klik = api, tombol 2 = es, 3 = petir, Spasi ditahan = perisai. Kamera hanya dibaca di perangkatmu.</p>
+    </div>
+  </section>
+  <section id="over" class="screen" hidden>
+    <div class="card">
+      <h1 id="over-title">Kristal hancur!</h1>
+      <p>Skor <b id="final">0</b> · Rekor <b id="best">0</b></p>
+      <button id="again" class="big">Main lagi</button>
+      <button id="to-menu" class="ghost">Menu</button>
+    </div>
+  </section>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

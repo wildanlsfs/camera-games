@@ -62,5 +62,13 @@
     "players": "1 - 2 Pemain",
     "camera": "Ya (Webcam / Keyboard / Sentuh)",
     "path": "./tenis-gerak/"
+  },
+  {
+    "name": "penyihir-tangan",
+    "title": "Penyihir Tangan",
+    "description": "Dunia fantasi 3D: tangan kiri untuk bergerak, tangan kanan membentuk pola sihir (api, es, petir, perisai).",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam, tangan)",
+    "path": "./penyihir-tangan/"
   }
 ]

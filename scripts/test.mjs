@@ -40,6 +40,15 @@ if (fs.existsSync(path.join(dodgeDir, 'test'))) {
   console.log(res.status === 0 ? '✅ [dodge-x] Semua tes LULUS\n' : '❌ [dodge-x] Ada tes GAGAL\n');
 }
 
+// 1c. penyihir-tangan: node --test test/*.test.mjs
+const wizDir = path.join(ROOT_DIR, 'games', 'penyihir-tangan');
+if (fs.existsSync(path.join(wizDir, 'test'))) {
+  console.log('▶️ [penyihir-tangan] Menjalankan test unit: node --test test/*.test.mjs ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.mjs'], { cwd: wizDir, stdio: 'inherit', shell: true });
+  results.push({ name: 'penyihir-tangan', command: 'node --test test/*.test.mjs', exitCode: res.status, passed: res.status === 0 });
+  console.log(res.status === 0 ? '✅ [penyihir-tangan] Semua tes LULUS\n' : '❌ [penyihir-tangan] Ada tes GAGAL\n');
+}
+
 // 2. kart-race-turbo: node --test tests/*.test.mjs
 const kartDir = path.join(ROOT_DIR, 'games', 'kart-race-turbo');
 if (fs.existsSync(kartDir)) {
