@@ -104,11 +104,14 @@ test('assignIdx: tangan kanan di dekat tengah tanpa riwayat tidak jadi tangan ki
   assert.deepEqual(assignIdx([h.img], null, 'left'), { left: 0, right: -1 });
   const far = R({ mx: 0.1 }); assert.deepEqual(assignIdx([far.img], null, 'right'), { left: 0, right: -1 }, 'sisi jelas diikuti');
 });
-test('tombak: poros melintang di buku jari (kelingking → telunjuk); kepalan diputar ±90° → ujung naik / turun', () => {
+test('tombak: tidak pernah mengarah ke pemain (z<0) untuk semua putaran kepalan; tangan lebih rendah → lebih ke bawah', () => {
   const base = rigJoints(R({ cy: 0.5 }).img, R({ cy: 0.5 }).w);
-  const roll = (J, deg) => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180); return J.map((p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c, z: p.z })); };
-  const a = aimSpear(roll(base, 90)).dir, b = aimSpear(roll(base, -90)).dir, n = aimSpear(base).dir;
-  assert.ok(Math.abs(Math.hypot(a.x, a.y, a.z) - 1) < 1e-6);
-  assert.ok(a.y * b.y < 0 && Math.abs(a.y) > 0.6 && Math.abs(b.y) > 0.6, `${a.y} vs ${b.y}`);
-  assert.ok(Math.abs(n.y) < 0.4, `jari tegak: poros hampir mendatar, y=${n.y}`);
+  const rollZ = (J, deg) => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180); return J.map((p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c, z: p.z })); };
+  const rollY = (J, deg) => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180); return J.map((p) => ({ x: p.x * c + p.z * s, y: p.y, z: -p.x * s + p.z * c })); };
+  for (let r = -180; r <= 180; r += 30) for (const f of [rollZ, rollY]) {
+    const d = aimSpear(f(base, r)).dir;
+    assert.ok(d.z <= -0.34, `putaran ${r}: z=${d.z}`); assert.ok(Math.abs(Math.hypot(d.x, d.y, d.z) - 1) < 1e-6);
+  }
+  const lo = rigJoints(R({ cy: 0.85 }).img, R({ cy: 0.85 }).w), hi = rigJoints(R({ cy: 0.2 }).img, R({ cy: 0.2 }).w);
+  assert.ok(aimSpear(lo).dir.y < aimSpear(hi).dir.y, 'tangan rendah membidik lebih bawah');
 });

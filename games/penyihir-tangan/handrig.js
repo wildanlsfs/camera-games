@@ -29,12 +29,18 @@ export function aimFromJoints(J, cfg = RIG) {
   return { origin: pc, dir: nz({ x: e.x + d.x * cfg.aimSide, y: e.y + (d.y < 0 ? d.y * cfg.aimDown : d.y * cfg.aimUp), z: e.z }) };
 }
 /**
- * Tombak yang digenggam: porosnya melintang di buku jari, dari kelingking (17) ke telunjuk (5); ujung tombak di sisi telunjuk/jempol
- * ("buku jari = bagian atas"). Jempol di atas = tombak tegak; miringkan kepalan agar jempol menunjuk ke depan = tombak mengarah ke depan.
+ * Tombak yang digenggam. Dasarnya = bidikan kursor (garis pandang mata → tangan, selalu masuk ke dalam layar, ikut posisi tangan).
+ * Poros genggaman (kelingking 17 → telunjuk 5, ujung di sisi telunjuk/jempol) hanya memiringkan bidikan; tandanya SELALU dipilih
+ * yang menjauhi pemain, dan hasil akhirnya dijaga tetap menuju ke depan (tidak pernah mengarah ke pemain).
  */
-export function aimSpear(J) {
-  const pc = [5, 9, 13, 17].reduce((q, i) => ({ x: q.x + J[i].x / 4, y: q.y + J[i].y / 4, z: q.z + J[i].z / 4 }), { x: 0, y: 0, z: 0 });
-  const v = { x: J[5].x - J[17].x, y: J[5].y - J[17].y, z: J[5].z - J[17].z }, n = Math.hypot(v.x, v.y, v.z) || 1;
-  return { origin: pc, dir: { x: v.x / n, y: v.y / n, z: v.z / n } };
+export function aimSpear(J, cfg = RIG) {
+  const base = aimFromJoints(J, cfg);
+  let v = { x: J[5].x - J[17].x, y: J[5].y - J[17].y, z: J[5].z - J[17].z };
+  const n = Math.hypot(v.x, v.y, v.z) || 1; v = { x: v.x / n, y: v.y / n, z: v.z / n };
+  if (v.z > 0) v = { x: -v.x, y: -v.y, z: -v.z };
+  let d = { x: base.dir.x + v.x * 0.7, y: base.dir.y + v.y * 0.7, z: base.dir.z + v.z * 0.7 };
+  const m = Math.hypot(d.x, d.y, d.z) || 1; d = { x: d.x / m, y: d.y / m, z: d.z / m };
+  if (d.z > -0.35) { const h = Math.hypot(d.x, d.y) || 1, k = Math.sqrt(1 - 0.35 * 0.35); d = { x: d.x / h * k, y: d.y / h * k, z: -0.35 }; }
+  return { origin: base.origin, dir: d };
 }
 export function aimLocal(w, img, cfg = RIG) { return aimFromJoints(rigJoints(img, w, cfg), cfg).dir; }
