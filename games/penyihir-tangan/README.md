@@ -2,20 +2,22 @@
 
 Arena fantasi 3D (pulau melayang, jamur bercahaya, kristal). Lindungi kristal dari monster bayangan. Vanilla JS + Three.js (CDN), MediaPipe Hand Landmarker (2 tangan), tanpa musik, karakter tanpa wajah.
 
-## Kontrol
-- **Tangan kiri = joystick**: titik netral = posisi telapak saat tangan muncul. Geser atas/bawah = maju/mundur, kiri/kanan = ke samping, diam = berhenti (`createStick`).
-- **Tangan kanan = sihir + bidik** (telapak = titik bidik, bantuan bidik mengunci musuh terdekat):
-  - ☝️ tunjuk → 🔥 Bola Api (beruntun)
-  - ✌️ dua jari → ❄️ Tombak Es (menembus, memperlambat)
-  - ✊ kepal ditahan 0,4 dtk lalu ✋ buka → ⚡ Petir (semua musuh)
-  - ✋ telapak terbuka ditahan → 🛡️ Perisai (menguras mana)
+## Kontrol (orang pertama)
+- **Tangan 3D low poly menirukan tangan pemain**: 21 sendi dari MediaPipe Hand Landmarker (`handrig.js`); posisi dari frame, kedalaman dari ukuran tangan, bentuk jari dari landmark dunia.
+- **Tangan kiri = gerak**: telapak terbuka menghadap kamera = maju, punggung tangan menghadap kamera = mundur (lebih pelan), kepal/menyamping = berhenti (`leftMove`).
+- **Kepala = arah pandang** (Face Landmarker, `look.js`): menoleh sedikit = berputar dengan kecepatan sebanding (joystick kepala, tidak perlu berpaling jauh), dongak/tunduk = lihat atas/bawah (dibatasi). Kalibrasi 2 detik menghadap lurus.
+- **Tangan kanan = sihir, bukan auto attack**: tahan pose = menyiapkan (efek muncul di tangan), **lepas pose = melepaskan ke arah tangan**:
+  - 👌 jempol+telunjuk → 🌀 Wind Cutter (bilah angin melesat)
+  - 🤟 jempol+jari tengah & manis → ☀️ Sunstrike (lingkaran penanda di titik yang ditunjuk; tiang cahaya jatuh saat pose dilepas)
+  - 🤙 jempol+kelingking → ❄️ Frost Nova (ledakan es di sekeliling, memperlambat)
+  - ✊ menggenggam → ⚡ Tombak Petir (lepas pose atau hentakkan tangan untuk melempar)
 - Kiri/kanan ditentukan posisi tangan di layar (kamera dicermin), bukan label handedness MediaPipe.
-- Tanpa kamera: WASD/panah, mouse bidik, klik = api, 2 = es, 3 = petir, Spasi = perisai.
+- Tanpa kamera: W/S maju/mundur, mouse menoleh, tahan 1–4 = pose sihir.
 
 ## Berkas
-- `gesture.js` (murni, dites): bentuk tangan, pembagian tangan, joystick, mesin sihir (anti kedip 3 frame, jeda, mana).
+- Murni & dites: `poses.js` (pose jari), `handrig.js` (sendi 3D, arah bidik), `look.js` (kepala), `spells.js` (mesin sihir: tahan/lepas, histeresis, mana, jeda), `synth.js` (tangan sintetis untuk tes/demo).
 - `main.js`: scene, musuh, proyektil, HUD. `?debug` → `window.__game`. `?lite=1` / TV otomatis: render ringan.
 - Tes: `node --test test/*.test.mjs`
 
 ## Status
-Prototipe cepat. Belum diuji dengan tangan sungguhan: ambang bentuk tangan & joystick (zona mati 3,5%, penuh 12%) masih tebakan.
+Prototipe. Belum diuji dengan tangan/wajah sungguhan: ambang sentuhan jempol, arah telapak (maju/mundur), kepekaan kepala (`LOOK.dead/full/maxRate`, bisa dibalik dengan `yawFlip`/`pitchFlip`), dan penskalaan tangan 3D (`RIG` di handrig.js) masih tebakan.

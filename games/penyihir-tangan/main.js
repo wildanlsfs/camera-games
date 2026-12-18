@@ -1,340 +1,310 @@
-// Penyihir Tangan: arena fantasi 3D. Tangan KIRI = joystick (maju/mundur/samping), tangan KANAN = pola sihir.
+// Penyihir Tangan v2: orang pertama, dunia low poly. Tangan 3D menirukan tangan pemain.
+//  - Tangan KIRI: telapak menghadap ke depan (ke kamera) = maju, punggung tangan = mundur.
+//  - Tangan KANAN: pose menyiapkan sihir, melepas pose = melepaskan ke arah tangan.
+//  - KEPALA: menoleh sedikit = berputar (joystick kepala), mendongak/menunduk = melihat atas/bawah.
 import * as THREE from 'three';
-import { SPELLS, handShape, createCaster, assignHands, createStick, palmPoint } from './gesture.js';
+import { classifyRight, leftMove, assignIdx, palmCenter } from './poses.js';
+import { rigJoints, aimLocal } from './handrig.js';
+import { faceRatios, createLook } from './look.js';
+import { SPELLS, createCaster } from './spells.js';
+import { synthHand } from './synth.js';
 import { CameraSession, askCamera } from './cam-access.js';
 import { lowLightTune } from './cam-light.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
 const UA = navigator.userAgent || '';
 const LITE = Q.get('lite') === '1' || (Q.get('lite') !== '0' && /Android/i.test(UA) && /\bTV\b|BRAVIA|SmartTV|AFT[A-Z0-9]+|Chromecast|MiBOX|Mi Box|GoogleTV|AndroidTV/i.test(UA));
 
-// ------------------------------------------------------------------ scene
+// ------------------------------------------------------------------ renderer / dunia low poly
 const canvas = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1 : 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = !LITE;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#1a1240');
-scene.fog = new THREE.Fog('#2a1a5e', 18, 60);
-const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 200);
-
-scene.add(new THREE.HemisphereLight('#b8a8ff', '#2a3a2a', 1.1));
-const moon = new THREE.DirectionalLight('#d8d0ff', 1.6); moon.position.set(-10, 20, 8); moon.castShadow = !LITE;
-Object.assign(moon.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25 }); moon.shadow.mapSize.set(1024, 1024);
-scene.add(moon);
-const toon = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, ...o });
-const glowMat = (c) => new THREE.MeshBasicMaterial({ color: c });
-
-// tanah pulau melayang + tepi
-const ARENA = 16;
-const ground = new THREE.Mesh(new THREE.CylinderGeometry(ARENA + 1, ARENA - 2, 2, 40), toon('#4c8a5c'));
-ground.position.y = -1; ground.receiveShadow = true; scene.add(ground);
-const rim = new THREE.Mesh(new THREE.ConeGeometry(ARENA - 2, 9, 40), toon('#5b4a7a')); rim.position.y = -6.5; rim.rotation.x = Math.PI; scene.add(rim);
-// lingkaran rune di lantai
-const runes = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.6, 48), new THREE.MeshBasicMaterial({ color: '#b18cff', transparent: true, opacity: .5, side: THREE.DoubleSide }));
-runes.rotation.x = -Math.PI / 2; runes.position.y = 0.02; scene.add(runes);
-// kristal yang dilindungi (tengah)
-const crystal = new THREE.Group();
-const cr = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), toon('#7fe7ff', { emissive: '#2a8fb0', emissiveIntensity: .8 }));
-cr.scale.y = 1.7; cr.position.y = 2.2; cr.castShadow = true; crystal.add(cr);
-const crLight = new THREE.PointLight('#7fe7ff', 18, 14); crLight.position.y = 2.4; crystal.add(crLight);
-const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, .8, 8), toon('#8a7ca8')); pedestal.position.y = .4; crystal.add(pedestal);
-scene.add(crystal);
-// pohon jamur & pilar di pinggir (dekorasi)
-const rnd = (a, b) => a + Math.random() * (b - a);
-for (let i = 0; i < 14; i++) {
-  const a = (i / 14) * Math.PI * 2 + rnd(-.1, .1), r = ARENA - rnd(.5, 2);
-  const g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-  if (i % 3 === 0) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(.5, .6, rnd(3, 5), 6), toon('#9b8fc0')); p.position.y = p.geometry.parameters.height / 2; p.castShadow = true; g.add(p);
-    const o = new THREE.Mesh(new THREE.SphereGeometry(.35, 10, 8), glowMat('#ffd36b')); o.position.y = p.geometry.parameters.height + .4; g.add(o);
-  } else {
-    const h = rnd(1.4, 2.6);
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(.18, .25, h, 8), toon('#f4ead8')); st.position.y = h / 2; g.add(st);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(rnd(.8, 1.2), 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(i % 2 ? '#ff6fa8' : '#9b6bff', { emissive: i % 2 ? '#5a1035' : '#2a1060', emissiveIntensity: .5 }));
-    cap.position.y = h; cap.castShadow = true; g.add(cap);
+scene.background = new THREE.Color('#8fb8ff'); scene.fog = new THREE.Fog('#a9c8ff', 22, 75);
+const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 200); camera.rotation.order = 'YXZ'; camera.position.set(0, 1.7, 0);
+scene.add(camera);
+scene.add(new THREE.HemisphereLight('#dfe8ff', '#6a8a5a', 1.15));
+const sun = new THREE.DirectionalLight('#fff1d0', 1.7); sun.position.set(-20, 30, 10); scene.add(sun);
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+const glow = (c) => new THREE.MeshBasicMaterial({ color: c });
+const ARENA = 36;
+{
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 14, 24), lam('#6fae5e')); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const pos = ground.geometry.attributes.position; // sedikit bergelombang (low poly)
+  for (let i = 1; i < pos.count; i++) pos.setZ(i, (Math.sin(i * 12.9898) * 43758.5453 % 1) * 0.25);
+  ground.geometry.computeVertexNormals();
+  const trunk = new THREE.CylinderGeometry(.25, .35, 1.6, 5), leaf = new THREE.ConeGeometry(1.4, 3.2, 6), rock = new THREE.DodecahedronGeometry(1, 0), cry = new THREE.OctahedronGeometry(.7, 0);
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * Math.PI * 2, r = rnd(8, ARENA + 10), x = Math.cos(a) * r, z = Math.sin(a) * r, k = i % 6;
+    if (k < 3) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); const s = rnd(.8, 1.7); g.scale.setScalar(s);
+      const t = new THREE.Mesh(trunk, lam('#7a5a3a')); t.position.y = .8; const l = new THREE.Mesh(leaf, lam(['#3f8f4f', '#4aa35a', '#2f7a4a'][i % 3])); l.position.y = 3; const l2 = new THREE.Mesh(leaf, lam('#4aa35a')); l2.position.y = 4.1; l2.scale.setScalar(.7);
+      g.add(t, l, l2); scene.add(g);
+    } else if (k < 5) { const m = new THREE.Mesh(rock, lam('#8a8fa0')); m.position.set(x, .3, z); m.scale.set(rnd(.6, 1.6), rnd(.5, 1.1), rnd(.6, 1.6)); m.rotation.y = Math.random() * 6; scene.add(m); }
+    else { const m = new THREE.Mesh(cry, lam(['#9b7bff', '#7fe7ff', '#ff7ab8'][i % 3], { emissive: '#222266', emissiveIntensity: .6 })); m.position.set(x, 1, z); m.scale.set(1, rnd(1.4, 2.4), 1); scene.add(m); }
   }
-  scene.add(g);
-}
-// bintang
-{
-  const n = 400, pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2 + .1, r = 90; pos.set([Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r], i * 3); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff', size: .5, fog: false })));
+  for (let i = 0; i < 24; i++) { // awan low poly
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(3, 6), 0), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false })); const a = Math.random() * 6.28; m.position.set(Math.cos(a) * rnd(40, 90), rnd(22, 38), Math.sin(a) * rnd(40, 90)); m.scale.y = .45; scene.add(m);
+  }
 }
 
-// penyihir (tanpa wajah: kepala bulat polos, topi runcing, jubah)
-const wizard = new THREE.Group();
-{
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(.75, 1.9, 14), toon('#5b3fd6')); robe.position.y = .95; robe.castShadow = true; wizard.add(robe);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.38, 16, 12), toon('#f1c8a0')); head.position.y = 2.15; wizard.add(head);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .06, 20), toon('#3a2596')); brim.position.y = 2.42; wizard.add(brim);
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(.4, 1.1, 16), toon('#3a2596')); hat.position.y = 3.0; hat.rotation.z = .15; wizard.add(hat);
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(.12), glowMat('#ffd36b')); star.position.set(.05, 2.95, .35); wizard.add(star);
-  const staff = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 6), toon('#8a5a3a')); staff.position.set(.6, 1.2, .25); wizard.add(staff);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), glowMat('#b18cff')); orb.position.set(.6, 2.35, .25); wizard.add(orb); wizard.userData.orb = orb;
+// ------------------------------------------------------------------ tangan 3D (low poly) yang menirukan tangan pemain
+const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [9, 10], [10, 11], [11, 12], [13, 14], [14, 15], [15, 16], [0, 17], [17, 18], [18, 19], [19, 20], [5, 9], [9, 13], [13, 17]];
+const Y = new THREE.Vector3(0, 1, 0);
+function makeHand(skin, glove) {
+  const root = new THREE.Group(); root.visible = false; camera.add(root);
+  const segGeo = new THREE.CylinderGeometry(1, 1, 1, 6), ballGeo = new THREE.IcosahedronGeometry(1, 0);
+  const segs = BONES.map(([a, b]) => { const m = new THREE.Mesh(segGeo, lam(b > 16 || a === 0 ? skin : skin)); root.add(m); return m; });
+  const balls = Array.from({ length: 21 }, () => { const m = new THREE.Mesh(ballGeo, lam(skin)); root.add(m); return m; });
+  const palmGeo = new THREE.BufferGeometry(); palmGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(5 * 3), 3)); palmGeo.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4]);
+  const palm = new THREE.Mesh(palmGeo, new THREE.MeshLambertMaterial({ color: glove, flatShading: true, side: THREE.DoubleSide })); palm.frustumCulled = false; root.add(palm);
+  const J = Array.from({ length: 21 }, () => new THREE.Vector3()); let seen = false;
+  const tip = new THREE.Group(); root.add(tip); // jangkar efek di telapak
+  return {
+    root, J, tip, get seen() { return seen; },
+    set(joints, dt) {
+      if (!joints) { seen = false; root.visible = false; return; }
+      const k = seen ? 1 - Math.exp(-dt / 0.045) : 1; // haluskan; muncul pertama = langsung
+      joints.forEach((p, i) => J[i].lerp(new THREE.Vector3(p.x, p.y, p.z), k)); seen = true; root.visible = true;
+      BONES.forEach(([a, b], i) => {
+        const m = segs[i], A = J[a], B = J[b], d = B.clone().sub(A), len = d.length(); if (len < 1e-5) return;
+        m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.scale.set(.018 * (a >= 5 && a % 4 === 1 ? 1.15 : 1), len, .018);
+      });
+      balls.forEach((m, i) => { m.position.copy(J[i]); m.scale.setScalar(i % 4 === 0 && i ? .017 : .02); });
+      const pa = palm.geometry.attributes.position; [0, 5, 9, 13, 17].forEach((id, n) => pa.setXYZ(n, J[id].x, J[id].y, J[id].z)); pa.needsUpdate = true; palm.geometry.computeVertexNormals();
+      tip.position.copy(J[9]);
+    },
+  };
 }
-scene.add(wizard);
-const shield = new THREE.Mesh(new THREE.SphereGeometry(1.7, 24, 16), new THREE.MeshBasicMaterial({ color: '#8fd8ff', transparent: true, opacity: .28, depthWrite: false }));
-shield.position.y = 1.2; shield.visible = false; wizard.add(shield);
-// penanda bidik
-const reticle = new THREE.Mesh(new THREE.RingGeometry(.45, .6, 32), new THREE.MeshBasicMaterial({ color: '#ffd36b', transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }));
-reticle.rotation.x = -Math.PI / 2; reticle.position.y = .05; scene.add(reticle);
+const handL = makeHand('#f1c8a0', '#4a3fb0'), handR = makeHand('#f1c8a0', '#7a3fd0');
 
-// ------------------------------------------------------------------ musuh: slime bayangan (tanpa wajah)
-const enemyGeo = new THREE.SphereGeometry(.7, 16, 12);
+// ------------------------------------------------------------------ musuh: golem batu low poly (tanpa wajah)
 const enemies = [];
-function spawnEnemy(kind) {
-  const big = kind === 'besar';
-  const m = new THREE.Mesh(enemyGeo, toon(big ? '#3b1d5e' : '#2c1f4a', { emissive: big ? '#5a1d8a' : '#3a1d6a', emissiveIntensity: .45 }));
-  m.scale.setScalar(big ? 1.6 : 1); m.scale.y *= .8; m.castShadow = true;
-  const ang = Math.random() * Math.PI * 2;
-  m.position.set(Math.cos(ang) * (ARENA - 1), .55 * m.scale.y, Math.sin(ang) * (ARENA - 1));
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(.25, .5, 5), glowMat(big ? '#ff4d8a' : '#a46bff')); crown.position.y = .75; m.add(crown);
-  scene.add(m);
-  enemies.push({ m, hp: big ? 6 : 2, max: big ? 6 : 2, speed: big ? 1.1 : 1.8 + Math.random() * .6, slow: 0, phase: Math.random() * 6, big });
+function spawnEnemy(big) {
+  const g = new THREE.Group(), s = big ? 1.5 : 1, body = lam(big ? '#5a3f7a' : '#6a6f86');
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  add(box, body, 0, 1.0, 0, 1.1, 1.3, .75); add(box, lam('#4a4f66'), 0, 2.0, 0, .62, .6, .62);
+  add(box, body, -.8, 1.15, .1, .35, 1.1, .35); add(box, body, .8, 1.15, .1, .35, 1.1, .35);
+  add(box, lam('#4a4f66'), -.3, .3, 0, .4, .6, .4); add(box, lam('#4a4f66'), .3, .3, 0, .4, .6, .4);
+  add(new THREE.OctahedronGeometry(.28, 0), glow(big ? '#ff4d8a' : '#ff6a3a'), 0, 1.25, .42);
+  g.scale.setScalar(s); const a = Math.random() * Math.PI * 2; g.position.set(P.x + Math.cos(a) * 30, 0, P.z + Math.sin(a) * 30); scene.add(g);
+  enemies.push({ g, hp: big ? 14 : 5, max: big ? 14 : 5, speed: big ? 1.7 : 2.4 + Math.random() * .6, slow: 0, hit: 0, atk: 0, phase: Math.random() * 6, big, r: big ? 1.5 : 1.0 });
 }
 
-// ------------------------------------------------------------------ proyektil & efek
-const shots = [], fxs = [];
-function fire(kind, from, dir) {
-  const isIce = kind === 'es';
-  const mesh = isIce ? new THREE.Mesh(new THREE.ConeGeometry(.22, 1.2, 8), glowMat('#bff4ff')) : new THREE.Mesh(new THREE.SphereGeometry(.32, 12, 10), glowMat('#ff8a3a'));
-  if (isIce) { mesh.rotation.x = Math.PI / 2; const q = new THREE.Group(); q.add(mesh); q.lookAt(dir); }
-  const g = new THREE.Group(); g.add(mesh); g.position.copy(from);
-  g.lookAt(from.clone().add(dir));
-  const light = new THREE.PointLight(isIce ? '#9fe8ff' : '#ff7a2a', 6, 5); g.add(light);
-  scene.add(g);
-  shots.push({ g, dir: dir.clone().normalize(), speed: isIce ? 20 : 16, life: 1.6, kind, pierced: new Set() });
+// ------------------------------------------------------------------ efek & proyektil
+const P = { x: 0, z: 0, yaw: 0, pitch: 0 };
+const shots = [], fxs = [], strikes = [];
+const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+function burst(pos, color, n = 12, spread = 5, life = .6) {
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.11, 0), glow(color)); m.position.copy(pos); scene.add(m); fxs.push({ m, v: new THREE.Vector3(rnd(-1, 1), rnd(.2, 1.4), rnd(-1, 1)).multiplyScalar(spread), life }); }
 }
-function burst(pos, color, n = 12, spread = 4) {
-  for (let i = 0; i < n; i++) {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 4), glowMat(color)); p.position.copy(pos); scene.add(p);
-    fxs.push({ m: p, v: new THREE.Vector3(rnd(-1, 1), rnd(.3, 1.4), rnd(-1, 1)).multiplyScalar(spread), life: .6 });
+function ring(pos, color, r1, life = .5) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.copy(pos); m.position.y = .08; scene.add(m); fxs.push({ m, grow: r1 / life, life, ringLife: life, still: true });
+}
+function damage(e, n, slow = 0) {
+  e.hp -= n; e.hit = .15; if (slow) e.slow = Math.max(e.slow, slow);
+  if (e.hp <= 0) { burst(tmpV.copy(e.g.position).setY(1), e.big ? '#ff4d8a' : '#ffb04a', e.big ? 26 : 16, 6); scene.remove(e.g); enemies.splice(enemies.indexOf(e), 1); G.score += e.big ? 30 : 10; G.mana = Math.min(100, G.mana + 5); G.kills++; }
+}
+function area(center, radius, dmg, slow = 0, push = 0) {
+  for (const e of enemies.slice()) {
+    const d = Math.hypot(e.g.position.x - center.x, e.g.position.z - center.z);
+    if (d < radius + e.r * .6) { damage(e, dmg, slow); if (push && enemies.includes(e)) { const k = push / Math.max(1, d); e.g.position.x += (e.g.position.x - center.x) * k; e.g.position.z += (e.g.position.z - center.z) * k; } }
   }
 }
-function bolt(target) {
-  const pts = []; const top = target.clone(); top.y = 14;
-  for (let i = 0; i <= 8; i++) { const p = top.clone().lerp(target, i / 8); if (i && i < 8) { p.x += rnd(-.6, .6); p.z += rnd(-.6, .6); } pts.push(p); }
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#fff7a0' }));
-  scene.add(line); fxs.push({ m: line, life: .25, still: true });
-  burst(target, '#fff7a0', 10, 5);
+function worldDir(local) { return tmpV.set(local.x, local.y, local.z).applyQuaternion(camera.quaternion).normalize().clone(); }
+function groundPoint(origin, dir) {
+  if (dir.y < -0.05) { const t = -origin.y / dir.y; return origin.clone().addScaledVector(dir, Math.min(t, 34)).setY(0); }
+  return origin.clone().addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), 12).setY(0);
 }
 
-// ------------------------------------------------------------------ input: tangan (MediaPipe Hand Landmarker)
-const video = $('cam');
-const cam = new CameraSession(video, {});
-cam.bindLifecycle && cam.bindLifecycle();
-let hands = null, lastVT = -1, lastTs = 0;
-const handSrc = document.createElement('canvas'), handCtx = handSrc.getContext('2d');
-async function loadHands() {
-  if (hands) return;
-  const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  const vision = await import(V);
-  const files = await vision.FilesetResolver.forVisionTasks(V + '/wasm');
-  const mk = (delegate) => vision.HandLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate },
-    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minTrackingConfidence: .5,
-  });
-  try { hands = await mk('GPU'); } catch (_) { hands = await mk('CPU'); }
+// ------------------------------------------------------------------ input
+const video = $('cam'), cam = new CameraSession(video, {}); cam.bindLifecycle && cam.bindLifecycle();
+let handsM = null, faceM = null, lastVT = -1, lastTs = 0, frameN = 0;
+async function loadModels() {
+  if (handsM && faceM) return;
+  const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', vision = await import(V), files = await vision.FilesetResolver.forVisionTasks(V + '/wasm');
+  const mk = async (cls, path, extra) => { const o = (delegate) => cls.createFromOptions(files, { baseOptions: { modelAssetPath: path, delegate }, runningMode: 'VIDEO', ...extra }); try { return await o('GPU'); } catch (_) { return await o('CPU'); } };
+  handsM = await mk(vision.HandLandmarker, 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', { numHands: 2, minHandDetectionConfidence: .5, minTrackingConfidence: .5 });
+  faceM = await mk(vision.FaceLandmarker, 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', { numFaces: 1 });
 }
-const inp = { left: null, right: null, src: 'demo' };
-function readHands(now) {
-  if (inp.src !== 'cam' || !hands || video.readyState < 2 || video.currentTime === lastVT) return;
-  lastVT = video.currentTime; lastTs = Math.max(now, lastTs + 1);
-  const w = LITE ? 256 : 320, h = Math.round(w * (video.videoHeight || 480) / (video.videoWidth || 640));
-  if (handSrc.width !== w) { handSrc.width = w; handSrc.height = h; }
-  handCtx.drawImage(video, 0, 0, w, h);
-  let res; try { res = hands.detectForVideo(handSrc, lastTs); } catch (_) { return; }
-  const a = assignHands(res.landmarks || []);
-  inp.left = a.left; inp.right = a.right;
+const inp = { src: 'demo', left: null, right: null, face: null, leftT: -9, rightT: -9 };
+const HOLD = .25; // tangan hilang sesaat tidak langsung lenyap
+function readCam(now) {
+  if (inp.src !== 'cam' || !handsM || video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime; lastTs = Math.max(now, lastTs + 1); frameN++;
+  let hr; try { hr = handsM.detectForVideo(video, lastTs); } catch (_) { return; }
+  const lm = hr.landmarks || [], wl = hr.worldLandmarks || [], a = assignIdx(lm), t = now / 1000;
+  if (a.left >= 0) { inp.left = { img: lm[a.left], w: wl[a.left] }; inp.leftT = t; }
+  if (a.right >= 0) { inp.right = { img: lm[a.right], w: wl[a.right] }; inp.rightT = t; }
+  if (frameN % (LITE ? 3 : 2) === 0 && faceM) { try { const fr = faceM.detectForVideo(video, lastTs + 0.5); const r = faceRatios((fr.faceLandmarks || [])[0]); if (r) { inp.face = r; inp.faceT = t; } } catch (_) {} }
 }
-
-// tanpa kamera: mouse membidik, WASD/panah bergerak, klik = api, 2 = es, 3 = petir, spasi = perisai
-const keys = new Set(); let mouse = { x: .5, y: .5 }, demoCast = null;
-addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'Digit2') demoCast = 'es'; if (e.code === 'Digit3') demoCast = 'petir'; if (e.code === 'Digit1') demoCast = 'api'; });
-addEventListener('keyup', (e) => keys.delete(e.code));
+const keys = new Set(); let mouse = { x: .5, y: .5 };
+addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('pointermove', (e) => { mouse = { x: e.clientX / innerWidth, y: e.clientY / innerHeight }; });
-canvas.addEventListener('pointerdown', () => { if (inp.src === 'demo') demoCast = 'api'; });
 
-// ------------------------------------------------------------------ game state
-const stick = createStick();
-const caster = createCaster();
-const G = { mode: 'menu', hp: 100, mana: 100, score: 0, wave: 0, toSpawn: 0, spawnT: 0, t: 0, aim: { x: .5, y: .5 }, shake: 0, crystalHp: 100 };
+// ------------------------------------------------------------------ state
+const G = { mode: 'menu', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, shake: 0, calibT: 0, calib: [] };
+const look = createLook(), caster = createCaster();
+let mv = 0, rightSpeed = 0, prevRC = null, curPose = 'none', chargeFx = null;
 const best = () => { try { return +(localStorage.getItem('penyihir:best') || 0); } catch { return 0; } };
-const ui = { hud: $('hud'), hp: $('hp'), mana: $('mana'), score: $('score'), wave: $('wave'), spell: $('spell'), pip: $('pip'), toast: $('toast') };
-let toastT = 0;
-function toast(s, ms = 1200) { ui.toast.textContent = s; ui.toast.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => ui.toast.classList.remove('show'), ms); }
+const ui = { hud: $('hud'), hp: $('hp'), mana: $('mana'), score: $('score'), wave: $('wave'), spell: $('spell'), pip: $('pip'), toast: $('toast'), cross: $('cross') };
+let toastT = 0; function toast(s, ms = 1300) { ui.toast.textContent = s; ui.toast.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => ui.toast.classList.remove('show'), ms); }
 function startGame(src) {
-  inp.src = src; stick.reset(); caster.reset();
-  enemies.splice(0).forEach((e) => scene.remove(e.m)); shots.splice(0).forEach((s) => scene.remove(s.g));
-  Object.assign(G, { mode: 'play', hp: 100, mana: 100, score: 0, wave: 0, toSpawn: 0, spawnT: 0, t: 0 });
-  wizard.position.set(0, 0, 5); nextWave();
+  inp.src = src; caster.reset(); mv = 0; if (chargeFx) { camera.remove(chargeFx.g); chargeFx = null; }
+  enemies.splice(0).forEach((e) => scene.remove(e.g)); shots.splice(0).forEach((s) => scene.remove(s.g)); strikes.splice(0).forEach((s) => scene.remove(s.m));
+  Object.assign(G, { mode: src === 'cam' ? 'calib' : 'play', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, calibT: 0, calib: [] });
+  Object.assign(P, { x: 0, z: 0, yaw: 0, pitch: 0 }); inp.left = inp.right = inp.face = null;
   $('menu').hidden = true; $('over').hidden = true; ui.hud.hidden = false; ui.pip.style.display = src === 'cam' ? 'block' : 'none';
+  if (src === 'cam') toast('Hadap lurus ke layar… 2 detik', 2200); else nextWave();
 }
 function nextWave() { G.wave++; G.toSpawn = 3 + G.wave * 2; G.spawnT = 1.5; toast(`Gelombang ${G.wave}`, 1400); }
-function gameOver() {
-  G.mode = 'over'; ui.hud.hidden = true;
-  if (G.score > best()) try { localStorage.setItem('penyihir:best', G.score); } catch {}
-  $('final').textContent = G.score; $('best').textContent = best(); $('over-title').textContent = G.score >= best() && G.score > 0 ? 'Rekor baru! ✨' : 'Kristal hancur!'; $('over').hidden = false;
-}
+function gameOver() { G.mode = 'over'; ui.hud.hidden = true; if (G.score > best()) try { localStorage.setItem('penyihir:best', G.score); } catch {} $('final').textContent = G.score; $('best').textContent = best(); $('over-title').textContent = 'Kamu kalah!'; $('over').hidden = false; }
 
-// titik bidik layar -> titik di lantai
-const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), aimWorld = new THREE.Vector3();
-function aimToWorld(a) {
-  ray.setFromCamera(new THREE.Vector2(a.x * 2 - 1, -(a.y * 2 - 1)), camera);
-  if (!ray.ray.intersectPlane(floor, aimWorld)) aimWorld.set(wizard.position.x, 0, wizard.position.z - 6);
-  return aimWorld;
+// ------------------------------------------------------------------ sihir
+const SPELL_COL = { wind: '#bfffd8', spear: '#fff27a', sun: '#ffb02e', frost: '#9fe8ff' };
+function startCharge(spell) {
+  const g = new THREE.Group(), col = SPELL_COL[spell];
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(.05, 1), glow(col)); g.add(orb);
+  const light = new THREE.PointLight(col, 1.5, 3); g.add(light); camera.add(g);
+  if (spell === 'spear') { const s = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .9, 6), glow(col)); s.rotation.x = Math.PI / 2; s.position.z = -.35; g.add(s); const sp = new THREE.Mesh(new THREE.ConeGeometry(.03, .12, 6), glow('#fff')); sp.rotation.x = -Math.PI / 2; sp.position.z = -.84; g.add(sp); }
+  if (spell === 'sun') { const m = new THREE.Mesh(new THREE.RingGeometry(.85, 1, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; scene.add(m); g.userData.ground = m; const c = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .18, side: THREE.FrontSide, depthWrite: false })); scene.add(c); g.userData.col = c; }
+  chargeFx = { g, spell, orb, light };
 }
-function nearestEnemyTo(p, maxD = 4) { let b = null, bd = maxD; for (const e of enemies) { const d = e.m.position.distanceTo(p); if (d < bd) { bd = d; b = e; } } return b; }
-
-function cast(id) {
-  const s = SPELLS[id]; if (G.mana < s.mana) return;
-  G.mana -= s.mana; ui.spell.textContent = `${s.icon} ${s.name}`;
-  const from = wizard.position.clone().add(new THREE.Vector3(0, 1.6, 0));
-  const target = aimToWorld(G.aim).clone(); const lock = nearestEnemyTo(target, 3.5); // bantuan bidik: kunci ke musuh terdekat
-  const to = lock ? lock.m.position.clone() : target; to.y = .8;
-  if (id === 'api' || id === 'es') fire(id, from, to.sub(from));
-  if (id === 'petir') {
-    const hit = enemies.slice(); if (!hit.length) { toast('⚡'); }
-    for (const e of hit) { bolt(e.m.position.clone()); damage(e, 4); }
-    G.shake = .5; flashScreen();
-  }
+function endCharge() { if (!chargeFx) return; camera.remove(chargeFx.g); const u = chargeFx.g.userData; if (u.ground) scene.remove(u.ground); if (u.col) scene.remove(u.col); chargeFx = null; }
+function handOrigin() { return camera.localToWorld(handR.J[8].clone()); }
+function currentAim() {
+  if (inp.src === 'demo') return camera.getWorldDirection(new THREE.Vector3());
+  const r = inp.right; return worldDir(aimLocal(r.w, r.img));
 }
-let flash = 0; function flashScreen() { flash = 1; }
-function damage(e, n) {
-  e.hp -= n; e.m.scale.multiplyScalar(1.08);
-  if (e.hp <= 0) {
-    burst(e.m.position, e.big ? '#ff4d8a' : '#b18cff', e.big ? 24 : 14); scene.remove(e.m); enemies.splice(enemies.indexOf(e), 1);
-    G.score += e.big ? 30 : 10; G.mana = Math.min(100, G.mana + 6);
+function release(spell, charge) {
+  const S = SPELLS[spell]; G.mana = Math.max(0, G.mana - S.mana); ui.spell.textContent = `${S.icon} ${S.name}!`;
+  const o = handOrigin(), dir = currentAim(), power = clamp(charge, .2, 1.5);
+  if (spell === 'wind') { const g = new THREE.Mesh(new THREE.TorusGeometry(.5, .06, 4, 12, Math.PI), glow(SPELL_COL.wind)); g.scale.set(1.4, 1, 1); g.position.copy(o); g.lookAt(o.clone().add(dir)); g.rotateZ(Math.PI / 2); scene.add(g); shots.push({ g, dir, speed: 34, life: 1.1, kind: 'wind', dmg: 2 + power * 1.5, hit: new Set(), spin: 18 }); }
+  if (spell === 'spear') { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2, 6), glow(SPELL_COL.spear)); s.rotation.x = Math.PI / 2; const t = new THREE.Mesh(new THREE.ConeGeometry(.12, .4, 6), glow('#fff')); t.rotation.x = -Math.PI / 2; t.position.z = -1.2; g.add(s, t, new THREE.PointLight(SPELL_COL.spear, 4, 8)); g.position.copy(o); g.lookAt(o.clone().add(dir)); scene.add(g); shots.push({ g, dir, speed: 52, life: 1.2, kind: 'spear', dmg: 9, hit: new Set() }); }
+  if (spell === 'sun') { const gp = chargeFx && chargeFx.g.userData.target ? chargeFx.g.userData.target.clone() : groundPoint(o, dir); const m = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: SPELL_COL.sun, transparent: true, opacity: .0, side: THREE.FrontSide, depthWrite: false })); m.position.copy(gp).setY(20); scene.add(m); strikes.push({ m, at: gp, t: 0, delay: .55, done: false, dmg: 12 }); ring(gp, SPELL_COL.sun, 3, .55); }
+  if (spell === 'frost') { const c = new THREE.Vector3(P.x, 0, P.z); ring(c, SPELL_COL.frost, 7, .6); burst(c.clone().setY(.6), SPELL_COL.frost, 30, 7, .8); area(c, 7, 3 + power, 3, 3.5); G.shake = .3; }
+  if (spell !== 'frost') G.shake = Math.max(G.shake, .12);
+}
+function handleCaster(dt) {
+  const t = G.t; let pose = 'none';
+  if (inp.src === 'demo') pose = keys.has('Digit1') ? 'wind' : keys.has('Digit2') ? 'spear' : keys.has('Digit3') ? 'sun' : keys.has('Digit4') ? 'frost' : 'open';
+  else if (inp.right && t - inp.rightT < HOLD) { pose = classifyRight(inp.right.w, curPose); }
+  curPose = pose;
+  const rc = inp.right ? palmCenter(inp.right.img) : null;
+  if (rc && prevRC && dt > 0) rightSpeed = rightSpeed * .6 + (Math.hypot(rc.x - prevRC.x, rc.y - prevRC.y) / dt) * .4; else rightSpeed *= .8; prevRC = rc;
+  const ev = caster.update(pose, dt, G.mana, { speed: rightSpeed });
+  for (const e of ev) {
+    if (e.type === 'start') { startCharge(e.spell); ui.spell.textContent = `${SPELLS[e.spell].icon} ${SPELLS[e.spell].name}: lepas pose untuk melepaskan`; }
+    if (e.type === 'release') { release(e.spell, e.charge); endCharge(); }
+    if (e.type === 'cancel') { endCharge(); ui.spell.textContent = 'Terlalu singkat, tahan lebih lama'; }
   }
+  if (chargeFx) {
+    const c = clamp(caster.charge, 0, 1.5), f = chargeFx; f.g.position.copy(handR.J[9]).add(new THREE.Vector3(0, .02, -.06));
+    f.orb.scale.setScalar(.35 + c * .6 + Math.sin(G.t * 20) * .05); f.light.intensity = 1 + c * 3;
+    if (f.spell === 'sun') { const o = handOrigin(), gp = groundPoint(o, currentAim()); f.g.userData.target = gp; f.g.userData.ground.position.copy(gp).setY(.07); f.g.userData.ground.scale.setScalar(2.6); f.g.userData.col.position.copy(gp).setY(7); f.g.userData.ground.rotation.z += dt * 2; }
+  } else if (inp.src !== 'demo' && !inp.right) ui.spell.textContent = 'Angkat tangan kanan untuk sihir';
 }
 
 // ------------------------------------------------------------------ loop
-function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-  camera.fov = w / h < 1 ? 70 : 55; camera.updateProjectionMatrix();
-}
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 85 : 70; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt;
-  readHands(now);
-  if (G.mode === 'play') tick(dt);
-  // kamera ikut penyihir dari belakang-atas
-  const wp = wizard.position;
-  camera.position.lerp(new THREE.Vector3(wp.x * .6, 11, wp.z + 12), Math.min(1, dt * 4));
-  if (G.shake > 0) { G.shake -= dt; camera.position.x += rnd(-.2, .2) * G.shake * 2; camera.position.y += rnd(-.2, .2) * G.shake * 2; }
-  camera.lookAt(wp.x * .7, 0, wp.z - 3);
-  cr.rotation.y += dt * .8; cr.position.y = 2.2 + Math.sin(G.t * 2) * .15; runes.rotation.z += dt * .2;
-  wizard.userData.orb.material.color.setHSL((G.t * .2) % 1, .8, .7);
-  for (const f of fxs.slice()) {
-    f.life -= dt; if (!f.still) { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); }
-    if (f.life <= 0) { scene.remove(f.m); fxs.splice(fxs.indexOf(f), 1); }
-  }
-  if (flash > 0) { flash -= dt * 3; scene.background.setRGB(.1 + flash * .6, .07 + flash * .6, .25 + flash * .4); } else scene.background.set('#1a1240');
+  readCam(now);
+  if (G.mode === 'calib') calibrate(dt); else if (G.mode === 'play') tick(dt);
+  for (const f of fxs.slice()) { f.life -= dt; if (f.ringLife) { const s = f.m.scale.x + f.grow * dt; f.m.scale.setScalar(s); f.m.material.opacity = clamp(f.life / f.ringLife, 0, 1) * .8; } else if (!f.still) { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.life <= 0) { scene.remove(f.m); fxs.splice(fxs.indexOf(f), 1); } }
+  camera.rotation.set(P.pitch + rnd(-.01, .01) * G.shake * 6, P.yaw, 0);
+  camera.position.set(P.x, 1.7 + Math.sin(G.t * 8) * .03 * Math.abs(mv), P.z);
+  if (G.shake > 0) { G.shake -= dt; camera.position.x += rnd(-.06, .06) * G.shake * 4; camera.position.y += rnd(-.06, .06) * G.shake * 4; }
   renderer.render(scene, camera);
-  if (inp.src === 'cam' && G.mode === 'play') drawPip();
+  if (inp.src === 'cam' && G.mode !== 'menu') drawPip();
+}
+function calibrate(dt) {
+  G.calibT += dt; const f = inp.face;
+  if (f && G.t - (inp.faceT || 0) < .3) G.calib.push({ ...f });
+  ui.spell.textContent = f ? `Hadap lurus ke layar… ${Math.max(0, Math.ceil(2 - G.calibT))}` : 'Wajahmu belum terlihat, hadap kamera';
+  if (G.calibT >= 2) { if (look.calibrate(G.calib)) { G.mode = 'play'; nextWave(); toast('Tangan kiri = gerak · Tangan kanan = sihir · Menoleh = putar', 3200); } else { G.calibT = 0; G.calib = []; } }
 }
 function tick(dt) {
-  // --- tangan kiri: gerak
-  let mx = 0, mz = 0;
-  if (inp.src === 'cam') {
-    const s = stick.update(inp.left ? palmPoint(inp.left) : null, G.t); mx = s.x; mz = -s.y;
-  } else {
-    mx = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-    mz = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
-  }
-  const sp = 6.5;
-  wizard.position.x += mx * sp * dt; wizard.position.z += mz * sp * dt;
-  const r = Math.hypot(wizard.position.x, wizard.position.z); if (r > ARENA - 2.5) wizard.position.multiplyScalar((ARENA - 2.5) / r);
-  if (Math.hypot(wizard.position.x, wizard.position.z) < 2) { const k = 2 / Math.max(.01, Math.hypot(wizard.position.x, wizard.position.z)); wizard.position.x *= k; wizard.position.z *= k; }
-  wizard.position.y = Math.abs(Math.sin(G.t * 9)) * .08 * (mx || mz ? 1 : 0);
-  wizard.rotation.z = -mx * .12;
-
-  // --- tangan kanan: bidik + pola sihir
-  let shieldOn = false;
-  if (inp.src === 'cam') {
-    if (inp.right) {
-      const p = palmPoint(inp.right); G.aim.x += (p.x - G.aim.x) * .35; G.aim.y += (p.y - G.aim.y) * .35;
-      const o = caster.update(handShape(inp.right), G.t, G.mana);
-      if (o.cast) cast(o.cast); shieldOn = o.shield;
-      if (o.charge > 0 && !o.cast) ui.spell.textContent = `⚡ Mengisi petir ${Math.round(o.charge * 100)}%${o.charge >= 1 ? ', buka tangan!' : ''}`;
-      else if (o.shape === 'tunjuk') ui.spell.textContent = '🔥 Bola Api';
-      else if (o.shape === 'dua') ui.spell.textContent = '❄️ Tombak Es';
-      else if (o.shape === 'buka') ui.spell.textContent = '🛡️ Perisai';
-    } else { caster.update('none', G.t, G.mana); ui.spell.textContent = inp.left ? 'Angkat tangan kanan untuk sihir' : 'Angkat kedua tangan'; }
-  } else {
-    G.aim.x = mouse.x; G.aim.y = mouse.y; shieldOn = keys.has('Space') && G.mana > 0;
-    if (demoCast) { cast(demoCast); demoCast = null; }
-  }
-  shield.visible = shieldOn; if (shieldOn) { G.mana = Math.max(0, G.mana - 14 * dt); shield.material.opacity = .22 + Math.sin(G.t * 10) * .06; }
-  else G.mana = Math.min(100, G.mana + 9 * dt);
-  const aw = aimToWorld(G.aim); reticle.position.set(aw.x, .05, aw.z); reticle.rotation.z += dt * 2;
-  wizard.rotation.y = Math.atan2(aw.x - wizard.position.x, aw.z - wizard.position.z) + Math.PI;
-
+  const t = G.t;
+  // --- kepala: menoleh = putar, dongak/tunduk = lihat atas/bawah
+  if (inp.src === 'cam') { const fresh = inp.face && t - (inp.faceT || 0) < .5; const r = look.update(fresh ? inp.face : null, dt); P.yaw += r.yawRate * dt; P.pitch = r.pitch; }
+  else { P.yaw -= clamp((mouse.x - .5) * 2, -1, 1) * Math.abs(mouse.x - .5) * 4 * dt * (Math.abs(mouse.x - .5) > .06 ? 1 : 0); P.pitch = clamp(-(mouse.y - .5) * 1.6, -.9, .9); }
+  // --- tangan: sendi 3D
+  let jl = null, jr = null, lm = { move: 0 };
+  if (inp.src === 'demo') {
+    const w = keys.has('KeyW'), s = keys.has('KeyS'), p = curPose;
+    const L = synthHand({ side: 'left', mx: .22, palmToCamera: !s, cy: .6, tilt: 10, ext: w || s ? {} : { index: false, middle: false, ring: false, pinky: false } });
+    const rp = { wind: 'wind', spear: null, sun: 'sun', frost: 'frost' }[p];
+    const R = synthHand({ side: 'right', mx: .78, cy: .58, tilt: 35, pinch: rp || null, ext: p === 'spear' ? { index: false, middle: false, ring: false, pinky: false } : p === 'sun' ? { index: true } : {} });
+    inp.left = { img: L.img, w: L.w }; inp.right = { img: R.img, w: R.w }; inp.leftT = inp.rightT = t;
+    lm = { move: (w ? 1 : 0) - (s ? .6 : 0) };
+  } else if (inp.left && t - inp.leftT < HOLD) lm = leftMove(inp.left.img, inp.left.w);
+  const okL = inp.left && t - inp.leftT < HOLD, okR = inp.right && t - inp.rightT < HOLD;
+  if (okL) jl = rigJoints(inp.left.img, inp.left.w); if (okR) jr = rigJoints(inp.right.img, inp.right.w);
+  handL.set(jl, dt); handR.set(jr, dt);
+  // --- gerak maju/mundur (tangan kiri)
+  mv += (lm.move - mv) * (1 - Math.exp(-dt / .12));
+  const sp = 6.5 * mv; P.x += -Math.sin(P.yaw) * sp * dt; P.z += -Math.cos(P.yaw) * sp * dt;
+  const rr = Math.hypot(P.x, P.z); if (rr > ARENA - 2) { P.x *= (ARENA - 2) / rr; P.z *= (ARENA - 2) / rr; }
+  // --- sihir (tangan kanan)
+  handleCaster(dt);
+  G.mana = Math.min(100, G.mana + 8 * dt);
   // --- musuh
-  if (G.toSpawn > 0 && (G.spawnT -= dt) <= 0) { spawnEnemy(G.wave >= 3 && Math.random() < .2 ? 'besar' : 'kecil'); G.toSpawn--; G.spawnT = Math.max(.5, 1.6 - G.wave * .1); }
+  if (G.toSpawn > 0 && (G.spawnT -= dt) <= 0) { spawnEnemy(G.wave >= 3 && Math.random() < .25); G.toSpawn--; G.spawnT = Math.max(.7, 2 - G.wave * .12); }
   if (G.toSpawn === 0 && enemies.length === 0) nextWave();
   for (const e of enemies.slice()) {
-    const p = e.m.position;
-    // incar penyihir bila dekat, kalau tidak incar kristal
-    const toW = wizard.position.clone().sub(p); toW.y = 0;
-    const target = toW.length() < 5 ? wizard.position : crystal.position;
-    const dir = target.clone().sub(p); dir.y = 0; const dist = dir.length(); dir.normalize();
-    e.slow = Math.max(0, e.slow - dt);
-    p.addScaledVector(dir, e.speed * (e.slow > 0 ? .4 : 1) * dt);
-    e.phase += dt * 8; e.m.scale.y = (e.big ? 1.6 : 1) * (.75 + Math.abs(Math.sin(e.phase)) * .15);
-    e.m.material.color.set(e.slow > 0 ? '#5a7ac0' : e.big ? '#3b1d5e' : '#2c1f4a');
-    if (target === crystal.position && dist < 1.8) { G.hp -= (e.big ? 20 : 10); burst(p, '#7fe7ff', 10); scene.remove(e.m); enemies.splice(enemies.indexOf(e), 1); G.shake = .3; continue; }
-    if (target === wizard.position && dist < 1.3) {
-      if (shieldOn) { burst(p, '#8fd8ff', 10); p.addScaledVector(dir, -3); G.mana = Math.max(0, G.mana - 8); }
-      else { G.hp -= (e.big ? 12 : 6); burst(p, '#ff4d6d', 8); p.addScaledVector(dir, -2.5); G.shake = .25; }
-    }
+    const p = e.g.position, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
+    e.slow = Math.max(0, e.slow - dt); e.hit = Math.max(0, e.hit - dt); e.atk = Math.max(0, e.atk - dt); e.phase += dt * 6;
+    if (d > 1.7) { const v = e.speed * (e.slow > 0 ? .4 : 1) * dt; p.x += dx / d * v; p.z += dz / d * v; }
+    else if (e.atk <= 0) { e.atk = 1.1; G.hp -= e.big ? 14 : 8; G.shake = .3; burst(tmpV.set(P.x, 1.2, P.z), '#ff4d6d', 6, 3); }
+    e.g.rotation.y = Math.atan2(dx, dz); e.g.position.y = Math.abs(Math.sin(e.phase)) * .12; e.g.rotation.z = Math.sin(e.phase) * .05;
+    const k = e.hit > 0 ? 1.12 : 1; e.g.scale.setScalar((e.big ? 1.5 : 1) * k);
   }
   // --- proyektil
   for (const s of shots.slice()) {
-    s.life -= dt; s.g.position.addScaledVector(s.dir, s.speed * dt);
-    let dead = s.life <= 0;
+    s.life -= dt; s.g.position.addScaledVector(s.dir, s.speed * dt); if (s.spin) s.g.rotation.z += s.spin * dt;
+    let dead = s.life <= 0 || s.g.position.y < 0;
     for (const e of enemies.slice()) {
-      if (s.pierced.has(e)) continue;
-      if (e.m.position.distanceTo(s.g.position) < (e.big ? 1.3 : .9)) {
-        if (s.kind === 'es') { s.pierced.add(e); e.slow = 2.5; damage(e, 1.5); burst(s.g.position, '#bff4ff', 6, 3); }
-        else { damage(e, 2); burst(s.g.position, '#ff8a3a', 10, 3); dead = true; break; }
+      if (s.hit.has(e)) continue; const c = e.g.position, dd = Math.hypot(c.x - s.g.position.x, c.z - s.g.position.z, (c.y + 1) - s.g.position.y);
+      if (dd < e.r + .6) {
+        s.hit.add(e); damage(e, s.dmg); burst(s.g.position, SPELL_COL[s.kind], 8, 4);
+        if (s.kind === 'spear') { area(s.g.position, 3, 4); ring(tmpV.copy(s.g.position).setY(0), SPELL_COL.spear, 3, .4); dead = true; break; }
       }
     }
-    if (dead) { scene.remove(s.g); shots.splice(shots.indexOf(s), 1); }
+    if (dead) { if (s.kind === 'spear') burst(s.g.position, SPELL_COL.spear, 10, 5); scene.remove(s.g); shots.splice(shots.indexOf(s), 1); }
   }
-  ui.hp.style.width = `${clamp(G.hp, 0, 100)}%`; ui.mana.style.width = `${clamp(G.mana, 0, 100)}%`;
-  ui.score.textContent = G.score; ui.wave.textContent = G.wave;
+  for (const s of strikes.slice()) {
+    s.t += dt; s.m.material.opacity = clamp(s.t / s.delay, 0, 1) * .4;
+    if (!s.done && s.t >= s.delay) { s.done = true; area(s.at, 3.2, s.dmg, 0, 1.5); burst(s.at.clone().setY(.5), SPELL_COL.sun, 34, 8, .9); ring(s.at, '#fff', 4.2, .5); G.shake = .5; }
+    if (s.t >= s.delay + .35) { scene.remove(s.m); strikes.splice(strikes.indexOf(s), 1); }
+  }
+  ui.hp.style.width = `${clamp(G.hp, 0, 100)}%`; ui.mana.style.width = `${clamp(G.mana, 0, 100)}%`; ui.score.textContent = G.score; ui.wave.textContent = G.wave;
   if (G.hp <= 0) gameOver();
 }
-
-// PiP: kamera + titik tangan (bukan skeleton penuh), garis tengah pembagi kiri=gerak / kanan=sihir
 function drawPip() {
   const c = ui.pip.getContext('2d'), w = ui.pip.width, h = ui.pip.height;
-  c.save(); c.translate(w, 0); c.scale(-1, 1); c.drawImage(video, 0, 0, w, h); c.restore();
-  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, w, h);
-  c.strokeStyle = 'rgba(255,255,255,.5)'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.stroke(); c.setLineDash([]);
-  c.font = '700 12px sans-serif'; c.fillStyle = '#9fe8ff'; c.fillText('GERAK', 8, 16); c.fillStyle = '#ffd36b'; c.fillText('SIHIR', w - 46, 16);
-  const n = stick.neutral; if (n && inp.left) { c.strokeStyle = '#9fe8ff'; c.lineWidth = 2; c.beginPath(); c.arc(n.x * w, n.y * h, 14, 0, 7); c.stroke(); }
-  for (const [lm, col] of [[inp.left, '#9fe8ff'], [inp.right, '#ffd36b']]) if (lm) { const p = palmPoint(lm); c.fillStyle = col; c.beginPath(); c.arc(p.x * w, p.y * h, 7, 0, 7); c.fill(); }
+  c.save(); c.translate(w, 0); c.scale(-1, 1); c.drawImage(video, 0, 0, w, h); c.restore(); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(0, 0, w, h);
+  c.font = '700 12px sans-serif'; c.fillStyle = '#9fe8ff'; c.fillText('KIRI: GERAK', 6, 14); c.fillStyle = '#ffd36b'; c.fillText('KANAN: SIHIR', w - 82, 14);
+  for (const [h2, col] of [[inp.left, '#9fe8ff'], [inp.right, '#ffd36b']]) if (h2 && G.t - (h2 === inp.left ? inp.leftT : inp.rightT) < .5) { const p = palmCenter(h2.img); c.fillStyle = col; c.beginPath(); c.arc(p.x * w, p.y * h, 7, 0, 7); c.fill(); }
 }
 
 // ------------------------------------------------------------------ menu
 $('go-demo').onclick = () => startGame('demo');
 $('go-cam').onclick = async () => {
-  const r = await askCamera({ session: cam, afterOpen: async () => { await loadHands(); try { lowLightTune(cam.stream.getVideoTracks()[0]); } catch {} } });
-  if (r === 'ok') { startGame('cam'); toast('Tangan kiri = gerak · Tangan kanan = sihir', 2600); } else startGame('demo');
+  const r = await askCamera({ session: cam, afterOpen: async () => { await loadModels(); try { lowLightTune(cam.stream.getVideoTracks()[0]); } catch {} } });
+  startGame(r === 'ok' ? 'cam' : 'demo');
 };
 $('again').onclick = () => startGame(inp.src);
-$('to-menu').onclick = () => { $('over').hidden = true; $('menu').hidden = false; G.mode = 'menu'; };
+$('to-menu').onclick = () => { $('over').hidden = true; $('menu').hidden = false; G.mode = 'menu'; handL.set(null); handR.set(null); };
 $('best').textContent = best();
 requestAnimationFrame(frame);
-if (Q.has('debug')) window.__game = { G, enemies, inp, cast, startGame, stick, caster, wizard };
+if (Q.has('debug')) window.__game = { G, P, inp, enemies, look, caster, startGame, handL, handR, camera, scene, synthHand, get pose() { return curPose; }, get mv() { return mv; } };

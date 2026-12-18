@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { classifyRight, leftMove, palmFacing, assignIdx, palmCenter, fingerExt, dist3 } from '../poses.js';
+import { synthHand } from '../synth.js';
+import { anchorOf, rigJoints, aimLocal, RIG } from '../handrig.js';
+import { faceRatios, createLook, LOOK } from '../look.js';
+import { createCaster, SPELLS, FLICK_SPEED } from '../spells.js';
+
+const R = (o) => synthHand({ side: 'right', ...o });
+test('pose tangan kanan dikenali: wind / sun / frost / tombak / terbuka', () => {
+  assert.equal(classifyRight(R({ pinch: 'wind' }).w), 'wind');
+  assert.equal(classifyRight(R({ pinch: 'sun', ext: { middle: true, ring: true } }).w), 'sun');
+  assert.equal(classifyRight(R({ pinch: 'frost' }).w), 'frost');
+  assert.equal(classifyRight(R({ ext: { index: false, middle: false, ring: false, pinky: false } }).w), 'spear');
+  assert.equal(classifyRight(R({}).w), 'open');
+  assert.equal(classifyRight(R({ ext: { index: true, middle: false, ring: false, pinky: false } }).w), 'none');
+});
+test('histeresis: pose yang sedang aktif bertahan pada sentuhan jempol yang agak longgar', () => {
+  const h = R({ pinch: 'wind' }); h.w[4] = { x: h.w[8].x + 0.016, y: h.w[8].y, z: h.w[8].z };
+  const strict = classifyRight(h.w, null), keep = classifyRight(h.w, 'wind');
+  assert.equal(keep, 'wind'); assert.ok(strict === 'wind' || strict === 'open' || strict === 'none');
+});
+test('tangan kiri: telapak menghadap kamera = maju; punggung tangan = mundur; kepalan = berhenti', () => {
+  const L = (o) => synthHand({ side: 'left', mx: 0.2, ...o });
+  const fwd = L({ palmToCamera: true }), back = L({ palmToCamera: false }), fist = L({ ext: { index: false, middle: false, ring: false, pinky: false } });
+  assert.equal(leftMove(fwd.img, fwd.w).move, 1);
+  assert.ok(leftMove(back.img, back.w).move < 0);
+  assert.equal(leftMove(fist.img, fist.w).move, 0);
+  assert.equal(leftMove(null, null).move, 0);
+});
+test('pembagian tangan: kiri layar = tangan kiri, kanan layar = tangan kanan (kamera dicermin)', () => {
+  const a = synthHand({ side: 'left', mx: 0.2 }), b = synthHand({ side: 'right', mx: 0.8 });
+  assert.ok(palmCenter(a.img).x < 0.4 && palmCenter(b.img).x > 0.6);
+  assert.deepEqual(assignIdx([b.img, a.img]), { left: 1, right: 0 });
+  assert.deepEqual(assignIdx([b.img]), { left: -1, right: 0 }); assert.deepEqual(assignIdx([a.img]), { left: 0, right: -1 });
+  assert.deepEqual(assignIdx([]), { left: -1, right: -1 });
+});
+test('rig: tangan di kanan layar → di kanan kamera; mendekat kamera → lebih jauh ke depan; tidak dicermin (jempol tetap di sisi yang benar)', () => {
+  const r1 = R({ mx: 0.8 }), r2 = R({ mx: 0.2 }), near = R({ scale: 0.8 }), far = R({ scale: 1.5 });
+  assert.ok(anchorOf(r1.img).x > 0.1 && anchorOf(r2.img).x < -0.1);
+  assert.ok(anchorOf(far.img).z < anchorOf(near.img).z, 'tangan lebih besar di kamera = lebih jauh ke depan (z lebih negatif)');
+  const j = rigJoints(r1.img, r1.w); assert.equal(j.length, 21);
+  for (const p of j) assert.ok(Number.isFinite(p.x + p.y + p.z));
+  // tangan kanan: telapak ke kamera → di ruang game jempol di sisi kiri (-x) relatif tengah telapak karena telapak menghadap pemain
+  const c = rigJoints(R({ mx: 0.5 }).img, R({ mx: 0.5 }).w);
+  assert.ok(c[8].y > c[0].y, 'ujung jari di atas pergelangan');
+});
+test('arah bidik: tangan menunjuk ke depan → vektor ke -z; unit', () => {
+  const h = R({ tilt: 40 }); const a = aimLocal(h.w, h.img);
+  assert.ok(a.z < -0.3, `z=${a.z}`); assert.ok(Math.abs(Math.hypot(a.x, a.y, a.z) - 1) < 1e-6);
+  const up = R({ tilt: 0 }); assert.ok(aimLocal(up.w, up.img).y > 0, 'tangan tegak = ke atas');
+});
+test('mesin sihir: tahan pose → start; lepas pose → release; terlalu singkat → cancel', () => {
+  const c = createCaster(); const run = (pose, t, step = 1 / 30) => { const out = []; for (let i = 0; i < t / step; i++) out.push(...c.update(pose, step, 100)); return out; };
+  assert.ok(run('wind', 0.3).some((e) => e.type === 'start' && e.spell === 'wind'));
+  run('wind', 0.5);
+  const rel = run('open', 0.3).find((e) => e.type === 'release');
+  assert.ok(rel && rel.spell === 'wind' && rel.charge > 0.5 && rel.reason === 'pose');
+  const c2 = createCaster(); const o = []; for (let i = 0; i < 6; i++) o.push(...c2.update('sun', 1 / 30, 100)); for (let i = 0; i < 8; i++) o.push(...c2.update('open', 1 / 30, 100));
+  assert.ok(o.some((e) => e.type === 'start') && o.some((e) => e.type === 'cancel') && !o.some((e) => e.type === 'release'));
+});
+test('mesin sihir: kedip pose singkat tidak memulai; mana kurang tidak memulai; jeda setelah lepas', () => {
+  const c = createCaster(); let ev = []; for (const p of ['wind', 'none', 'wind', 'none']) ev.push(...c.update(p, 0.05, 100)); assert.ok(!ev.some((e) => e.type === 'start'));
+  const d = createCaster(); ev = []; for (let i = 0; i < 20; i++) ev.push(...d.update('sun', 1 / 30, SPELLS.sun.mana - 1)); assert.ok(!ev.some((e) => e.type === 'start'));
+});
+test('tombak: dilempar (flick) melepaskan segera', () => {
+  const c = createCaster(); for (let i = 0; i < 20; i++) c.update('spear', 1 / 30, 100);
+  assert.equal(c.active, 'spear');
+  const ev = c.update('spear', 1 / 30, 100, { speed: FLICK_SPEED + 1 });
+  assert.ok(ev.some((e) => e.type === 'release' && e.reason === 'flick'));
+});
+test('kepala: rasio wajah → joystick menoleh; menoleh sedikit = putar, lurus = diam, batas pitch', () => {
+  const lk = createLook(); lk.setNeutral({ yaw: 0, pitch: 0.5 });
+  assert.equal(lk.update({ yaw: 0.01, pitch: 0.5 }, 1 / 30).yawRate, 0, 'zona mati');
+  // konvensi: yaw gambar positif = hidung ke kanan gambar = pemain menoleh ke KIRI → yawRate positif (putar kiri)
+  let r; for (let i = 0; i < 30; i++) r = lk.update({ yaw: 0.12, pitch: 0.5 }, 1 / 30);
+  assert.ok(r.yawRate > 0.8 && r.yawRate <= LOOK.maxRate, `kiri ${r.yawRate}`);
+  for (let i = 0; i < 30; i++) r = lk.update({ yaw: -0.2, pitch: 0.5 }, 1 / 30); assert.ok(r.yawRate < 0 && r.yawRate >= -LOOK.maxRate - 1e-9, `kanan ${r.yawRate}`);
+  for (let i = 0; i < 60; i++) r = lk.update({ yaw: 0, pitch: 0.2 }, 1 / 30); assert.ok(Math.abs(r.pitch) <= LOOK.pitchMax + 1e-9);
+  assert.equal(lk.update(null, 1 / 30).yawRate, 0);
+});
+test('faceRatios menolak landmark tak lengkap', () => { assert.equal(faceRatios(null), null); assert.equal(faceRatios([]), null); });

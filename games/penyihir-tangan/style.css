@@ -24,3 +24,7 @@ button.ghost { background: rgba(255,255,255,.12); }
 button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
 .fine { font-size: 13px; opacity: .75; }
 @media (max-width: 600px) { #pip { width: 120px; height: 90px; } .spell { font-size: 18px; } }
+
+.moves .sub { list-style: none; margin-left: 1em; }
+.cross { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); box-shadow: 0 0 6px rgba(0,0,0,.5); }
+.card { font-size: 15px; } .card p { margin: 6px 0; }

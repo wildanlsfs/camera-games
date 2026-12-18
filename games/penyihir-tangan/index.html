@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Penyihir Tangan</title>
   <meta name="description" content="Game sihir 3D: kendalikan sihir dengan gerakan tangan di depan kamera.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2728%27%3E%F0%9F%94%AE%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -18,6 +19,7 @@
     <div class="bar"><span>❤️</span><div class="meter"><i id="hp"></i></div></div>
     <div class="bar"><span>✨</span><div class="meter mana"><i id="mana"></i></div></div>
     <div class="score">Skor <b id="score">0</b> · Gelombang <b id="wave">1</b></div>
+    <div id="cross" class="cross"></div>
     <div id="spell" class="spell">—</div>
     <canvas id="pip" width="200" height="150"></canvas>
   </div>
@@ -26,18 +28,19 @@
   <section id="menu" class="screen">
     <div class="card">
       <h1>🔮 Penyihir Tangan</h1>
-      <p>Lindungi kristal dari monster bayangan dengan sihir dari tanganmu.</p>
-      <p><b>✋ Tangan KIRI = bergerak</b>: geser tangan ke atas = maju, ke bawah = mundur, ke kiri/kanan = ke samping. Tangan diam = berhenti.</p>
-      <p><b>🪄 Tangan KANAN = sihir</b> (arahkan tangan untuk membidik):</p>
+      <p>Orang pertama: kamu penyihir. Bertahan dari golem batu dengan sihir dari tanganmu.</p>
       <ul class="moves">
-        <li><b>☝️ Tunjuk</b> = 🔥 Bola Api (arahkan jari untuk membidik)</li>
-        <li><b>✌️ Dua jari</b> = ❄️ Tombak Es (menembus, memperlambat)</li>
-        <li><b>✊ Kepal, tahan, lalu buka ✋</b> = ⚡ Petir (kena semua)</li>
-        <li><b>✋ Telapak terbuka</b> = 🛡️ Perisai</li>
+        <li><b>🖐 Tangan KIRI</b>: telapak menghadap ke depan (ke kamera) = <b>maju</b>; punggung tangan menghadap kamera = <b>mundur</b>; kepal = berhenti.</li>
+        <li><b>🙂 Kepala</b>: menoleh sedikit = berputar (tahan = terus berputar), dongak/tunduk = lihat atas/bawah. Tidak perlu berpaling jauh dari layar.</li>
+        <li><b>🤏 Tangan KANAN</b> (tahan pose = menyiapkan, <b>lepas pose = lepaskan</b> ke arah tangan):</li>
+        <li class="sub">👌 jempol + telunjuk = 🌀 Wind Cutter</li>
+        <li class="sub">🤟 jempol + jari tengah &amp; manis = ☀️ Sunstrike (tiang cahaya di titik yang kamu tunjuk)</li>
+        <li class="sub">🤙 jempol + kelingking = ❄️ Frost Nova (ledakan es di sekelilingmu)</li>
+        <li class="sub">✊ menggenggam = ⚡ Tombak Petir (hentakkan tangan untuk melempar)</li>
       </ul>
       <button id="go-cam" class="big">📷 Main dengan tangan</button>
       <button id="go-demo" class="ghost">Coba tanpa kamera (mouse/keyboard)</button>
-      <p class="fine">Tanpa kamera: WASD/panah = gerak, arahkan mouse, klik = api, tombol 2 = es, 3 = petir, Spasi ditahan = perisai. Kamera hanya dibaca di perangkatmu.</p>
+      <p class="fine">Tanpa kamera: W/S maju/mundur, mouse menoleh, tahan tombol 1–4 = pose sihir (lepas = lepaskan). Kamera hanya dibaca di perangkatmu.</p>
     </div>
   </section>
   <section id="over" class="screen" hidden>
