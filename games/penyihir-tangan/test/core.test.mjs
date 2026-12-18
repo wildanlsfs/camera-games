@@ -92,3 +92,9 @@ test('bidik: dari sendi 3D, tangan menunjuk ke depan-atas → dir.z<0, unit; tan
   assert.ok(a.z < 0 && Math.abs(Math.hypot(a.x, a.y, a.z) - 1) < 1e-6);
   assert.ok(a.y > b.y, `tangan tinggi harus membidik lebih atas: ${a.y} vs ${b.y}`);
 });
+test('bidik: tangan rendah di layar membidik ke bawah, tangan tinggi ke atas, tangan menunjuk bawah ke bawah', () => {
+  const lo = R({ tilt: 0, cy: 0.85 }), hi = R({ tilt: 0, cy: 0.2 }), dn = R({ tilt: 180, cy: 0.6 });
+  assert.ok(aimLocal(lo.w, lo.img).y < 0, `rendah: ${aimLocal(lo.w, lo.img).y}`);
+  assert.ok(aimLocal(hi.w, hi.img).y > 0, `tinggi: ${aimLocal(hi.w, hi.img).y}`);
+  assert.ok(aimLocal(dn.w, dn.img).y < aimLocal(R({ tilt: 0, cy: 0.6 }).w, R({ tilt: 0, cy: 0.6 }).img).y, 'jari ke bawah lebih rendah dari jari tegak');
+});

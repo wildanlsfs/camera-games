@@ -1,7 +1,7 @@
 // look.js - gerak kepala -> arah pandang orang pertama (murni). Tujuan: pemain TIDAK perlu berpaling jauh dari layar.
 //  - Menoleh kiri/kanan = KECEPATAN putar (joystick kepala): menoleh sedikit lalu tahan = terus berputar, kembali lurus = berhenti.
 //  - Mendongak/menunduk = sudut mutlak dengan penguat, dibatasi.
-export const LOOK = { dead: 0.035, full: 0.15, maxRate: 2.0, pitchGain: 6, pitchMax: 0.95, pitchDead: 0.012, tau: 0.08, yawFlip: false, pitchFlip: false };
+export const LOOK = { dead: 0.035, full: 0.15, maxRate: 1.3, pitchGain: 4.5, pitchMax: 0.8, pitchDead: 0.012, tau: 0.08, yawFlip: false, pitchFlip: false };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Dari 478 landmark wajah (gambar MENTAH): yaw = posisi hidung di antara tepi pipi (0 = lurus; positif = hidung ke kanan gambar = pemain menoleh ke KIRI); pitch = hidung di antara garis mata & mulut. */
 export function faceRatios(f) {

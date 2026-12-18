@@ -68,7 +68,7 @@ function makeHand(skin, glove) {
     root, J, tip, get seen() { return seen; },
     set(joints, dt) {
       if (!joints) { seen = false; root.visible = false; return; }
-      const k = seen ? 1 - Math.exp(-dt / 0.045) : 1; // haluskan; muncul pertama = langsung
+      const k = seen ? 1 - Math.exp(-dt / 0.07) : 1; // haluskan; muncul pertama = langsung
       joints.forEach((p, i) => J[i].lerp(new THREE.Vector3(p.x, p.y, p.z), k)); seen = true; root.visible = true;
       BONES.forEach(([a, b], i) => {
         const m = segs[i], A = J[a], B = J[b], d = B.clone().sub(A), len = d.length(); if (len < 1e-5) return;
@@ -120,10 +120,10 @@ function area(center, radius, dmg, slow = 0, push = 0) {
 function worldDir(local) { return tmpV.set(local.x, local.y, local.z).applyQuaternion(camera.quaternion).normalize().clone(); }
 // Titik jatuh di tanah: sinar dari tangan memotong tanah (tangan lebih turun = lebih dekat, lebih naik = lebih jauh, maks 30 m).
 function groundPoint(origin, dir) {
-  const flat = new THREE.Vector3(dir.x, 0, dir.z); if (flat.lengthSq() < 1e-6) flat.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); flat.normalize();
-  let dist = 30; if (dir.y < -0.03) dist = Math.min(30, origin.y / -dir.y * Math.hypot(dir.x, dir.z));
-  dist = Math.max(3, dist);
-  const gp = new THREE.Vector3(origin.x, 0, origin.z).addScaledVector(flat, dist), r = Math.hypot(gp.x, gp.z); if (r > ARENA - 1) gp.multiplyScalar((ARENA - 1) / r);
+  const eye = camera.position, flat = new THREE.Vector3(dir.x, 0, dir.z); if (flat.lengthSq() < 1e-6) flat.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); flat.normalize();
+  let dist = 30; if (dir.y < -0.03) dist = Math.min(30, eye.y / -dir.y * Math.hypot(dir.x, dir.z));
+  dist = Math.max(1.5, dist);
+  const gp = new THREE.Vector3(eye.x, 0, eye.z).addScaledVector(flat, dist), r = Math.hypot(gp.x, gp.z); if (r > ARENA - 1) gp.multiplyScalar((ARENA - 1) / r);
   return gp;
 }
 
@@ -155,6 +155,7 @@ addEventListener('pointermove', (e) => { mouse = { x: e.clientX / innerWidth, y:
 // ------------------------------------------------------------------ state
 const G = { mode: 'menu', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, shake: 0, calibT: 0, calib: [] };
 const look = createLook(), caster = createCaster();
+const vig = $('vig'); let vigK = 0, yawV = 0, mvT = 0, mvC = 0, mvCT = 0, pitchS = 0;
 let mv = 0, rightSpeed = 0, prevRC = null, curPose = 'none', chargeFx = null;
 const best = () => { try { return +(localStorage.getItem('penyihir:best') || 0); } catch { return 0; } };
 const ui = { hud: $('hud'), hp: $('hp'), mana: $('mana'), score: $('score'), wave: $('wave'), spell: $('spell'), pip: $('pip'), toast: $('toast'), cross: $('cross') };
@@ -229,9 +230,10 @@ function frame(now) {
   readCam(now);
   if (G.mode === 'calib') calibrate(dt); else if (G.mode === 'play') tick(dt);
   for (const f of fxs.slice()) { f.life -= dt; if (f.ringLife) { const s = f.m.scale.x + f.grow * dt; f.m.scale.setScalar(s); f.m.material.opacity = clamp(f.life / f.ringLife, 0, 1) * .8; } else if (!f.still) { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.life <= 0) { scene.remove(f.m); fxs.splice(fxs.indexOf(f), 1); } }
-  camera.rotation.set(P.pitch + rnd(-.01, .01) * G.shake * 6, P.yaw, 0);
-  camera.position.set(P.x, 1.7 + Math.sin(G.t * 8) * .03 * Math.abs(mv), P.z);
-  if (G.shake > 0) { G.shake -= dt; camera.position.x += rnd(-.06, .06) * G.shake * 4; camera.position.y += rnd(-.06, .06) * G.shake * 4; }
+  camera.rotation.set(P.pitch, P.yaw, 0);
+  camera.position.set(P.x, 1.7, P.z);
+  if (G.shake > 0) { G.shake -= dt; camera.position.x += rnd(-.04, .04) * G.shake * 2; camera.position.y += rnd(-.04, .04) * G.shake * 2; }
+  { const v = clamp(Math.abs(mv) * .5 + Math.abs(yawV) * .35, 0, .75); vigK += (v - vigK) * (1 - Math.exp(-dt / .25)); vig.style.opacity = vigK.toFixed(2); }
   renderer.render(scene, camera);
   if (inp.src === 'cam' && G.mode !== 'menu') drawPip();
 }
@@ -244,8 +246,8 @@ function calibrate(dt) {
 function tick(dt) {
   const t = G.t;
   // --- kepala: menoleh = putar, dongak/tunduk = lihat atas/bawah
-  if (inp.src === 'cam') { const fresh = inp.face && t - (inp.faceT || 0) < .5; const r = look.update(fresh ? inp.face : null, dt); P.yaw += r.yawRate * dt; P.pitch = r.pitch; }
-  else { P.yaw -= clamp((mouse.x - .5) * 2, -1, 1) * Math.abs(mouse.x - .5) * 4 * dt * (Math.abs(mouse.x - .5) > .06 ? 1 : 0); P.pitch = clamp(-(mouse.y - .5) * 1.6, -.9, .9); }
+  if (inp.src === 'cam') { const fresh = inp.face && t - (inp.faceT || 0) < .5; const r = look.update(fresh ? inp.face : null, dt); yawV += (r.yawRate - yawV) * (1 - Math.exp(-dt / .22)); P.yaw += yawV * dt; pitchS += (r.pitch - pitchS) * (1 - Math.exp(-dt / .14)); P.pitch = pitchS; }
+  else { yawV = 0; P.yaw -= clamp((mouse.x - .5) * 2, -1, 1) * Math.abs(mouse.x - .5) * 4 * dt * (Math.abs(mouse.x - .5) > .06 ? 1 : 0); P.pitch = clamp(-(mouse.y - .5) * 1.6, -.9, .9); }
   // --- tangan: sendi 3D
   let jl = null, jr = null, lm = { move: 0 };
   if (inp.src === 'demo') {
@@ -256,13 +258,14 @@ function tick(dt) {
     inp.left = { img: L.img, w: L.w }; inp.right = { img: R.img, w: R.w }; inp.leftT = inp.rightT = t;
     lm = { move: (w ? 1 : 0) - (s ? .6 : 0) };
   } else if (inp.left && t - inp.leftT < HOLD) lm = leftMove(inp.left.img, inp.left.w);
-  const okL = inp.left && t - inp.leftT < HOLD, okR = inp.right && t - inp.rightT < HOLD;
+  const okL = inp.left && t - inp.leftT < .1, okR = inp.right && t - inp.rightT < HOLD;
   if (okL) jl = rigJoints(inp.left.img, inp.left.w); if (okR) jr = rigJoints(inp.right.img, inp.right.w);
-  handL.set(jl, dt); handR.set(jr, dt);
+  handL.set(okL ? jl : null, dt); handR.set(jr, dt);
   // --- gerak maju/mundur (tangan kiri)
   // tangan kiri tidak terlihat → berhenti (bukan meluncur terus)
-  if (!okL) mv = 0; else mv += (lm.move - mv) * (1 - Math.exp(-dt / .12));
-  const sp = 6.5 * mv; P.x += -Math.sin(P.yaw) * sp * dt; P.z += -Math.cos(P.yaw) * sp * dt;
+  // perintah gerak harus stabil ±0.15 dtk sebelum dipakai (pose yang berkedip tidak membuat badan tersentak)
+  if (!okL) { mv = 0; mvC = 0; mvCT = 0; } else { if (Math.sign(lm.move) === Math.sign(mvC) && Math.abs(lm.move - mvC) < .5) mvCT = 0; else { mvCT += dt; if (mvCT >= .15) { mvC = lm.move; mvCT = 0; } } mv += (mvC - mv) * (1 - Math.exp(-dt / .3)); }
+  const sp = 5 * mv; P.x += -Math.sin(P.yaw) * sp * dt; P.z += -Math.cos(P.yaw) * sp * dt;
   const rr = Math.hypot(P.x, P.z); if (rr > ARENA - 2) { P.x *= (ARENA - 2) / rr; P.z *= (ARENA - 2) / rr; }
   // --- sihir (tangan kanan)
   handleCaster(dt);
