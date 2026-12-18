@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyRight, leftMove, palmFacing, assignIdx, palmCenter, fingerExt, dist3 } from '../poses.js';
 import { synthHand } from '../synth.js';
-import { anchorOf, rigJoints, aimLocal, RIG } from '../handrig.js';
+import { anchorOf, rigJoints, aimLocal, aimSpear, RIG } from '../handrig.js';
 import { faceRatios, createLook, LOOK } from '../look.js';
 import { createCaster, SPELLS, FLICK_SPEED } from '../spells.js';
 
@@ -97,4 +97,15 @@ test('bidik: tangan rendah di layar membidik ke bawah, tangan tinggi ke atas, ta
   assert.ok(aimLocal(lo.w, lo.img).y < 0, `rendah: ${aimLocal(lo.w, lo.img).y}`);
   assert.ok(aimLocal(hi.w, hi.img).y > 0, `tinggi: ${aimLocal(hi.w, hi.img).y}`);
   assert.ok(aimLocal(dn.w, dn.img).y < aimLocal(R({ tilt: 0, cy: 0.6 }).w, R({ tilt: 0, cy: 0.6 }).img).y, 'jari ke bawah lebih rendah dari jari tegak');
+});
+test('assignIdx: tangan kanan di dekat tengah tanpa riwayat tidak jadi tangan kiri', () => {
+  const h = R({ mx: 0.45 });
+  assert.deepEqual(assignIdx([h.img], null, null), { left: -1, right: 0 });
+  assert.deepEqual(assignIdx([h.img], null, 'left'), { left: 0, right: -1 });
+  const far = R({ mx: 0.1 }); assert.deepEqual(assignIdx([far.img], null, 'right'), { left: 0, right: -1 }, 'sisi jelas diikuti');
+});
+test('tombak: arah mengikuti sumbu tangan, tangan menunjuk bawah → ke bawah', () => {
+  const up = R({ tilt: 0, cy: 0.5 }), dn = R({ tilt: 180, cy: 0.5 });
+  const a = aimSpear(rigJoints(up.img, up.w)).dir, b = aimSpear(rigJoints(dn.img, dn.w)).dir;
+  assert.ok(a.y > b.y + 0.5, `${a.y} vs ${b.y}`);
 });

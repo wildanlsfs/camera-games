@@ -4,7 +4,7 @@
 //  - KEPALA: menoleh sedikit = berputar (joystick kepala), mendongak/menunduk = melihat atas/bawah.
 import * as THREE from 'three';
 import { classifyRight, leftMove, assignIdx, palmCenter } from './poses.js';
-import { rigJoints, aimFromJoints } from './handrig.js';
+import { rigJoints, aimFromJoints, aimSpear } from './handrig.js';
 import { faceRatios, createLook } from './look.js';
 import { SPELLS, createCaster } from './spells.js';
 import { synthHand } from './synth.js';
@@ -139,11 +139,13 @@ async function loadModels() {
 }
 const inp = { src: 'demo', left: null, right: null, face: null, leftT: -9, rightT: -9 };
 const HOLD = .25; // tangan hilang sesaat tidak langsung lenyap
+// MediaPipe menganggap gambar sudah dicermin; kamera kita mentah, jadi label 'Left' = tangan KANAN pemain.
+function handHint(hr) { const c = hr.handedness && hr.handedness[0] && hr.handedness[0][0]; return c ? (c.categoryName === 'Left' ? 'right' : 'left') : null; }
 function readCam(now) {
   if (inp.src !== 'cam' || !handsM || video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime; lastTs = Math.max(now, lastTs + 1); frameN++;
   let hr; try { hr = handsM.detectForVideo(video, lastTs); } catch (_) { return; }
-  const t0 = now / 1000, lm = hr.landmarks || [], wl = hr.worldLandmarks || [], a = assignIdx(lm, { left: inp.left && t0 - inp.leftT < .4 ? palmCenter(inp.left.img) : null, right: inp.right && t0 - inp.rightT < .4 ? palmCenter(inp.right.img) : null }), t = now / 1000;
+  const t0 = now / 1000, lm = hr.landmarks || [], wl = hr.worldLandmarks || [], a = assignIdx(lm, { left: inp.left && t0 - inp.leftT < 1 ? palmCenter(inp.left.img) : null, right: inp.right && t0 - inp.rightT < 1 ? palmCenter(inp.right.img) : null }, handHint(hr)), t = now / 1000;
   if (a.left >= 0) { inp.left = { img: lm[a.left], w: wl[a.left] }; inp.leftT = t; }
   if (a.right >= 0) { inp.right = { img: lm[a.right], w: wl[a.right] }; inp.rightT = t; }
   if (frameN % (LITE ? 3 : 2) === 0 && faceM) { try { const fr = faceM.detectForVideo(video, lastTs + 0.5); const r = faceRatios((fr.faceLandmarks || [])[0]); if (r) { inp.face = r; inp.faceT = t; } } catch (_) {} }
@@ -185,15 +187,15 @@ function startCharge(spell) {
 function endCharge() { if (!chargeFx) return; camera.remove(chargeFx.g); const u = chargeFx.g.userData; if (u.ground) scene.remove(u.ground); if (u.col) scene.remove(u.col); chargeFx = null; }
 function handOrigin() { return camera.localToWorld(handR.J[8].clone()); }
 // Arah bidik = arah tangan 3D yang tampil (sendi sudah dihaluskan), jadi bidikan cocok dengan apa yang terlihat di layar.
-function aimRay() {
+function aimRay(spear = false) {
   if (inp.src === 'demo') return { o: handOrigin(), d: camera.getWorldDirection(new THREE.Vector3()) };
-  const a = aimFromJoints(handR.J), o = new THREE.Vector3(a.origin.x, a.origin.y, a.origin.z);
+  const a = (spear ? aimSpear : aimFromJoints)(handR.J), o = new THREE.Vector3(a.origin.x, a.origin.y, a.origin.z);
   return { o: camera.localToWorld(o), d: worldDir(a.dir) };
 }
 function currentAim() { return aimRay().d; }
 function release(spell, charge) {
   const S = SPELLS[spell]; G.mana = Math.max(0, G.mana - S.mana); ui.spell.textContent = `${S.icon} ${S.name}!`;
-  const { o, d: dir } = aimRay(), power = clamp(charge, .2, 1.5);
+  const { o, d: dir } = aimRay(spell === 'spear'), power = clamp(charge, .2, 1.5);
   if (spell === 'wind') { const g = new THREE.Mesh(new THREE.TorusGeometry(.5, .06, 4, 12, Math.PI), glow(SPELL_COL.wind)); g.scale.set(1.4, 1, 1); g.position.copy(o); g.lookAt(o.clone().add(dir)); g.rotateZ(Math.PI / 2); scene.add(g); shots.push({ g, dir, speed: 34, life: 1.1, kind: 'wind', dmg: 2 + power * 1.5, hit: new Set(), spin: 18 }); }
   if (spell === 'spear') { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2, 6), glow(SPELL_COL.spear)); s.rotation.x = Math.PI / 2; const t = new THREE.Mesh(new THREE.ConeGeometry(.12, .4, 6), glow('#fff')); t.rotation.x = -Math.PI / 2; t.position.z = -1.2; g.add(s, t, new THREE.PointLight(SPELL_COL.spear, 4, 8)); g.position.copy(o); g.lookAt(o.clone().add(dir)); scene.add(g); shots.push({ g, dir, speed: 52, life: 1.2, kind: 'spear', dmg: 9, hit: new Set() }); }
   if (spell === 'sun') { const gp = chargeFx && chargeFx.g.userData.target ? chargeFx.g.userData.target.clone() : groundPoint(o, dir); const m = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: SPELL_COL.sun, transparent: true, opacity: .0, side: THREE.FrontSide, depthWrite: false })); m.position.copy(gp).setY(20); scene.add(m); strikes.push({ m, at: gp, t: 0, delay: .55, done: false, dmg: 12 }); ring(gp, SPELL_COL.sun, 3, .55); }
@@ -215,6 +217,7 @@ function handleCaster(dt) {
   }
   if (chargeFx) {
     const c = clamp(caster.charge, 0, 1.5), f = chargeFx; f.g.position.copy(handR.J[9]).add(new THREE.Vector3(0, .02, -.06));
+    if (f.spell === 'spear' && inp.src !== 'demo') { const sd = aimSpear(handR.J).dir; f.g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(sd.x, sd.y, sd.z)); }
     f.orb.scale.setScalar(.35 + c * .6 + Math.sin(G.t * 20) * .05); f.light.intensity = 1 + c * 3;
     if (f.spell === 'sun') { const ar = aimRay(), gp = groundPoint(ar.o, ar.d), old = f.g.userData.target; if (old) gp.lerp(old, .55); f.g.userData.target = gp; f.g.userData.ground.position.copy(gp).setY(.07); f.g.userData.ground.scale.setScalar(2.6); f.g.userData.col.position.copy(gp).setY(7); f.g.userData.ground.rotation.z += dt * 2; }
   } else if (inp.src !== 'demo' && !inp.right) ui.spell.textContent = 'Angkat tangan kanan untuk sihir';
