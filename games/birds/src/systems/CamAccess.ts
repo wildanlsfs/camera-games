@@ -216,6 +216,7 @@ export async function acquireCamera(md: MediaDevicesLike, ladder: MediaStreamCon
     } catch (e) {
       lastErr = e;
       const n = errName(e);
+      if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') { await new Promise((r) => setTimeout(r, 600)); continue; }
       if (n !== 'OverconstrainedError' && n !== 'ConstraintNotSatisfiedError') throw e;
     }
   }

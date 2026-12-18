@@ -48,3 +48,31 @@ test('CameraSession: ditolak lalu coba lagi berhasil', async () => {
   await assert.rejects(s.open(), { name: 'NotAllowedError' }); assert.equal(s.state, 'error');
   await s.open(); assert.equal(s.live, true);
 });
+
+test('play() yang menggantung (browser TV) → CameraTimeout + kamera dilepas, bukan macet selamanya', async () => {
+  let stopped = 0;
+  const stream = { getTracks: () => [{ stop() { stopped++; } }], getVideoTracks: () => [{ addEventListener() {} }] };
+  const nav = { userAgent: 'x', mediaDevices: { getUserMedia: async () => stream } };
+  const video = { setAttribute() {}, play: () => new Promise(() => {}), srcObject: null, videoWidth: 0 };
+  const s = new CameraSession(video, { nav, playTimeoutMs: 30 });
+  await assert.rejects(s.open(), (e) => e.name === 'CameraTimeout');
+  assert.equal(stopped, 1); assert.equal(s.state, 'error');
+  assert.equal(classifyCamError(E('CameraTimeout'), base).kind, 'timeout');
+});
+test('play() lambat tapi gambar sudah ada (videoWidth>0) → tetap lanjut', async () => {
+  const stream = { getTracks: () => [], getVideoTracks: () => [{ addEventListener() {} }] };
+  const nav = { userAgent: 'x', mediaDevices: { getUserMedia: async () => stream } };
+  const video = { setAttribute() {}, play: () => new Promise(() => {}), srcObject: null, videoWidth: 640 };
+  const s = new CameraSession(video, { nav, playTimeoutMs: 30 });
+  await s.open(); assert.equal(s.state, 'live');
+});
+
+test('NotReadable pada percobaan pertama → coba constraint lebih longgar (webcam TV/USB)', async () => {
+  const calls = [];
+  const stream = { getTracks: () => [], getVideoTracks: () => [{ addEventListener() {} }] };
+  const nav = { userAgent: 'x', mediaDevices: { getUserMedia: async (c) => { calls.push(c); if (calls.length === 1) throw E('NotReadableError'); return stream; } } };
+  const video = { setAttribute() {}, play: async () => {}, srcObject: null, videoWidth: 640 };
+  const s = new CameraSession(video, { nav });
+  await s.open();
+  assert.equal(calls.length, 2); assert.equal(s.state, 'live');
+});

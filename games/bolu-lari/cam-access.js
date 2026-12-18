@@ -44,6 +44,8 @@ export function camErrorInfo(err, env = {}) {
       return { kind: 'busy', title: 'Kamera sedang dipakai', msg: 'Kamera dipakai aplikasi lain (mis. video call atau aplikasi kamera). Tutup aplikasi itu, lalu coba lagi.', steps: [], canRetry: true };
     case 'OverconstrainedError': case 'ConstraintNotSatisfiedError':
       return { kind: 'constraint', title: 'Kamera tidak cocok', msg: 'Pengaturan kamera tidak didukung perangkat ini. Coba lagi, atau main tanpa kamera.', steps: [], canRetry: true };
+    case 'CameraTimeout':
+      return { kind: 'timeout', title: 'Kamera menyala, tapi gambarnya tidak masuk', msg: 'Lampu kamera hidup, tetapi browser tidak menerima video darinya. Biasanya karena browser TV atau tipe webcamnya.', steps: ['Cabut webcam, colok lagi, lalu ketuk "Coba lagi".', 'Tutup aplikasi browser sepenuhnya, buka lagi.', 'Coba browser lain (Chrome atau Puffin TV) bila ada.'], canRetry: true };
     case 'PoseLoadError':
       return { kind: 'model', title: 'Pembaca gerakan belum termuat', msg: 'Sambungkan ke internet sekali, lalu coba lagi.', steps: [], canRetry: true };
     default:
@@ -71,7 +73,8 @@ export async function openCameraStream(md, firstVideo) {
     try { return await md.getUserMedia({ video, audio: false }); }
     catch (e) {
       lastErr = e;
-      if (!e || (e.name !== 'OverconstrainedError' && e.name !== 'ConstraintNotSatisfiedError' && e.name !== 'TypeError')) throw e;
+      if (e && /NotReadable|TrackStart|Abort/.test(e.name || '')) await new Promise((r) => setTimeout(r, 600));
+      else if (!e || (e.name !== 'OverconstrainedError' && e.name !== 'ConstraintNotSatisfiedError' && e.name !== 'TypeError')) throw e;
     }
   }
   throw lastErr;
@@ -94,7 +97,12 @@ export function createCamSession({ video, firstVideo, onStream, onLost, win = gl
       stream = st;
       video.muted = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.autoplay = true;
       video.srcObject = st;
-      try { await video.play(); } catch (e) { stopTracks(); throw Object.assign(e, { name: e.name === 'NotAllowedError' ? 'AbortError' : e.name }); }
+      // Browser TV kadang tak pernah menyelesaikan play() walau kamera sudah terbuka: beri batas waktu.
+      let timer = 0;
+      try {
+        const res = await Promise.race([video.play().then(() => 'ok'), new Promise((r) => { timer = setTimeout(() => r('timeout'), 7000); })]);
+        if (res === 'timeout' && !(video.videoWidth > 0)) throw Object.assign(new Error('play timeout'), { name: 'CameraTimeout' });
+      } catch (e) { stopTracks(); throw Object.assign(e, { name: e.name === 'NotAllowedError' ? 'AbortError' : e.name }); } finally { clearTimeout(timer); }
       st.getVideoTracks().forEach((t) => { t.onended = () => { if (want && doc.visibilityState !== 'hidden') recover(); }; });
       if (onStream) onStream(st);
       return st;

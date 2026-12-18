@@ -26,6 +26,7 @@ export function classifyCamError(err, env = {}) {
   const name = (err && (err.name || err.code)) || '';
   const e = { ios: false, android: false, inApp: false, secure: true, hasMedia: true, ...env };
   const IN_APP = { kind: 'inapp', title: 'Buka di Chrome atau Safari', text: 'Browser di dalam aplikasi (Instagram, Facebook, WhatsApp, Line, dll.) sering memblokir kamera.', steps: ['Ketuk menu titik tiga atau ikon bagikan di pojok layar.', e.ios ? 'Pilih "Buka di Safari".' : 'Pilih "Buka di Chrome" (atau "Buka di browser").', 'Lalu ketuk Izinkan Kamera lagi.'] };
+  if (name === 'CameraTimeout') return { kind: 'timeout', title: 'Kamera menyala, tapi gambarnya tidak masuk', text: 'Lampu kamera hidup, tetapi browser tidak menerima video darinya. Biasanya karena browser TV atau tipe webcamnya.', steps: ['Cabut webcam, colok lagi, lalu ketuk Coba lagi.', 'Tutup aplikasi browser sepenuhnya, buka lagi.', 'Coba browser lain (Chrome atau Puffin TV) bila ada.'] };
   if (name === 'ModelLoadError') return { kind: 'model', title: 'Model gerakan gagal dimuat', text: 'Kamera sudah siap, tetapi model pembaca gerakan perlu internet sebentar untuk diunduh.', steps: ['Periksa koneksi internet kamu.', 'Ketuk Coba lagi.'] };
   if (!e.hasMedia || name === 'TypeError') {
     if (e.inApp) return IN_APP;
@@ -61,7 +62,8 @@ export function constraintLadder(env = {}) {
 const stopStream = (s) => { if (s) for (const t of s.getTracks()) { try { t.stop(); } catch (_) {} } };
 
 export class CameraSession {
-  constructor(video, { nav = globalThis.navigator, onLost = null } = {}) {
+  constructor(video, { nav = globalThis.navigator, onLost = null, playTimeoutMs = 7000 } = {}) {
+    this.playTimeoutMs = playTimeoutMs; this.stage = 'idle';
     this.video = video; this.nav = nav; this.stream = null; this.state = 'idle'; this.wantLive = false; this.onLost = onLost; this.env = detectEnv(nav);
     this._opening = null; this._life = false;
   }
@@ -73,18 +75,25 @@ export class CameraSession {
     return this._opening;
   }
   async _open() {
-    this.stop(true); this.state = 'opening';
+    this.stop(true); this.state = 'opening'; this.stage = 'menunggu izin / membuka kamera';
     const md = this.nav && this.nav.mediaDevices;
     if (!md || !md.getUserMedia) { this.state = 'error'; throw Object.assign(new Error('no mediaDevices'), { name: 'TypeError' }); }
     let stream = null, lastErr = null;
     for (const c of constraintLadder(this.env)) {
       try { stream = await md.getUserMedia(c); break; }
-      catch (e) { lastErr = e; if (!(e && /Overconstrained|ConstraintNotSatisfied/.test(e.name || '')) && e && e.name !== 'TypeError') break; }
+      catch (e) { lastErr = e; if (!(e && /Overconstrained|ConstraintNotSatisfied|NotReadable|TrackStart|Abort/.test(e.name || '')) && e && e.name !== 'TypeError') break; if (e && /NotReadable|TrackStart|Abort/.test(e.name || '')) await new Promise((r) => setTimeout(r, 600)); }
     }
     if (!stream) { this.state = 'error'; throw lastErr; }
     const v = this.video; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.muted = true; v.autoplay = true; v.playsInline = true;
     v.srcObject = stream; this.stream = stream;
-    try { await v.play(); } catch (e) { if (!e || e.name !== 'AbortError') { stopStream(stream); this.stream = null; this.state = 'error'; throw e; } }
+    this.stage = 'kamera terbuka, memutar gambar';
+    // Beberapa browser TV tidak pernah menyelesaikan play() padahal kamera sudah terbuka: beri batas waktu.
+    let timer = 0;
+    try {
+      const res = await Promise.race([v.play().then(() => 'ok'), new Promise((r) => { timer = setTimeout(() => r('timeout'), this.playTimeoutMs); })]);
+      if (res === 'timeout' && !(v.videoWidth > 0)) throw Object.assign(new Error('play timeout'), { name: 'CameraTimeout' });
+    } catch (e) { if (!e || e.name !== 'AbortError') { stopStream(stream); this.stream = null; this.state = 'error'; throw e; } } finally { clearTimeout(timer); }
+    this.stage = 'gambar masuk';
     const tr = stream.getVideoTracks()[0];
     if (tr) tr.addEventListener('ended', () => { if (this.stream === stream && this.state === 'live') { this.state = 'paused'; this.stream = null; if (this.onLost) this.onLost('ended'); } });
     this.state = 'live'; this.wantLive = true;
@@ -162,11 +171,12 @@ export function askCamera({ session, afterOpen = null, env = session.env, doc = 
       if (a === 'skip') { session.stop(); return finish('skip'); }
       if (a !== 'allow' || busy) return;
       busy = true; wait('Meminta izin kamera...');
+      const hint = setInterval(() => { const el = root.querySelector('.cg-body'); if (el && root.querySelector('[data-s="wait"]') && !el.querySelector('.cg-stage')) { const t = doc.createElement('p'); t.className = 'cg-stage'; t.style.opacity = '.7'; t.style.fontSize = '.8em'; el.appendChild(t); } const t = root.querySelector('.cg-stage'); if (t) t.textContent = 'Tahap: ' + (session.stage || '-'); }, 1000);
       try {
         await session.open(); // dipanggil langsung dari tap
         if (afterOpen) { wait('Memuat pembaca gerakan...'); try { await afterOpen(); } catch (e) { throw Object.assign(new Error('model'), { name: 'ModelLoadError', cause: e }); } }
         busy = false; return finish('ok');
-      } catch (e) { busy = false; if (done) return; fail(e); }
+      } catch (e) { busy = false; if (done) return; fail(e); } finally { clearInterval(hint); }
     }
     pre();
     if (autoGranted) permissionState(session.nav).then((s) => { if (s === 'granted' && !busy && !done) act('allow'); });
