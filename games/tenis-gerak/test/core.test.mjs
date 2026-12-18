@@ -96,3 +96,15 @@ test('serve fault then double fault gives the point away', () => {
   for (let i = 0; i < 300; i++) for (const e of m.tick(1 / 60)) if (e.type === 'fault') faults++;
   assert.equal(faults, 1); assert.equal(m.phase, 'serve');
 });
+
+import { assistX, MAP as MOTION_MAP } from '../js/motion.js';
+test('bantuan gerak: menarik ke titik jatuh bola, tidak melewati garis, abaikan nilai tak valid', () => {
+  assert.equal(assistX(0, 2, 0.5), 1);
+  assert.equal(assistX(1, null), 1);
+  assert.equal(assistX(0, NaN), 0);
+  assert.ok(assistX(0, 99, 1) <= 4.6 + 1e-9);
+  assert.equal(assistX(2, -2, 0), 2);
+});
+test('langkah ke samping tidak lagi terlalu jauh: ±20% frame = lebar lapangan penuh', () => {
+  assert.equal(MOTION_MAP.xRange, 0.20);
+});

@@ -8,7 +8,8 @@ import { createFx } from './fx.js';
 import { hud } from './hud.js';
 import { createMatch } from './match.js';
 import { display } from './scoring.js';
-import { createMover, createSwingDetector, bodyFromLandmarks } from './motion.js';
+import { createMover, createSwingDetector, bodyFromLandmarks, assistX } from './motion.js';
+import { predictBounce } from './physics.js';
 import { sfx, unlock, setMuted } from './audio.js';
 import { lowLightTune } from './cam-light.js';
 import { CameraSession, askCamera } from './cam-access.js';
@@ -22,7 +23,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ------------------------------------------------------------------ renderer / scene
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !Q.has('lite'), powerPreference: 'high-performance' });
+// TV / ?lite=1: render ringan (tanpa antialias, piksel 1x). ?lite=0 memaksa mode penuh.
+const UA = navigator.userAgent || '';
+const LITE = Q.get('lite') === '1' || (Q.get('lite') !== '0' && /Android/i.test(UA) && (/\bTV\b|BRAVIA|SmartTV|AFT[A-Z0-9]+|Chromecast|MiBOX|Mi Box|Large Screen|GoogleTV|AndroidTV/i.test(UA)));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE && !Q.has('lite'), powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -45,7 +49,7 @@ aimBig.rotation.x = -Math.PI / 2; aimBig.position.y = 0.02; aimBig.visible = fal
 function resize() {
   const vv = window.visualViewport, w = Math.round((vv && vv.width) || window.innerWidth), h = Math.round((vv && vv.height) || window.innerHeight);
   document.documentElement.style.setProperty('--app-h', h + 'px');
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.has('lite') ? 1 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LITE ? 1 : 1.75));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   court.setupCamera(camera);
@@ -79,7 +83,8 @@ function feedBody(b, t, slot = 0, lm = null) {
   const sl = slots[slot]; sl.body = b; sl.lastSeen = nowS(); sl.armLm = lm;
   if (slot === 0) { pose.body = b; pose.ok = true; pose.lastSeen = nowS(); }
   if (S.source !== 'pose' && !calibrated) S.source = 'pose';
-  const sw = swingDets[slot].update(b.wx, b.wy, b.sx, b.sy, b.sw, t, slot === 0 ? S.hand : 'right');
+  // pergelangan tangan tak terlihat jelas (gelap/di luar frame) → jangan hitung ayunan palsu
+  const sw = (b.wVis ?? 1) < 0.3 ? null : swingDets[slot].update(b.wx, b.wy, b.sx, b.sy, b.sw, t, slot === 0 ? S.hand : 'right');
   if (sw && game.running) onPlayerSwing(S.twoPlayer ? slot : 0, { ...sw, fromPose: true });
   if (sw && slot === 0) hud.setSwingPower && hud.setSwingPower(sw.power);
   return sw;
@@ -104,10 +109,12 @@ async function loadModel() {
   const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
   const vision = await import(base);
   const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
-  pose.landmarker = await vision.PoseLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
-    runningMode: 'VIDEO', numPoses: 2,
+  const mk = (delegate) => vision.PoseLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate },
+    runningMode: 'VIDEO', numPoses: 1,
   });
+  // GPU sering gagal di browser TV: otomatis pakai CPU supaya tetap bisa main.
+  try { pose.landmarker = await mk('GPU'); pose.delegate = 'GPU'; } catch (e) { pose.landmarker = await mk('CPU'); pose.delegate = 'CPU'; }
 }
 function onStream() {
   pose.stream = camSession.stream;
@@ -201,6 +208,7 @@ let matchSeed = Q.has('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;
 function startMatch() {
   hud.showScreen(null);
   const m = createMatch({ level: S.level, seed: matchSeed++, twoPlayer: S.twoPlayer, gamesToWin: 3, tune: DEBUG && Q.has('reach') ? { reachH: +Q.get('reach') } : undefined });
+  try { pose.landmarker && pose.landmarker.setOptions({ numPoses: S.twoPlayer ? 2 : 1 }); } catch {}
   m.p[0].hand = S.hand; m.p[1].hand = 'right';
   game.match = m; game.running = true; game.paused = false; game.resultShown = false; game.slow = 0; pendingSwing = null;
   swingDets.forEach((d) => d.reset());
@@ -288,7 +296,16 @@ const FIX = 1 / 120;
 function control(dt) {
   const m = game.match; const t = game.t;
   const cam = S.source === 'pose';
-  if (cam && fresh(0)) { const r = movers[0].update(slots[0].body.cx, slots[0].body.sw, dt); m.setTarget(0, r.x, r.z); }
+  if (cam && fresh(0)) {
+    const r = movers[0].update(slots[0].body.cx, slots[0].body.sw, dt);
+    let tx = r.x;
+    // bantuan gerak: bola sedang datang → karakter ditarik pelan ke titik jatuhnya (1 pemain saja)
+    if (!S.twoPlayer && m.phase === 'rally' && m.lastHitter === 1 && m.ball.z < 6) {
+      if (t - (control.pbT ?? -9) > 0.08) { control.pbT = t; const pb = predictBounce(m.ball, 2.5); control.pb = pb && pb.side === 0 ? pb : null; }
+      if (control.pb) tx = assistX(r.x, control.pb.x);
+    } else control.pb = null;
+    m.setTarget(0, tx, r.z);
+  }
   else {
     let dx = 0, dz = 0;
     if (S.twoPlayer) { dx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); dz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0); }

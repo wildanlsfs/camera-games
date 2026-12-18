@@ -4,7 +4,8 @@ Game tenis 3D ramah anak. Badan menggerakkan karakter, ayunan tangan memukul bol
 
 ## Keputusan desain
 - Kamera siaran di belakang sisi pemain (fov 52, y 6.6, z 17.4); seluruh lapangan terbaca. Set pendek: pertama ke 3 game, skor 0-15-30-40-deuce-adv, +-3-5 menit.
-- Gerak kiri-kanan: pusat bahu/pinggul di frame (dicerminkan) -> posisi lapangan, zona mati 2.5%, EMA tau 90 ms, +-26% frame = lebar lapangan penuh.
+- Gerak kiri-kanan: pusat bahu/pinggul di frame (dicerminkan) -> posisi lapangan, zona mati 2.5%, EMA tau 90 ms, +-20% frame = lebar lapangan penuh (dulu 26%: terlalu jauh melangkah di ruang tamu). **Bantuan gerak** (1 pemain): saat bola lawan datang, karakter ditarik 50% ke titik jatuh bola (`assistX`), jadi tidak perlu melangkah presisi.
+- TV / `?lite=1`: tanpa antialias, piksel 1x. Model pose: GPU, otomatis CPU bila gagal; numPoses 1 (2 hanya di mode 2 pemain). Ayunan diabaikan bila pergelangan tangan tidak terlihat.
 - Maju-mundur: skala lebar bahu (bahu melebar = mendekat net, zona mati 10%). Dipilih karena condong badan bergoyang +-3 derajat di MediaPipe dan bentrok dengan ayunan.
 - Ayunan: kecepatan pergelangan relatif bahu, dinormalkan lebar bahu (ambang 3.6 lebar-bahu/detik, penuh pada 11). Arah ke sisi non-dominan = forehand, sebaliknya backhand. Kekuatan dari kecepatan; arah bidikan dari arah ayunan + posisi karakter.
 - Ramah anak: jangkauan raket 2.3 m (`TUNE.reachH` di `js/match.js`), ayunan yang terlalu cepat ditahan 0.4 detik dan otomatis memukul begitu bola masuk jangkauan, karakter auto-menghadap bola, error bidikan kecil.

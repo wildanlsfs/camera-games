@@ -8,7 +8,7 @@ import { clamp } from './physics.js';
  * (Leaning was rejected: shoulder-hip lean angle jitters +-3 deg with MediaPipe and conflicts with swinging.)
  */
 export const MAP = {
-  xRange: 0.26,        // +-26% of frame width from the calibrated centre = full court width
+  xRange: 0.20,        // +-20% of frame width from the calibrated centre = full court width (was 26%: too much stepping in a living room)
   xDead: 0.025,        // dead zone (fraction of frame)
   courtX: 4.6,         // metres at full deflection (slightly past the singles line)
   scaleDead: 0.10,     // +-10% shoulder-width change ignored
@@ -16,6 +16,13 @@ export const MAP = {
   zNear: 7.2, zFar: 11.6, zMid: 10.2,
   tau: 0.09,           // EMA time constant (s)
 };
+
+/** Gentle move assist: while the ball is coming, pull the avatar toward where it will land (k 0..1). Body position still decides the rest. */
+export const MOVE_ASSIST = 0.5;
+export function assistX(bodyX, landX, k = MOVE_ASSIST, limit = 4.6) {
+  if (landX == null || !Number.isFinite(landX)) return bodyX;
+  return bodyX + (clamp(landX, -limit, limit) - bodyX) * clamp(k, 0, 1);
+}
 
 export function createMover(cfg = {}) {
   const c = { ...MAP, ...cfg };
