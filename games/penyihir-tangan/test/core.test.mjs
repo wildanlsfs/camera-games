@@ -104,8 +104,11 @@ test('assignIdx: tangan kanan di dekat tengah tanpa riwayat tidak jadi tangan ki
   assert.deepEqual(assignIdx([h.img], null, 'left'), { left: 0, right: -1 });
   const far = R({ mx: 0.1 }); assert.deepEqual(assignIdx([far.img], null, 'right'), { left: 0, right: -1 }, 'sisi jelas diikuti');
 });
-test('tombak: arah mengikuti sumbu tangan, tangan menunjuk bawah → ke bawah', () => {
-  const up = R({ tilt: 0, cy: 0.5 }), dn = R({ tilt: 180, cy: 0.5 });
-  const a = aimSpear(rigJoints(up.img, up.w)).dir, b = aimSpear(rigJoints(dn.img, dn.w)).dir;
-  assert.ok(a.y > b.y + 0.5, `${a.y} vs ${b.y}`);
+test('tombak: poros melintang di buku jari (kelingking → telunjuk); kepalan diputar ±90° → ujung naik / turun', () => {
+  const base = rigJoints(R({ cy: 0.5 }).img, R({ cy: 0.5 }).w);
+  const roll = (J, deg) => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180); return J.map((p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c, z: p.z })); };
+  const a = aimSpear(roll(base, 90)).dir, b = aimSpear(roll(base, -90)).dir, n = aimSpear(base).dir;
+  assert.ok(Math.abs(Math.hypot(a.x, a.y, a.z) - 1) < 1e-6);
+  assert.ok(a.y * b.y < 0 && Math.abs(a.y) > 0.6 && Math.abs(b.y) > 0.6, `${a.y} vs ${b.y}`);
+  assert.ok(Math.abs(n.y) < 0.4, `jari tegak: poros hampir mendatar, y=${n.y}`);
 });

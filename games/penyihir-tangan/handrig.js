@@ -28,11 +28,13 @@ export function aimFromJoints(J, cfg = RIG) {
   const e = nz({ x: pc.x * cfg.aimGainX, y: pc.y * cfg.aimGainY, z: pc.z });
   return { origin: pc, dir: nz({ x: e.x + d.x * cfg.aimSide, y: e.y + (d.y < 0 ? d.y * cfg.aimDown : d.y * cfg.aimUp), z: e.z }) };
 }
-/** Tombak: arah tangan menggenggam (sumbu pergelangan → buku jari, dibawa penuh termasuk ke bawah) + sedikit garis pandang, supaya tombak ikut posisi pegangan. */
+/**
+ * Tombak yang digenggam: porosnya melintang di buku jari, dari kelingking (17) ke telunjuk (5); ujung tombak di sisi telunjuk/jempol
+ * ("buku jari = bagian atas"). Jempol di atas = tombak tegak; miringkan kepalan agar jempol menunjuk ke depan = tombak mengarah ke depan.
+ */
 export function aimSpear(J) {
   const pc = [5, 9, 13, 17].reduce((q, i) => ({ x: q.x + J[i].x / 4, y: q.y + J[i].y / 4, z: q.z + J[i].z / 4 }), { x: 0, y: 0, z: 0 });
-  const nz = (v) => { const n = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / n, y: v.y / n, z: v.z / n }; };
-  const d = nz({ x: pc.x - J[0].x, y: pc.y - J[0].y, z: pc.z - J[0].z }), e = nz(pc);
-  return { origin: pc, dir: nz({ x: d.x + e.x * .35, y: d.y + e.y * .35, z: d.z + e.z * .35 }) };
+  const v = { x: J[5].x - J[17].x, y: J[5].y - J[17].y, z: J[5].z - J[17].z }, n = Math.hypot(v.x, v.y, v.z) || 1;
+  return { origin: pc, dir: { x: v.x / n, y: v.y / n, z: v.z / n } };
 }
 export function aimLocal(w, img, cfg = RIG) { return aimFromJoints(rigJoints(img, w, cfg), cfg).dir; }
