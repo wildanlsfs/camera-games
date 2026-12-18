@@ -1,6 +1,6 @@
 import { CAM_VIDEO, lowLightTune, LightMeter, DARK_HINT_ID, DIM_HINT_ID } from './cam-light.js';
 import { synthLandmarks, poseById, calibCheck, ASPECT as _A } from './pose-lib.js';
-import { SlotTracker, calibCheck2 } from './players.js';
+import { SlotTracker, torsoColor, calibCheck2 } from './players.js';
 import { sfx, isMuted, setMuted } from './audio.js';
 import { CameraSession, askCamera } from './cam-access.js';
 import { ASPECT, START_POINTS, MAX_ROUND, VIS_MIN, BONES, Machine, placeXs, bodyPoints, hitTest, scoreRound, winner, toGame, hitRadius, makeRng } from './dodge-logic.js';
@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
 const DEBUG = QS.has('debug'), SPEED = +QS.get('speed') || 1;
 const rng = QS.has('seed') ? makeRng(+QS.get('seed')) : Math.random;
+const SHOW_SKELETON = new URLSearchParams(location.search).has('skeleton'); // ?skeleton untuk debugging
 const COL = { bg: '#0f1226', x: '#ff3b5c', ok: '#3ddc84', gold: '#ffd23f', p: ['#3aa0ff', '#ff8a3a'] };
 const FONT = "'Fredoka','Baloo 2','Trebuchet MS',system-ui,sans-serif";
 const stage = $('stage'), g = stage.getContext('2d'), video = $('video');
@@ -30,7 +31,7 @@ function resize() {
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 resize();
-const zoneOf = (i) => (S.n === 2 ? { x0: i * ASPECT / 2, x1: (i + 1) * ASPECT / 2 } : { x0: 0, x1: ASPECT });
+const zoneOf = () => ({ x0: 0, x1: ASPECT }); // tanpa batas: semua pemain boleh berada di mana saja
 
 // ------------------------------------------------------------------ kamera + pose
 const cam = new CameraSession(video, { onLost: () => { S.camOn = false; } });
@@ -66,7 +67,7 @@ addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 function pointer(e) {
   if (S.source !== 'demo') return;
   const x = ((e.clientX * (W / innerWidth)) - ox) / sc, y = ((e.clientY * (H / innerHeight)) - oy) / sc;
-  const i = S.n === 2 ? (x < ASPECT / 2 ? 0 : 1) : 0, z = zoneOf(i);
+  const i = S.n === 2 ? (Math.abs(x - pup[0].cx) <= Math.abs(x - pup[1].cx) ? 0 : 1) : 0, z = zoneOf(i);
   pup[i].cx = Math.max(z.x0 + 0.18, Math.min(z.x1 - 0.18, x));
   pup[i].pose = y < 0.3 ? 1 : y > 0.88 ? 2 : 0; // atas = tangan naik, bawah = jongkok
 }
@@ -88,7 +89,9 @@ function readPose(now) {
   if (!landmarker || video.readyState < 2 || video.currentTime === lastVideoTime) { tracker.expire(now / 1000); return; }
   lastVideoTime = video.currentTime; lastTs = Math.max(now, lastTs + 1);
   let res; try { res = landmarker.detectForVideo(poseFrame(), lastTs); } catch (_) { return; }
-  tracker.update((res && res.landmarks) || [], now / 1000, 0.6);
+  const people = (res && res.landmarks) || [];
+  const feats = S.n === 2 ? people.map((lm) => torsoColor(poseCtx, lm, poseSrc.width, poseSrc.height)) : null;
+  tracker.update(people, now / 1000, 0.6, feats);
 }
 window.__injectPose = (x) => { injected = !x ? null : Array.isArray(x[0]) ? x : [x]; if (!x) tracker.reset(); };
 
@@ -98,11 +101,11 @@ function begin(n, camera) {
   S.n = n; S.source = camera ? 'pose' : 'demo'; tracker.setPlayers(n); m = new Machine(n);
   pup[0].cx = ASPECT * (n === 2 ? 0.25 : 0.5); pup[1].cx = ASPECT * 0.75;
   if (!camera) return startGame();
-  const go = () => { S.mode = 'calib'; calibHold = 0; ui.title.textContent = n === 2 ? 'Mundur, berdiri berdampingan, seluruh badan terlihat' : 'Mundur sampai seluruh badan terlihat'; show('calib'); };
+  const go = () => { S.mode = 'calib'; calibHold = 0; ui.title.textContent = n === 2 ? 'Mundur sampai kalian berdua terlihat seluruh badan' : 'Mundur sampai seluruh badan terlihat'; show('calib'); };
   if (cam.live) { loadModel(n).then(go).catch(() => { S.mode = 'menu'; show('menu'); }); return; }
   S.mode = 'menu'; ui.menu.hidden = true;
   askCamera({ session: cam, afterOpen: async () => { await loadModel(n); onStream(cam.stream); } }).then((r) => {
-    if (r === 'ok') { S.mode = 'calib'; calibHold = 0; ui.title.textContent = n === 2 ? 'Mundur, berdiri berdampingan, seluruh badan terlihat' : 'Mundur sampai seluruh badan terlihat'; show('calib'); }
+    if (r === 'ok') { S.mode = 'calib'; calibHold = 0; ui.title.textContent = n === 2 ? 'Mundur sampai kalian berdua terlihat seluruh badan' : 'Mundur sampai seluruh badan terlihat'; show('calib'); }
     else { S.n = 1; S.source = 'demo'; tracker.setPlayers(1); m = new Machine(1); pup[0].cx = ASPECT * 0.5; startGame(); }
   });
 }
@@ -115,7 +118,7 @@ function startGame() {
 function setupRound() {
   S.res = [null, null]; S.resultApplied = false; S.snapLm = [null, null]; S.lastSec = -1;
   for (let i = 0; i < 2; i++) {
-    S.xs[i] = i < S.n && S.players[i].alive ? placeXs({ count: m.cfg.count, r: m.cfg.r, zone: zoneOf(i), rng }).map((x) => ({ ...x, state: 'idle' })) : [];
+    S.xs[i] = i < S.n && S.players[i].alive ? placeXs({ count: m.cfg.count, r: m.cfg.r, zone: zoneOf(i), rng, avoid: i === 1 ? S.xs[0] : [] }).map((x) => ({ ...x, state: 'idle' })) : [];
   }
 }
 let snap = null;
@@ -191,9 +194,20 @@ function drawSkeleton(c, lm, color, hot) {
   for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { const p = P(i); if (p) { c.beginPath(); c.arc(p.x, p.y, 0.014, 0, 7); c.fillStyle = '#fff'; c.fill(); } }
   c.restore();
 }
-function drawX(c, x, k, now) {
+/** Penanda kecil di atas kepala: nomor + warna pemain (bukan skeleton). Menunjukkan X mana yang milik siapa. */
+function drawTag(c, lm, i) {
+  if (!lm || !lm[0] || (lm[0].visibility ?? 1) < VIS_MIN) return;
+  const h = toGame(lm[0]), y = Math.max(0.19, h.y - 0.1), col = COL.p[i];
+  c.save(); c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 0.005;
+  c.beginPath(); c.arc(h.x, y, 0.032, 0, 7); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(h.x - 0.012, y + 0.028); c.lineTo(h.x + 0.012, y + 0.028); c.lineTo(h.x, y + 0.046); c.closePath(); c.fill();
+  c.fillStyle = '#fff'; c.font = `700 0.04px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i + 1), h.x, y + 0.003);
+  c.restore();
+}
+function drawX(c, x, k, now, owner = -1) {
   const age = S.clock - (x.t ?? 0), pop = backOut((S.phaseT - k * 0.12) / 0.45);
-  let a = x.r * 0.72, sx = 1, col = COL.x, glow = 18;
+  let a = x.r * 0.72, sx = 1, col = owner >= 0 ? COL.p[owner] : COL.x, glow = 18;
+  const base = col;
   const warn = m.phase === 'count' && m.left <= 3 && x.state === 'idle', pulse = 1 + Math.sin(S.clock * (warn ? 16 : 5)) * (warn ? 0.07 : 0.03);
   if (m.phase === 'intro') sx = Math.max(0.001, pop); else if (x.state === 'idle') sx = pulse;
   if (x.state === 'hit') { sx = 1 + Math.max(0, 0.25 - age) * 1.4; col = age < 0.6 && Math.floor(age * 8) % 2 ? '#ff7a93' : COL.x; glow = 30; }
@@ -244,11 +258,12 @@ function render() {
   if (S.mode === 'menu' || S.mode === 'summary') { g.restore(); return; }
   const frozen = ['freeze', 'result'].includes(m.phase) && snap;
   if (frozen && S.mode === 'play') { g.restore(); g.drawImage(snap, 0, 0); g.save(); g.translate(ox, oy); g.scale(sc, sc); }
-  if (S.n === 2 && S.mode === 'play') { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.004; g.setLineDash([0.02, 0.02]); g.beginPath(); g.moveTo(ASPECT / 2, 0.13); g.lineTo(ASPECT / 2, 1); g.stroke(); g.setLineDash([]); }
   const lms = frozen ? S.snapLm : tracker.lm.slice(0, S.n);
-  for (let i = 0; i < S.n; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; drawSkeleton(g, lms[i], COL.p[i], false); }
+  // Skeleton sengaja tidak digambar: pemain cukup melihat dirinya di kamera. (Pelacakan & uji sentuh tetap memakai landmark.)
+  if (S.n === 2) for (let i = 0; i < 2; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; drawTag(g, lms[i], i); }
+  if (SHOW_SKELETON) for (let i = 0; i < S.n; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; drawSkeleton(g, lms[i], COL.p[i], false); }
   if (S.mode === 'calib') { g.restore(); return; }
-  for (let i = 0; i < S.n; i++) S.xs[i].forEach((x, k) => drawX(g, x, k, 0));
+  for (let i = 0; i < S.n; i++) S.xs[i].forEach((x, k) => drawX(g, x, k, 0, S.n === 2 ? i : -1));
   // titik yang kena + label bagian tubuh (label tidak tumpang-tindih dan tetap di dalam zona pemain)
   if (m.phase === 'result') for (let i = 0; i < S.n; i++) if (S.res[i]) {
     const z = zoneOf(i), placed = [];

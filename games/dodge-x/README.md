@@ -1,6 +1,6 @@
 # Hindari X! (dodge-x)
 
-Kamera menampilkan seluruh badan. Tiap babak muncul tanda X; pemain punya waktu mencari posisi aman. Saat waktu habis frame dibekukan dan di-scan: bagian badan yang menyentuh X mengurangi poin. Lolos = lanjut ke babak dengan lebih banyak X. 1 atau 2 pemain (layar dibagi kiri/kanan). Vanilla JS ES modules, tanpa build, tanpa musik, tampilan 2D Canvas.
+Kamera menampilkan seluruh badan. Tiap babak muncul tanda X; pemain punya waktu mencari posisi aman. Saat waktu habis frame dibekukan dan di-scan: bagian badan yang menyentuh X mengurangi poin. Lolos = lanjut ke babak dengan lebih banyak X. 1 atau 2 pemain (tanpa pembagian layar: pemain boleh di mana saja; tiap pemain punya X berwarna sendiri, biru P1 dan oranye P2). Vanilla JS ES modules, tanpa build, tanpa musik, tampilan 2D Canvas.
 
 ## Jalankan
 - `npm run build && npm run serve` lalu buka `/dodge-x/`. Tes tanpa kamera: tombol "Coba tanpa kamera" atau `?debug=1`.
@@ -21,3 +21,8 @@ Riset: game "Hole in the Wall" webcam memakai tumpang-tindih siluet/segmentasi (
 - **Fase**: intro (pop 1.3 dtk) > hitung mundur > beku + flash + garis scan (1 dtk) > hasil (2.4 dtk; X kena merah retak berkedip, titik sentuh + label bagian tubuh, X aman hijau berpusat centang, konfeti bila lolos) > babak berikut.
 - **Kalibrasi**: kepala (hidung) dan pergelangan kaki harus terlihat dan badan tidak terpotong (`calibCheck` ikut-pose + cek kepala), tahan 1.2 dtk. Mode 2 pemain: model `numPoses: 2` + `SlotTracker`/`calibCheck2` dari ikut-pose (penugasan kiri/kanan berdasar posisi x), bukan membelah frame.
 - Kode `pose-lib.js`, `cam-light.js`, `players.js` disalin dari ikut-pose (tidak diimpor lintas game). Model MediaPipe dimuat dari CDN (butuh internet saat main dengan kamera).
+
+## Identitas pemain (2P) & tampilan
+- Tidak ada batas kiri/kanan. Tiap orang dikenali dari **posisi (diprediksi dari kecepatan), lebar bahu, dan warna baju** (`assignIdentity`/`matchCost` di `players.js`), jadi tidak tertukar walau berpindah atau saling melewati. Tanpa fitur warna (gelap/abu-abu) tetap jatuh ke jarak terdekat seperti sebelumnya.
+- Skeleton tidak digambar. Di mode 2P ada penanda kecil bernomor/berwarna di atas kepala. `?skeleton` menampilkan skeleton untuk debugging.
+- Batas yang tersisa: dua orang yang berbaju sangat mirip dan bahunya sama lebar, lalu saling bertumpuk di kamera, masih bisa tertukar.

@@ -83,21 +83,52 @@ test('mesin fase: intro > count > freeze > result > babak berikut, selesai di ba
   assert.equal(new Machine(1).tick(1), null);
 });
 
-test('2 pemain: radius X diskalakan ke lebar zona, badan tetap muat, X tidak melebihi zona', () => {
+test('2 pemain: tanpa batas layar — zona penuh, X sedikit lebih kecil dari 1P, tetap muat', () => {
   for (let n = 1; n <= MAX_ROUND; n++) {
     const a = roundConfig(n, 1), b = roundConfig(n, 2);
-    assert.equal(b.zoneW, ASPECT / 2); assert.equal(a.zoneW, ASPECT);
+    assert.equal(b.zoneW, ASPECT); assert.equal(a.zoneW, ASPECT);
     assert.ok(b.r < a.r, `babak ${n}: r 2P harus lebih kecil`);
-    assert.ok(b.r * 2 <= b.zoneW * 0.25, `babak ${n}: diameter X maksimal 25% lebar zona`);
+    assert.ok(b.r * 2 <= ASPECT * 0.25, `babak ${n}: diameter X maksimal 25% lebar layar`);
   }
 });
-test('2 pemain: tiap zona selalu punya ruang aman (kiri & kanan, 10 babak, 300 benih)', () => {
-  const zones = [{ x0: 0, x1: ASPECT / 2 }, { x0: ASPECT / 2, x1: ASPECT }];
-  for (let seed = 1; seed <= 300; seed++) for (let n = 1; n <= MAX_ROUND; n++) for (const zone of zones) {
-    const cfg = roundConfig(n, 2), xs = placeXs({ count: cfg.count, r: cfg.r, zone, rng: makeRng(seed * 31 + n) });
+test('2 pemain: set X tiap pemain di seluruh layar; keduanya punya ruang aman & tidak bertumpuk (10 babak, 300 benih)', () => {
+  const zone = { x0: 0, x1: ASPECT };
+  for (let seed = 1; seed <= 300; seed++) for (let n = 1; n <= MAX_ROUND; n++) for (const who of [0, 1]) {
+    const cfg = roundConfig(n, 2), other = who === 1 ? placeXs({ count: cfg.count, r: cfg.r, zone, rng: makeRng(seed * 31 + n) }) : [];
+    const xs = placeXs({ count: cfg.count, r: cfg.r, zone, rng: makeRng(seed * 31 + n + (who ? 7 : 0)), avoid: other });
+    for (const o of other) for (const x of xs) assert.ok(Math.hypot(o.x - x.x, o.y - x.y) >= (o.r + x.r), 'X dua pemain tidak bertumpuk');
     assert.ok(hasSafeSpace(xs, zone), `seed ${seed} babak ${n}`);
     assert.equal(xs.length, cfg.count, `seed ${seed} babak ${n}: X kurang (${xs.length}/${cfg.count})`);
     // ruang aman nyata: minimal 25% lebar zona bebas untuk badan berdiri, diukur dari posisi yang muat
     assert.ok(safeSpaces(xs, zone, 0.02, 0.1).length >= 1, 'ruang aman lega (badan + 0.1)');
   }
+});
+
+import { assignIdentity, matchCost, colorDist, SlotTracker, centerX } from '../players.js';
+const person = (x, sw = 0.2, col = null) => ({ x, sw, col });
+const RED = [200, 40, 40], BLUE = [40, 60, 200];
+test('identitas: dua orang bertukar posisi → tetap di slot masing-masing (dibedakan warna baju & lebar bahu)', () => {
+  // slot 0 = baju merah, bahu lebar, tadi di kiri; slot 1 = baju biru, bahu sempit, tadi di kanan. Kini mereka sudah bertukar tempat.
+  const slots = [{ x: 0.3, vx: 0, sw: 0.24, col: RED, dt: 0.03 }, { x: 0.7, vx: 0, sw: 0.16, col: BLUE, dt: 0.03 }];
+  assert.deepEqual(assignIdentity(slots, [person(0.3, 0.16, BLUE), person(0.7, 0.24, RED)]), [1, 0]);
+});
+test('identitas: tanpa fitur warna tetap berfungsi seperti sebelumnya (jarak terdekat)', () => {
+  const slots = [{ x: 0.3, vx: 0, sw: 0.2, col: null, dt: 0.03 }, { x: 0.7, vx: 0, sw: 0.2, col: null, dt: 0.03 }];
+  assert.deepEqual(assignIdentity(slots, [person(0.32), person(0.68)]), [0, 1]);
+  assert.deepEqual(assignIdentity(slots, [person(0.68), person(0.32)]), [1, 0]);
+});
+test('identitas: orang yang berpindah posisi pelan-pelan melewati satu sama lain tidak tertukar', () => {
+  const t = new SlotTracker(2, 0.35);
+  const mk = (x, sw) => { const lm = stand((1 - x) * ASPECT * 0 + x * ASPECT); lm[11] = { ...lm[11], x: lm[11].x - sw / 2 }; lm[12] = { ...lm[12], x: lm[12].x + sw / 2 }; return lm; };
+  let now = 0;
+  // A (merah, bahu lebar) mulai di kiri, B (biru, sempit) di kanan, lalu bertukar tempat dalam 3 detik
+  for (let k = 0; k <= 90; k++) {
+    now = k / 30; const a = 0.25 + (0.75 - 0.25) * (k / 90), b = 0.75 - (0.75 - 0.25) * (k / 90);
+    t.update([mk(a, 0.24), mk(b, 0.16)], now, 1, [RED, BLUE]);
+  }
+  assert.ok(Math.abs(t.x[0] - 0.75) < 0.05, `slot 0 (merah) harus ikut orangnya ke kanan, x=${t.x[0]}`);
+  assert.ok(Math.abs(t.x[1] - 0.25) < 0.05, `slot 1 (biru) harus ikut orangnya ke kiri, x=${t.x[1]}`);
+});
+test('beda warna: merah vs biru jauh, merah vs merah dekat', () => {
+  assert.ok(colorDist(RED, BLUE) > 0.4); assert.ok(colorDist(RED, [210, 45, 45]) < 0.1); assert.equal(colorDist(null, RED), 0);
 });

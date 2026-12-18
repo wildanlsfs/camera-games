@@ -3,7 +3,7 @@
 export const ASPECT = 16 / 9;
 export const START_POINTS = 100, HIT_PENALTY = 10, PASS_BONUS = 5, MAX_ROUND = 10;
 export const VIS_MIN = 0.5, TOLERANCE = 0.012, HIT_FRAC = 0.85;
-export const ZONE_R_SCALE_2P = 0.7;
+export const ZONE_R_SCALE_2P = 0.8; // 2P: tiap pemain punya set X sendiri di SELURUH layar, jadi X sedikit lebih kecil
 export const PHASES = { intro: 1.3, freeze: 1.0, result: 2.4 };
 
 /** Template badan yang HARUS muat di ruang aman: berdiri tegak, atau jongkok. */
@@ -20,8 +20,8 @@ const COUNT_2P = [2, 2, 2, 3, 3, 3, 4, 4, 5, 5];
 export function roundConfig(n, players = 1) {
   const i = Math.min(MAX_ROUND, Math.max(1, n)) - 1, t = i / (MAX_ROUND - 1);
   const counts = players === 2 ? COUNT_2P : COUNT_1P;
-  const zoneW = players === 2 ? ASPECT / 2 : ASPECT, k = players === 2 ? ZONE_R_SCALE_2P : 1;
-  // radius dihitung dari lebar zona pemain: zona setengah layar => X lebih kecil supaya badan tetap terlihat
+  const zoneW = ASPECT, k = players === 2 ? ZONE_R_SCALE_2P : 1;
+  // 2P: tidak ada pembagian layar; tiap pemain punya set X sendiri (berwarna) di seluruh layar
   return { round: i + 1, count: counts[i], r: +((0.15 - 0.055 * t) * k).toFixed(4), time: +(7 - 3 * t).toFixed(3), zoneW };
 }
 export const hitRadius = (x) => x.r * HIT_FRAC - TOLERANCE;
@@ -55,7 +55,7 @@ export const SAFE_PAD = 0.14; // ruang aman nyata: badan + 14% tinggi layar lega
  * Tempatkan `count` buah X berjari-jari r di zona {x0,x1}. Tiap X ditolak bila menutup semua ruang aman,
  * bertumpuk dengan X lain, atau keluar layar. Mengembalikan array {x,y,r}; bisa kurang dari count bila sempit.
  */
-export function placeXs({ count, r, zone, rng = Math.random, attempts = 600 }) {
+export function placeXs({ count, r, zone, rng = Math.random, attempts = 600, avoid = [] }) {
   const xs = [];
   const minX = zone.x0 + r, maxX = zone.x1 - r, minY = Y_MIN + r * 0.6, maxY = Y_MAX - r * 0.6;
   if (maxX <= minX) return xs;
@@ -63,6 +63,7 @@ export function placeXs({ count, r, zone, rng = Math.random, attempts = 600 }) {
     for (let k = 0; k < attempts; k++) {
       const c = { x: minX + rng() * (maxX - minX), y: minY + rng() * (maxY - minY), r };
       if (xs.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < (o.r + c.r) * 1.05)) continue;
+      if (avoid.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < (o.r + c.r) * 1.05)) continue; // set X pemain lain: jangan bertumpuk
       if (!hasSafeSpace([...xs, c], zone, SAFE_PAD)) continue;
       xs.push(c); break;
     }
