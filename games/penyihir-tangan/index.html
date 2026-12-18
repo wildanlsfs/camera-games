@@ -22,6 +22,15 @@
     <div id="cross" class="cross"></div>
     <div id="spell" class="spell">—</div>
     <canvas id="pip" width="200" height="150"></canvas>
+    <div id="guide" class="guide" hidden>
+      <b>🎯 Tempat latihan</b>
+      <div data-p="wind">👌 jempol + telunjuk → 🌀 Wind Cutter</div>
+      <div data-p="sun">🤟 jempol + tengah &amp; manis → ☀️ Sunstrike</div>
+      <div data-p="frost">🤙 jempol + kelingking → ❄️ Frost Nova</div>
+      <div data-p="spear">✊ genggam → ⚡ Tombak Petir</div>
+      <small>Mana tak habis · sasaran muncul lagi · lepas pose = lepaskan</small>
+      <button id="exit-practice" class="ghost">Keluar latihan</button>
+    </div>
   </div>
   <div id="toast"></div>
 
@@ -39,6 +48,7 @@
         <li class="sub">✊ menggenggam = ⚡ Tombak Petir (hentakkan tangan untuk melempar)</li>
       </ul>
       <button id="go-cam" class="big">📷 Main dengan tangan</button>
+      <button id="go-practice" class="big alt">🎯 Tempat latihan (tanpa musuh menyerang)</button>
       <button id="go-demo" class="ghost">Coba tanpa kamera (mouse/keyboard)</button>
       <p class="fine">Tanpa kamera: W/S maju/mundur, mouse menoleh, tahan tombol 1–4 = pose sihir (lepas = lepaskan). Kamera hanya dibaca di perangkatmu.</p>
     </div>

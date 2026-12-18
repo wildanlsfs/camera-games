@@ -4,7 +4,7 @@
 //  - KEPALA: menoleh sedikit = berputar (joystick kepala), mendongak/menunduk = melihat atas/bawah.
 import * as THREE from 'three';
 import { classifyRight, leftMove, assignIdx, palmCenter } from './poses.js';
-import { rigJoints, aimLocal } from './handrig.js';
+import { rigJoints, aimFromJoints } from './handrig.js';
 import { faceRatios, createLook } from './look.js';
 import { SPELLS, createCaster } from './spells.js';
 import { synthHand } from './synth.js';
@@ -84,7 +84,7 @@ const handL = makeHand('#f1c8a0', '#4a3fb0'), handR = makeHand('#f1c8a0', '#7a3f
 
 // ------------------------------------------------------------------ musuh: golem batu low poly (tanpa wajah)
 const enemies = [];
-function spawnEnemy(big) {
+function spawnEnemy(big, at = null) {
   const g = new THREE.Group(), s = big ? 1.5 : 1, body = lam(big ? '#5a3f7a' : '#6a6f86');
   const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -92,8 +92,8 @@ function spawnEnemy(big) {
   add(box, body, -.8, 1.15, .1, .35, 1.1, .35); add(box, body, .8, 1.15, .1, .35, 1.1, .35);
   add(box, lam('#4a4f66'), -.3, .3, 0, .4, .6, .4); add(box, lam('#4a4f66'), .3, .3, 0, .4, .6, .4);
   add(new THREE.OctahedronGeometry(.28, 0), glow(big ? '#ff4d8a' : '#ff6a3a'), 0, 1.25, .42);
-  g.scale.setScalar(s); const a = Math.random() * Math.PI * 2; g.position.set(P.x + Math.cos(a) * 30, 0, P.z + Math.sin(a) * 30); scene.add(g);
-  enemies.push({ g, hp: big ? 14 : 5, max: big ? 14 : 5, speed: big ? 1.7 : 2.4 + Math.random() * .6, slow: 0, hit: 0, atk: 0, phase: Math.random() * 6, big, r: big ? 1.5 : 1.0 });
+  g.scale.setScalar(s); const a = Math.random() * Math.PI * 2; g.position.set(at ? at.x : P.x + Math.cos(a) * 30, 0, at ? at.z : P.z + Math.sin(a) * 30); scene.add(g);
+  enemies.push({ g, hp: big ? 14 : 5, max: big ? 14 : 5, speed: big ? 1.7 : 2.4 + Math.random() * .6, slow: 0, hit: 0, atk: 0, phase: Math.random() * 6, dummy: !!at, big, r: big ? 1.5 : 1.0 });
 }
 
 // ------------------------------------------------------------------ efek & proyektil
@@ -118,9 +118,13 @@ function area(center, radius, dmg, slow = 0, push = 0) {
   }
 }
 function worldDir(local) { return tmpV.set(local.x, local.y, local.z).applyQuaternion(camera.quaternion).normalize().clone(); }
+// Titik jatuh di tanah: sinar dari tangan memotong tanah (tangan lebih turun = lebih dekat, lebih naik = lebih jauh, maks 30 m).
 function groundPoint(origin, dir) {
-  if (dir.y < -0.05) { const t = -origin.y / dir.y; return origin.clone().addScaledVector(dir, Math.min(t, 34)).setY(0); }
-  return origin.clone().addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), 12).setY(0);
+  const flat = new THREE.Vector3(dir.x, 0, dir.z); if (flat.lengthSq() < 1e-6) flat.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); flat.normalize();
+  let dist = 30; if (dir.y < -0.03) dist = Math.min(30, origin.y / -dir.y * Math.hypot(dir.x, dir.z));
+  dist = Math.max(3, dist);
+  const gp = new THREE.Vector3(origin.x, 0, origin.z).addScaledVector(flat, dist), r = Math.hypot(gp.x, gp.z); if (r > ARENA - 1) gp.multiplyScalar((ARENA - 1) / r);
+  return gp;
 }
 
 // ------------------------------------------------------------------ input
@@ -139,7 +143,7 @@ function readCam(now) {
   if (inp.src !== 'cam' || !handsM || video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime; lastTs = Math.max(now, lastTs + 1); frameN++;
   let hr; try { hr = handsM.detectForVideo(video, lastTs); } catch (_) { return; }
-  const lm = hr.landmarks || [], wl = hr.worldLandmarks || [], a = assignIdx(lm), t = now / 1000;
+  const t0 = now / 1000, lm = hr.landmarks || [], wl = hr.worldLandmarks || [], a = assignIdx(lm, { left: inp.left && t0 - inp.leftT < .4 ? palmCenter(inp.left.img) : null, right: inp.right && t0 - inp.rightT < .4 ? palmCenter(inp.right.img) : null }), t = now / 1000;
   if (a.left >= 0) { inp.left = { img: lm[a.left], w: wl[a.left] }; inp.leftT = t; }
   if (a.right >= 0) { inp.right = { img: lm[a.right], w: wl[a.right] }; inp.rightT = t; }
   if (frameN % (LITE ? 3 : 2) === 0 && faceM) { try { const fr = faceM.detectForVideo(video, lastTs + 0.5); const r = faceRatios((fr.faceLandmarks || [])[0]); if (r) { inp.face = r; inp.faceT = t; } } catch (_) {} }
@@ -155,14 +159,15 @@ let mv = 0, rightSpeed = 0, prevRC = null, curPose = 'none', chargeFx = null;
 const best = () => { try { return +(localStorage.getItem('penyihir:best') || 0); } catch { return 0; } };
 const ui = { hud: $('hud'), hp: $('hp'), mana: $('mana'), score: $('score'), wave: $('wave'), spell: $('spell'), pip: $('pip'), toast: $('toast'), cross: $('cross') };
 let toastT = 0; function toast(s, ms = 1300) { ui.toast.textContent = s; ui.toast.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => ui.toast.classList.remove('show'), ms); }
-function startGame(src) {
+function startGame(src, practice = false) {
   inp.src = src; caster.reset(); mv = 0; if (chargeFx) { camera.remove(chargeFx.g); chargeFx = null; }
   enemies.splice(0).forEach((e) => scene.remove(e.g)); shots.splice(0).forEach((s) => scene.remove(s.g)); strikes.splice(0).forEach((s) => scene.remove(s.m));
-  Object.assign(G, { mode: src === 'cam' ? 'calib' : 'play', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, calibT: 0, calib: [] });
+  G.practice = practice; Object.assign(G, { mode: src === 'cam' ? 'calib' : 'play', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, calibT: 0, calib: [] });
   Object.assign(P, { x: 0, z: 0, yaw: 0, pitch: 0 }); inp.left = inp.right = inp.face = null;
   $('menu').hidden = true; $('over').hidden = true; ui.hud.hidden = false; ui.pip.style.display = src === 'cam' ? 'block' : 'none';
-  if (src === 'cam') toast('Hadap lurus ke layar… 2 detik', 2200); else nextWave();
+  $('guide').hidden = !practice; G.pT = 0; if (src === 'cam') toast('Hadap lurus ke layar… 2 detik', 2200); else begin();
 }
+function begin() { if (G.practice) { G.wave = 0; toast('Latihan: coba tiap pose, sasaran tidak menyerang', 3000); } else nextWave(); }
 function nextWave() { G.wave++; G.toSpawn = 3 + G.wave * 2; G.spawnT = 1.5; toast(`Gelombang ${G.wave}`, 1400); }
 function gameOver() { G.mode = 'over'; ui.hud.hidden = true; if (G.score > best()) try { localStorage.setItem('penyihir:best', G.score); } catch {} $('final').textContent = G.score; $('best').textContent = best(); $('over-title').textContent = 'Kamu kalah!'; $('over').hidden = false; }
 
@@ -178,13 +183,16 @@ function startCharge(spell) {
 }
 function endCharge() { if (!chargeFx) return; camera.remove(chargeFx.g); const u = chargeFx.g.userData; if (u.ground) scene.remove(u.ground); if (u.col) scene.remove(u.col); chargeFx = null; }
 function handOrigin() { return camera.localToWorld(handR.J[8].clone()); }
-function currentAim() {
-  if (inp.src === 'demo') return camera.getWorldDirection(new THREE.Vector3());
-  const r = inp.right; return worldDir(aimLocal(r.w, r.img));
+// Arah bidik = arah tangan 3D yang tampil (sendi sudah dihaluskan), jadi bidikan cocok dengan apa yang terlihat di layar.
+function aimRay() {
+  if (inp.src === 'demo') return { o: handOrigin(), d: camera.getWorldDirection(new THREE.Vector3()) };
+  const a = aimFromJoints(handR.J), o = new THREE.Vector3(a.origin.x, a.origin.y, a.origin.z);
+  return { o: camera.localToWorld(o), d: worldDir(a.dir) };
 }
+function currentAim() { return aimRay().d; }
 function release(spell, charge) {
   const S = SPELLS[spell]; G.mana = Math.max(0, G.mana - S.mana); ui.spell.textContent = `${S.icon} ${S.name}!`;
-  const o = handOrigin(), dir = currentAim(), power = clamp(charge, .2, 1.5);
+  const { o, d: dir } = aimRay(), power = clamp(charge, .2, 1.5);
   if (spell === 'wind') { const g = new THREE.Mesh(new THREE.TorusGeometry(.5, .06, 4, 12, Math.PI), glow(SPELL_COL.wind)); g.scale.set(1.4, 1, 1); g.position.copy(o); g.lookAt(o.clone().add(dir)); g.rotateZ(Math.PI / 2); scene.add(g); shots.push({ g, dir, speed: 34, life: 1.1, kind: 'wind', dmg: 2 + power * 1.5, hit: new Set(), spin: 18 }); }
   if (spell === 'spear') { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2, 6), glow(SPELL_COL.spear)); s.rotation.x = Math.PI / 2; const t = new THREE.Mesh(new THREE.ConeGeometry(.12, .4, 6), glow('#fff')); t.rotation.x = -Math.PI / 2; t.position.z = -1.2; g.add(s, t, new THREE.PointLight(SPELL_COL.spear, 4, 8)); g.position.copy(o); g.lookAt(o.clone().add(dir)); scene.add(g); shots.push({ g, dir, speed: 52, life: 1.2, kind: 'spear', dmg: 9, hit: new Set() }); }
   if (spell === 'sun') { const gp = chargeFx && chargeFx.g.userData.target ? chargeFx.g.userData.target.clone() : groundPoint(o, dir); const m = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: SPELL_COL.sun, transparent: true, opacity: .0, side: THREE.FrontSide, depthWrite: false })); m.position.copy(gp).setY(20); scene.add(m); strikes.push({ m, at: gp, t: 0, delay: .55, done: false, dmg: 12 }); ring(gp, SPELL_COL.sun, 3, .55); }
@@ -207,7 +215,7 @@ function handleCaster(dt) {
   if (chargeFx) {
     const c = clamp(caster.charge, 0, 1.5), f = chargeFx; f.g.position.copy(handR.J[9]).add(new THREE.Vector3(0, .02, -.06));
     f.orb.scale.setScalar(.35 + c * .6 + Math.sin(G.t * 20) * .05); f.light.intensity = 1 + c * 3;
-    if (f.spell === 'sun') { const o = handOrigin(), gp = groundPoint(o, currentAim()); f.g.userData.target = gp; f.g.userData.ground.position.copy(gp).setY(.07); f.g.userData.ground.scale.setScalar(2.6); f.g.userData.col.position.copy(gp).setY(7); f.g.userData.ground.rotation.z += dt * 2; }
+    if (f.spell === 'sun') { const ar = aimRay(), gp = groundPoint(ar.o, ar.d), old = f.g.userData.target; if (old) gp.lerp(old, .55); f.g.userData.target = gp; f.g.userData.ground.position.copy(gp).setY(.07); f.g.userData.ground.scale.setScalar(2.6); f.g.userData.col.position.copy(gp).setY(7); f.g.userData.ground.rotation.z += dt * 2; }
   } else if (inp.src !== 'demo' && !inp.right) ui.spell.textContent = 'Angkat tangan kanan untuk sihir';
 }
 
@@ -231,7 +239,7 @@ function calibrate(dt) {
   G.calibT += dt; const f = inp.face;
   if (f && G.t - (inp.faceT || 0) < .3) G.calib.push({ ...f });
   ui.spell.textContent = f ? `Hadap lurus ke layar… ${Math.max(0, Math.ceil(2 - G.calibT))}` : 'Wajahmu belum terlihat, hadap kamera';
-  if (G.calibT >= 2) { if (look.calibrate(G.calib)) { G.mode = 'play'; nextWave(); toast('Tangan kiri = gerak · Tangan kanan = sihir · Menoleh = putar', 3200); } else { G.calibT = 0; G.calib = []; } }
+  if (G.calibT >= 2) { if (look.calibrate(G.calib)) { G.mode = 'play'; begin(); if (!G.practice) toast('Tangan kiri = gerak · Tangan kanan = sihir · Menoleh = putar', 3200); } else { G.calibT = 0; G.calib = []; } }
 }
 function tick(dt) {
   const t = G.t;
@@ -252,18 +260,24 @@ function tick(dt) {
   if (okL) jl = rigJoints(inp.left.img, inp.left.w); if (okR) jr = rigJoints(inp.right.img, inp.right.w);
   handL.set(jl, dt); handR.set(jr, dt);
   // --- gerak maju/mundur (tangan kiri)
-  mv += (lm.move - mv) * (1 - Math.exp(-dt / .12));
+  // tangan kiri tidak terlihat → berhenti (bukan meluncur terus)
+  if (!okL) mv = 0; else mv += (lm.move - mv) * (1 - Math.exp(-dt / .12));
   const sp = 6.5 * mv; P.x += -Math.sin(P.yaw) * sp * dt; P.z += -Math.cos(P.yaw) * sp * dt;
   const rr = Math.hypot(P.x, P.z); if (rr > ARENA - 2) { P.x *= (ARENA - 2) / rr; P.z *= (ARENA - 2) / rr; }
   // --- sihir (tangan kanan)
   handleCaster(dt);
-  G.mana = Math.min(100, G.mana + 8 * dt);
+  G.mana = G.practice ? 100 : Math.min(100, G.mana + 8 * dt);
+  if (G.practice) {
+    for (const el of $('guide').querySelectorAll('[data-p]')) el.classList.toggle('on', el.dataset.p === curPose);
+    G.pT -= dt; const want = 5; if (enemies.length < want && G.pT <= 0) { const k = enemies.length, an = -Math.PI / 2 + (k - 2) * .5 + (Math.random() - .5) * .2, d = 9 + Math.random() * 12; spawnEnemy(k === 4, { x: P.x + Math.cos(an) * d, z: P.z + Math.sin(an) * d }); G.pT = .6; }
+  }
   // --- musuh
-  if (G.toSpawn > 0 && (G.spawnT -= dt) <= 0) { spawnEnemy(G.wave >= 3 && Math.random() < .25); G.toSpawn--; G.spawnT = Math.max(.7, 2 - G.wave * .12); }
-  if (G.toSpawn === 0 && enemies.length === 0) nextWave();
+  if (!G.practice && G.toSpawn > 0 && (G.spawnT -= dt) <= 0) { spawnEnemy(G.wave >= 3 && Math.random() < .25); G.toSpawn--; G.spawnT = Math.max(.7, 2 - G.wave * .12); }
+  if (!G.practice && G.toSpawn === 0 && enemies.length === 0) nextWave();
   for (const e of enemies.slice()) {
     const p = e.g.position, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
     e.slow = Math.max(0, e.slow - dt); e.hit = Math.max(0, e.hit - dt); e.atk = Math.max(0, e.atk - dt); e.phase += dt * 6;
+    if (e.dummy) { e.g.rotation.y = Math.atan2(dx, dz); e.g.position.y = 0; const kk = e.hit > 0 ? 1.12 : 1; e.g.scale.setScalar((e.big ? 1.5 : 1) * kk); continue; }
     if (d > 1.7) { const v = e.speed * (e.slow > 0 ? .4 : 1) * dt; p.x += dx / d * v; p.z += dz / d * v; }
     else if (e.atk <= 0) { e.atk = 1.1; G.hp -= e.big ? 14 : 8; G.shake = .3; burst(tmpV.set(P.x, 1.2, P.z), '#ff4d6d', 6, 3); }
     e.g.rotation.y = Math.atan2(dx, dz); e.g.position.y = Math.abs(Math.sin(e.phase)) * .12; e.g.rotation.z = Math.sin(e.phase) * .05;
@@ -288,7 +302,7 @@ function tick(dt) {
     if (s.t >= s.delay + .35) { scene.remove(s.m); strikes.splice(strikes.indexOf(s), 1); }
   }
   ui.hp.style.width = `${clamp(G.hp, 0, 100)}%`; ui.mana.style.width = `${clamp(G.mana, 0, 100)}%`; ui.score.textContent = G.score; ui.wave.textContent = G.wave;
-  if (G.hp <= 0) gameOver();
+  if (G.practice) G.hp = 100; else if (G.hp <= 0) gameOver();
 }
 function drawPip() {
   const c = ui.pip.getContext('2d'), w = ui.pip.width, h = ui.pip.height;
@@ -299,11 +313,16 @@ function drawPip() {
 
 // ------------------------------------------------------------------ menu
 $('go-demo').onclick = () => startGame('demo');
+$('go-practice').onclick = async () => {
+  const r = await askCamera({ session: cam, afterOpen: async () => { await loadModels(); try { lowLightTune(cam.stream.getVideoTracks()[0]); } catch {} } });
+  startGame(r === 'ok' ? 'cam' : 'demo', true);
+};
+$('exit-practice').onclick = () => { $('guide').hidden = true; ui.hud.hidden = true; $('menu').hidden = false; G.mode = 'menu'; G.practice = false; handL.set(null); handR.set(null); endCharge(); };
 $('go-cam').onclick = async () => {
   const r = await askCamera({ session: cam, afterOpen: async () => { await loadModels(); try { lowLightTune(cam.stream.getVideoTracks()[0]); } catch {} } });
   startGame(r === 'ok' ? 'cam' : 'demo');
 };
-$('again').onclick = () => startGame(inp.src);
+$('again').onclick = () => startGame(inp.src, false);
 $('to-menu').onclick = () => { $('over').hidden = true; $('menu').hidden = false; G.mode = 'menu'; handL.set(null); handR.set(null); };
 $('best').textContent = best();
 requestAnimationFrame(frame);

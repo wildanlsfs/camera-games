@@ -2,7 +2,7 @@
 // Konvensi: ruang kamera game = x kanan, y atas, z ke arah penonton (depan = -z). Kamera sungguhan: x kanan gambar, y bawah,
 // z menjauhi kamera. Pemain menghadap kamera, jadi (x,y,z)_game = (-x,-y,z)_kamera: rotasi 180° pada sumbu z (BUKAN cermin),
 // sehingga tangan kanan tetap terlihat sebagai tangan kanan.
-export const RIG = { spanX: 1.5, spanY: 0.85, yOff: -0.12, zBase: 0.62, zGain: 3.4, s0: 0.11, zMin: 0.42, zMax: 1.45, handScale: 1.7, aimForward: 0.5, aimPos: 0.45 };
+export const RIG = { spanX: 1.5, spanY: 0.85, yOff: -0.12, zBase: 0.62, zGain: 3.4, s0: 0.11, zMin: 0.42, zMax: 1.45, handScale: 1.7, aimDir: 0.6, aimSight: 0.4 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mid = (img, ids) => { let x = 0, y = 0; for (const i of ids) { x += img[i].x; y += img[i].y; } return { x: x / ids.length, y: y / ids.length }; };
 /** Posisi jangkar tangan di ruang kamera: x/y dari posisi di frame (dicermin), kedalaman dari ukuran tangan (makin besar = makin jauh ke depan). */
@@ -16,11 +16,14 @@ export function rigJoints(img, w, cfg = RIG) {
   const c = ids.reduce((q, i) => ({ x: q.x + w[i].x / 5, y: q.y + w[i].y / 5, z: q.z + w[i].z / 5 }), { x: 0, y: 0, z: 0 });
   return w.map((p) => ({ x: a.x - (p.x - c.x) * cfg.handScale, y: a.y - (p.y - c.y) * cfg.handScale, z: a.z + (p.z - c.z) * cfg.handScale }));
 }
-/** Arah bidik di ruang kamera: arah tangan (pergelangan → pangkal jari tengah) + sedikit condong ke depan + sedikit dari posisi tangan. */
-export function aimLocal(w, img, cfg = RIG) {
-  const a = anchorOf(img, cfg);
-  let x = -(w[12].x - w[0].x), y = -(w[12].y - w[0].y), z = w[12].z - w[0].z;
-  const n = Math.hypot(x, y, z) || 1; x /= n; y /= n; z /= n;
-  z -= cfg.aimForward; x += a.x * cfg.aimPos; y += (a.y - cfg.yOff) * cfg.aimPos;
-  const m = Math.hypot(x, y, z) || 1; return { x: x / m, y: y / m, z: z / m };
+/**
+ * Arah bidik dari sendi 3D yang tampil (ruang kamera, mata di titik 0): campuran sumbu telapak (pergelangan → tengah telapak,
+ * tidak terpengaruh jari yang menekuk saat pose) dan garis pandang mata → telapak (apa yang tampak ditutupi tangan di layar).
+ */
+export function aimFromJoints(J, cfg = RIG) {
+  const pc = [5, 9, 13, 17].reduce((q, i) => ({ x: q.x + J[i].x / 4, y: q.y + J[i].y / 4, z: q.z + J[i].z / 4 }), { x: 0, y: 0, z: 0 });
+  const nz = (v) => { const n = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / n, y: v.y / n, z: v.z / n }; };
+  const d = nz({ x: pc.x - J[0].x, y: pc.y - J[0].y, z: pc.z - J[0].z }), e = nz(pc);
+  return { origin: pc, dir: nz({ x: d.x * cfg.aimDir + e.x * cfg.aimSight, y: d.y * cfg.aimDir + e.y * cfg.aimSight, z: d.z * cfg.aimDir + e.z * cfg.aimSight }) };
 }
+export function aimLocal(w, img, cfg = RIG) { return aimFromJoints(rigJoints(img, w, cfg), cfg).dir; }

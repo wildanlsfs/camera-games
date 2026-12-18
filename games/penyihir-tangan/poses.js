@@ -53,9 +53,17 @@ export function palmCenter(img) { let x = 0, y = 0; for (const i of [0, 5, 9, 13
  * Bagi tangan menurut posisi di layar (dicermin): kiri layar = tangan KIRI pemain, kanan layar = tangan KANAN.
  * Mengembalikan indeks {left,right} (-1 bila tidak ada). Tidak memakai label handedness MediaPipe.
  */
-export function assignIdx(landmarks) {
-  const hs = (landmarks || []).map((lm, i) => ({ i, x: lm && lm.length >= 21 ? palmCenter(lm).x : null })).filter((h) => h.x !== null).slice(0, 2).sort((a, b) => a.x - b.x);
+export function assignIdx(landmarks, prev = null) {
+  const hs = (landmarks || []).map((lm, i) => ({ i, ...(lm && lm.length >= 21 ? palmCenter(lm) : { x: null, y: null }) })).filter((h) => h.x !== null).slice(0, 2).sort((a, b) => a.x - b.x);
   if (hs.length === 2) return { left: hs[0].i, right: hs[1].i };
-  if (hs.length === 1) return hs[0].x < 0.5 ? { left: hs[0].i, right: -1 } : { left: -1, right: hs[0].i };
+  if (hs.length === 1) {
+    const h = hs[0], pl = prev && prev.left, pr = prev && prev.right;
+    // satu tangan saja: ikuti slot terdekat dari posisi terakhir (tangan kanan yang melewati tengah layar tidak jadi "tangan kiri")
+    if (pl || pr) {
+      const dl = pl ? Math.hypot(h.x - pl.x, h.y - pl.y) : 9, dr = pr ? Math.hypot(h.x - pr.x, h.y - pr.y) : 9;
+      if (Math.min(dl, dr) < 0.35) return dl <= dr ? { left: h.i, right: -1 } : { left: -1, right: h.i };
+    }
+    return h.x < 0.5 ? { left: h.i, right: -1 } : { left: -1, right: h.i };
+  }
   return { left: -1, right: -1 };
 }

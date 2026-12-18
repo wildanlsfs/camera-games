@@ -80,3 +80,15 @@ test('kepala: rasio wajah → joystick menoleh; menoleh sedikit = putar, lurus =
   assert.equal(lk.update(null, 1 / 30).yawRate, 0);
 });
 test('faceRatios menolak landmark tak lengkap', () => { assert.equal(faceRatios(null), null); assert.equal(faceRatios([]), null); });
+test('assignIdx: satu tangan mengikuti slot terakhir, bukan posisi layar saja', () => {
+  const h = R({ mx: 0.45 }); // sedikit di kiri tengah
+  const pc = palmCenter(h.img);
+  assert.deepEqual(assignIdx([h.img], { left: null, right: { x: pc.x + 0.1, y: pc.y } }), { left: -1, right: 0 });
+  assert.deepEqual(assignIdx([h.img], { left: { x: pc.x - 0.1, y: pc.y }, right: null }), { left: 0, right: -1 });
+});
+test('bidik: dari sendi 3D, tangan menunjuk ke depan-atas → dir.z<0, unit; tangan lebih rendah → lebih ke bawah', () => {
+  const hi = R({ tilt: 40, cy: 0.3 }), lo = R({ tilt: 40, cy: 0.8 });
+  const a = aimLocal(hi.w, hi.img), b = aimLocal(lo.w, lo.img);
+  assert.ok(a.z < 0 && Math.abs(Math.hypot(a.x, a.y, a.z) - 1) < 1e-6);
+  assert.ok(a.y > b.y, `tangan tinggi harus membidik lebih atas: ${a.y} vs ${b.y}`);
+});

@@ -28,3 +28,10 @@ button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
 .moves .sub { list-style: none; margin-left: 1em; }
 .cross { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); box-shadow: 0 0 6px rgba(0,0,0,.5); }
 .card { font-size: 15px; } .card p { margin: 6px 0; }
+
+.guide { position: absolute; left: 12px; top: 74px; display: grid; gap: 4px; padding: 10px 12px; max-width: 290px; border-radius: 12px; background: rgba(10,8,30,.62); color: #e8e4ff; font-size: 13px; pointer-events: auto; }
+.guide div { padding: 3px 6px; border-radius: 8px; opacity: .75; }
+.guide div.on { background: rgba(255,211,107,.28); opacity: 1; font-weight: 700; }
+.guide small { opacity: .7; }
+.guide button { margin-top: 4px; padding: 6px 10px; font-size: 13px; }
+.big.alt { background: linear-gradient(135deg,#3fbf8a,#2a8f9e); }

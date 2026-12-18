@@ -21,3 +21,10 @@ Arena fantasi 3D (pulau melayang, jamur bercahaya, kristal). Lindungi kristal da
 
 ## Status
 Prototipe. Belum diuji dengan tangan/wajah sungguhan: ambang sentuhan jempol, arah telapak (maju/mundur), kepekaan kepala (`LOOK.dead/full/maxRate`, bisa dibalik dengan `yawFlip`/`pitchFlip`), dan penskalaan tangan 3D (`RIG` di handrig.js) masih tebakan.
+
+## Pembaruan
+- **Tempat latihan**: tombol di menu. Sasaran golem diam (tidak menyerang), mana tak habis, nyawa tak berkurang, panel menyorot pose yang sedang terbaca.
+- **Tangan kiri tidak terlihat → berhenti** (tidak meluncur terus).
+- **Bidikan** diambil dari tangan 3D yang tampil (sumbu telapak + garis pandang mata), jadi cocok dengan apa yang terlihat.
+- **Sunstrike** mengikuti arah tangan sebelum dilepas: tangan lebih rendah = titik lebih dekat, lebih tinggi = lebih jauh (maks 30 m); lingkaran di tanah menunjukkan titiknya.
+- Satu tangan di dekat tengah layar tidak lagi tertukar kiri/kanan.
