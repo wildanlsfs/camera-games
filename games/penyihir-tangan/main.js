@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { classifyRight, leftMove, assignIdx, palmCenter, dedupeHands } from './poses.js';
 import { rigJoints, aimFromJoints, aimSpear } from './handrig.js';
+import { buildGolem } from './golem.js';
+import { idlePose, walkPose, attackPose, attackGlow, ATTACK, hurtPose, HURT_T, deathPose, DEATH_T, spawnPose, SPAWN_T, addDelta } from './golem-anim.js';
 import { faceRatios, createLook } from './look.js';
 import { SPELLS, createCaster } from './spells.js';
 import { synthHand } from './synth.js';
@@ -85,15 +87,10 @@ const handL = makeHand('#f1c8a0', '#4a3fb0'), handR = makeHand('#f1c8a0', '#7a3f
 // ------------------------------------------------------------------ musuh: golem batu low poly (tanpa wajah)
 const enemies = [];
 function spawnEnemy(big, at = null) {
-  const g = new THREE.Group(), s = big ? 1.5 : 1, body = lam(big ? '#5a3f7a' : '#6a6f86');
-  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  add(box, body, 0, 1.0, 0, 1.1, 1.3, .75); add(box, lam('#4a4f66'), 0, 2.0, 0, .62, .6, .62);
-  add(box, body, -.8, 1.15, .1, .35, 1.1, .35); add(box, body, .8, 1.15, .1, .35, 1.1, .35);
-  add(box, lam('#4a4f66'), -.3, .3, 0, .4, .6, .4); add(box, lam('#4a4f66'), .3, .3, 0, .4, .6, .4);
-  add(new THREE.OctahedronGeometry(.28, 0), glow(big ? '#ff4d8a' : '#ff6a3a'), 0, 1.25, .42);
-  g.scale.setScalar(s); const a = Math.random() * Math.PI * 2; g.position.set(at ? at.x : P.x + Math.cos(a) * 30, 0, at ? at.z : P.z + Math.sin(a) * 30); scene.add(g);
-  enemies.push({ g, hp: big ? 14 : 5, max: big ? 14 : 5, speed: big ? 1.7 : 2.4 + Math.random() * .6, slow: 0, hit: 0, atk: 0, phase: Math.random() * 6, dummy: !!at, big, r: big ? 1.5 : 1.0 });
+  const gm = buildGolem({ big }), g = gm.root, sc = big ? 1.45 : 0.95;
+  g.scale.setScalar(sc); const a = Math.random() * Math.PI * 2; g.position.set(at ? at.x : P.x + Math.cos(a) * 30, 0, at ? at.z : P.z + Math.sin(a) * 30); scene.add(g);
+  const e = { g, gm, sc, hp: big ? 14 : 5, max: big ? 14 : 5, speed: big ? 1.5 : 2.2 + Math.random() * .5, slow: 0, hit: 0, atk: 0, walk: Math.random(), dummy: !!at, big, r: big ? 1.5 : 1.0, state: 'spawn', st: 0, hurtT: 9, idleT: Math.random() * 6, dealt: false };
+  gm.apply(spawnPose(0)); enemies.push(e);
 }
 
 // ------------------------------------------------------------------ efek & proyektil
@@ -107,9 +104,11 @@ function ring(pos, color, r1, life = .5) {
   const m = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.copy(pos); m.position.y = .08; scene.add(m); fxs.push({ m, grow: r1 / life, life, ringLife: life, still: true });
 }
+const dying = [];
 function damage(e, n, slow = 0) {
-  e.hp -= n; e.hit = .15; if (slow) e.slow = Math.max(e.slow, slow);
-  if (e.hp <= 0) { burst(tmpV.copy(e.g.position).setY(1), e.big ? '#ff4d8a' : '#ffb04a', e.big ? 26 : 16, 6); scene.remove(e.g); enemies.splice(enemies.indexOf(e), 1); G.score += e.big ? 30 : 10; G.mana = Math.min(100, G.mana + 5); G.kills++; }
+  if (e.state === 'dead') return;
+  e.hp -= n; e.hit = .15; e.hurtT = 0; if (slow) e.slow = Math.max(e.slow, slow);
+  if (e.hp <= 0) { burst(tmpV.copy(e.g.position).setY(1), e.big ? '#ff4d8a' : '#ffb04a', e.big ? 26 : 16, 6); e.state = 'dead'; e.st = 0; enemies.splice(enemies.indexOf(e), 1); dying.push(e); G.score += e.big ? 30 : 10; G.mana = Math.min(100, G.mana + 5); G.kills++; }
 }
 function area(center, radius, dmg, slow = 0, push = 0) {
   for (const e of enemies.slice()) {
@@ -169,7 +168,7 @@ const ui = { hud: $('hud'), hp: $('hp'), mana: $('mana'), score: $('score'), wav
 let toastT = 0; function toast(s, ms = 1300) { ui.toast.textContent = s; ui.toast.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => ui.toast.classList.remove('show'), ms); }
 function startGame(src, practice = false) {
   inp.src = src; caster.reset(); mv = 0; if (chargeFx) { camera.remove(chargeFx.g); chargeFx = null; }
-  enemies.splice(0).forEach((e) => scene.remove(e.g)); shots.splice(0).forEach((s) => scene.remove(s.g)); strikes.splice(0).forEach((s) => scene.remove(s.m));
+  enemies.splice(0).forEach((e) => scene.remove(e.g)); dying.splice(0).forEach((e) => scene.remove(e.g)); shots.splice(0).forEach((s) => scene.remove(s.g)); strikes.splice(0).forEach((s) => scene.remove(s.m));
   G.practice = practice; Object.assign(G, { mode: src === 'cam' ? 'calib' : 'play', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, calibT: 0, calib: [] });
   Object.assign(P, { x: 0, z: 0, yaw: 0, pitch: 0 }); inp.left = inp.right = inp.face = null;
   $('menu').hidden = true; $('over').hidden = true; ui.hud.hidden = false; ui.pip.style.display = src === 'cam' ? 'block' : 'none';
@@ -251,6 +250,36 @@ function calibrate(dt) {
   ui.spell.textContent = f ? `Hadap lurus ke layar… ${Math.max(0, Math.ceil(2 - G.calibT))}` : 'Wajahmu belum terlihat, hadap kamera';
   if (G.calibT >= 2) { if (look.calibrate(G.calib)) { G.mode = 'play'; begin(); if (!G.practice) toast('Tangan kiri = gerak · Tangan kanan = sihir · Menoleh = putar', 3200); } else { G.calibT = 0; G.calib = []; } }
 }
+// ------------------------------------------------------------------ golem: mesin state + animasi bertahap
+function updateGolem(e, dt) {
+  const p = e.g.position, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), gm = e.gm;
+  e.slow = Math.max(0, e.slow - dt); e.hit = Math.max(0, e.hit - dt); e.hurtT += dt; e.idleT += dt; e.st += dt;
+  const turn = Math.atan2(dx, dz); let dy = turn - e.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.g.rotation.y += dy * Math.min(1, dt * (e.state === 'attack' ? 2 : 5));
+  const slowK = e.slow > 0 ? .4 : 1;
+  let pose;
+  if (e.state === 'spawn') { pose = spawnPose(e.st); if (e.st >= SPAWN_T) { e.state = e.dummy ? 'idle' : 'walk'; e.st = 0; } }
+  else if (e.dummy) { pose = idlePose(e.idleT); }
+  else if (e.state === 'walk') {
+    if (d > 2.4) { const v = e.speed * slowK * dt; p.x += dx / d * v; p.z += dz / d * v; e.walk += v / (e.big ? 3.2 : 2.5); }
+    else { e.state = 'attack'; e.st = 0; e.dealt = false; }
+    pose = walkPose(e.walk);
+  } else if (e.state === 'attack') {
+    const t = e.st * slowK; e.st += (slowK - 1) * dt; // melambat saat terkena es
+    pose = attackPose(t);
+    if (!e.dealt && t >= ATTACK.impactT) {
+      e.dealt = true; const front = new THREE.Vector3(Math.sin(e.g.rotation.y), 0, Math.cos(e.g.rotation.y)).multiplyScalar(1.7 * e.sc).add(p);
+      ring(front.setY(0), '#ffb04a', 3.2 * e.sc, .5); burst(front.clone().setY(.3), '#8a8fa0', 10, 4, .6);
+      if (Math.hypot(P.x - front.x, P.z - front.z) < 3.2 * e.sc) { G.hp -= e.big ? 16 : 9; G.shake = .4; burst(tmpV.set(P.x, 1.2, P.z), '#ff4d6d', 8, 3); } else G.shake = Math.max(G.shake, .12);
+    }
+    if (t >= ATTACK.total) { e.state = 'walk'; e.st = 0; }
+  }
+  if (e.state !== 'spawn' && !e.dummy && e.hurtT < HURT_T) pose = addDelta(pose, hurtPose(e.hurtT), 1);
+  else if (e.dummy && e.hurtT < HURT_T) pose = addDelta(pose, hurtPose(e.hurtT), 1);
+  gm.apply(pose);
+  const glow = e.state === 'attack' ? attackGlow(e.st) : 0.2;
+  gm.tint({ flash: e.hit > 0 ? 1 : 0, ice: e.slow > 0 ? Math.min(1, e.slow) : 0, glow });
+}
+
 function tick(dt) {
   const t = G.t;
   // --- kepala: menoleh = putar, dongak/tunduk = lihat atas/bawah
@@ -285,15 +314,8 @@ function tick(dt) {
   // --- musuh
   if (!G.practice && G.toSpawn > 0 && (G.spawnT -= dt) <= 0) { spawnEnemy(G.wave >= 3 && Math.random() < .25); G.toSpawn--; G.spawnT = Math.max(.7, 2 - G.wave * .12); }
   if (!G.practice && G.toSpawn === 0 && enemies.length === 0) nextWave();
-  for (const e of enemies.slice()) {
-    const p = e.g.position, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
-    e.slow = Math.max(0, e.slow - dt); e.hit = Math.max(0, e.hit - dt); e.atk = Math.max(0, e.atk - dt); e.phase += dt * 6;
-    if (e.dummy) { e.g.rotation.y = Math.atan2(dx, dz); e.g.position.y = 0; const kk = e.hit > 0 ? 1.12 : 1; e.g.scale.setScalar((e.big ? 1.5 : 1) * kk); continue; }
-    if (d > 1.7) { const v = e.speed * (e.slow > 0 ? .4 : 1) * dt; p.x += dx / d * v; p.z += dz / d * v; }
-    else if (e.atk <= 0) { e.atk = 1.1; G.hp -= e.big ? 14 : 8; G.shake = .3; burst(tmpV.set(P.x, 1.2, P.z), '#ff4d6d', 6, 3); }
-    e.g.rotation.y = Math.atan2(dx, dz); e.g.position.y = Math.abs(Math.sin(e.phase)) * .12; e.g.rotation.z = Math.sin(e.phase) * .05;
-    const k = e.hit > 0 ? 1.12 : 1; e.g.scale.setScalar((e.big ? 1.5 : 1) * k);
-  }
+  for (const e of enemies.slice()) updateGolem(e, dt);
+  for (const e of dying.slice()) { e.st += dt; e.gm.apply(deathPose(e.st)); e.gm.tint({ flash: 0, ice: 0, glow: 0 }); e.gm.shadow.material.opacity = Math.max(0, .28 * (1 - e.st / DEATH_T)); if (e.st >= DEATH_T) { scene.remove(e.g); dying.splice(dying.indexOf(e), 1); } }
   // --- proyektil
   for (const s of shots.slice()) {
     s.life -= dt; s.g.position.addScaledVector(s.dir, s.speed * dt); if (s.spin) s.g.rotation.z += s.spin * dt;
@@ -337,4 +359,4 @@ $('again').onclick = () => startGame(inp.src, false);
 $('to-menu').onclick = () => { $('over').hidden = true; $('menu').hidden = false; G.mode = 'menu'; handL.set(null); handR.set(null); };
 $('best').textContent = best();
 requestAnimationFrame(frame);
-if (Q.has('debug')) window.__game = { shots, G, P, inp, enemies, look, caster, startGame, handL, handR, camera, scene, synthHand, get pose() { return curPose; }, get mv() { return mv; } };
+if (Q.has('debug')) window.__game = { dying, updateGolem, shots, G, P, inp, enemies, look, caster, startGame, handL, handR, camera, scene, synthHand, get pose() { return curPose; }, get mv() { return mv; } };

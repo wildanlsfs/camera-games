@@ -28,3 +28,8 @@ Prototipe. Belum diuji dengan tangan/wajah sungguhan: ambang sentuhan jempol, ar
 - **Bidikan** diambil dari tangan 3D yang tampil (sumbu telapak + garis pandang mata), jadi cocok dengan apa yang terlihat.
 - **Sunstrike** mengikuti arah tangan sebelum dilepas: tangan lebih rendah = titik lebih dekat, lebih tinggi = lebih jauh (maks 30 m); lingkaran di tanah menunjukkan titiknya.
 - Satu tangan di dekat tengah layar tidak lagi tertukar kiri/kanan.
+
+## Golem berkerangka
+`golem.js` (model + rig: pinggul, pinggang, leher, bahu, siku, paha, lutut) dan `golem-anim.js` (pose sebagai fungsi murni dari waktu, dites di `test/golem.test.mjs`).
+Aksi bertahap: muncul dari tanah → jalan berat → **serangan banting**: antisipasi (lengan ditarik, jongkok) → penumpukan lambat (lengan naik, kristal inti makin terang) → banting sangat cepat → dampak (retakan cincin + guncangan) → follow-through → pulih. Plus kena pukul (tersentak), mati (huyung → rebah → tenggelam jadi puing). Serangan yang melambat oleh Frost Nova ikut melambat.
+Acuan bentuk: golem batu low poly di itch.io/Sketchfab (bahu & kepalan besar, kepala kecil, kristal menyala). Hanya dilihat, tidak disalin.

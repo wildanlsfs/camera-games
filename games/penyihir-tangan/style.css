@@ -37,3 +37,4 @@ button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
 .big.alt { background: linear-gradient(135deg,#3fbf8a,#2a8f9e); }
 
 .vig { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 48%, rgba(5,3,20,.78) 100%); z-index: 3; }
+.guide[hidden], .vig[hidden] { display: none; }
