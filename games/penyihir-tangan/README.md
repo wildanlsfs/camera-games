@@ -33,3 +33,8 @@ Prototipe. Belum diuji dengan tangan/wajah sungguhan: ambang sentuhan jempol, ar
 `golem.js` (model + rig: pinggul, pinggang, leher, bahu, siku, paha, lutut) dan `golem-anim.js` (pose sebagai fungsi murni dari waktu, dites di `test/golem.test.mjs`).
 Aksi bertahap: muncul dari tanah → jalan berat → **serangan banting**: antisipasi (lengan ditarik, jongkok) → penumpukan lambat (lengan naik, kristal inti makin terang) → banting sangat cepat → dampak (retakan cincin + guncangan) → follow-through → pulih. Plus kena pukul (tersentak), mati (huyung → rebah → tenggelam jadi puing). Serangan yang melambat oleh Frost Nova ikut melambat.
 Acuan bentuk: golem batu low poly di itch.io/Sketchfab (bahu & kepalan besar, kepala kecil, kristal menyala). Hanya dilihat, tidak disalin.
+
+## Efek sihir (VFX)
+`vfx-core.js` (murni, dites di `test/vfx.test.mjs`): ring buffer trail ber-cap-waktu, pita menghadap kamera (`cross(arah, ke-kamera)`), kurva umur (lebar `(1-u)^.8`, alpha `(1-u)^1.6`), pool partikel swap-remove, laju lahir tetap, tahap charge. `vfx.js`: satu `THREE.Points` aditif (1 draw call), pita trail, dan objek sihir.
+Tahap tiap sihir: **charge** (partikel tersedot ke telapak, makin deras; denyut + kilat kecil saat cukup untuk dilepas) → **release** (bara keluar dari tangan) → **proyektil** (inti bercahaya + pita trail + partikel jejak) → **dampak berpasangan** (kilat putih singkat, cincin, serpihan).
+Objek: Wind Cutter = bilah sabit tiga lapis + tiga pita; Tombak Petir = batang inti, ujung berkilau, tiga cincin berputar, kilat zigzag acak; Sunstrike = penanda tanah (cincin ganda berputar berlawanan + rune) dan tiang tiga lapis; Frost Nova = tiga cincin es + 14 kristal yang tumbuh.

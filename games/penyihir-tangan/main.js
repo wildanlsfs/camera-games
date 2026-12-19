@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { classifyRight, leftMove, assignIdx, palmCenter, dedupeHands } from './poses.js';
 import { rigJoints, aimFromJoints, aimSpear } from './handrig.js';
 import { buildGolem } from './golem.js';
+import { createVfx } from './vfx.js';
+import { chargeState, crossedReady } from './vfx-core.js';
 import { idlePose, walkPose, attackPose, attackGlow, ATTACK, hurtPose, HURT_T, deathPose, DEATH_T, spawnPose, SPAWN_T, addDelta } from './golem-anim.js';
 import { faceRatios, createLook } from './look.js';
 import { SPELLS, createCaster } from './spells.js';
@@ -97,6 +99,7 @@ function spawnEnemy(big, at = null) {
 const P = { x: 0, z: 0, yaw: 0, pitch: 0 };
 const shots = [], fxs = [], strikes = [];
 const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+const vfx = createVfx(scene, camera, { lite: LITE }); const VC = vfx.C; const tmpW = new THREE.Vector3(), tmpD = new THREE.Vector3();
 function burst(pos, color, n = 12, spread = 5, life = .6) {
   for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.11, 0), glow(color)); m.position.copy(pos); scene.add(m); fxs.push({ m, v: new THREE.Vector3(rnd(-1, 1), rnd(.2, 1.4), rnd(-1, 1)).multiplyScalar(spread), life }); }
 }
@@ -168,7 +171,7 @@ const ui = { hud: $('hud'), hp: $('hp'), mana: $('mana'), score: $('score'), wav
 let toastT = 0; function toast(s, ms = 1300) { ui.toast.textContent = s; ui.toast.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => ui.toast.classList.remove('show'), ms); }
 function startGame(src, practice = false) {
   inp.src = src; caster.reset(); mv = 0; if (chargeFx) { camera.remove(chargeFx.g); chargeFx = null; }
-  enemies.splice(0).forEach((e) => scene.remove(e.g)); dying.splice(0).forEach((e) => scene.remove(e.g)); shots.splice(0).forEach((s) => scene.remove(s.g)); strikes.splice(0).forEach((s) => scene.remove(s.m));
+  enemies.splice(0).forEach((e) => scene.remove(e.g)); dying.splice(0).forEach((e) => scene.remove(e.g)); vfx.clear(); novas.splice(0).forEach((n) => scene.remove(n.nv.g)); shots.splice(0).forEach((s) => scene.remove(s.g)); strikes.splice(0).forEach((s) => scene.remove(s.cl.g));
   G.practice = practice; Object.assign(G, { mode: src === 'cam' ? 'calib' : 'play', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, calibT: 0, calib: [] });
   Object.assign(P, { x: 0, z: 0, yaw: 0, pitch: 0 }); inp.left = inp.right = inp.face = null;
   $('menu').hidden = true; $('over').hidden = true; ui.hud.hidden = false; ui.pip.style.display = src === 'cam' ? 'block' : 'none';
@@ -182,13 +185,14 @@ function gameOver() { G.mode = 'over'; ui.hud.hidden = true; if (G.score > best(
 const SPELL_COL = { wind: '#bfffd8', spear: '#fff27a', sun: '#ffb02e', frost: '#9fe8ff' };
 function startCharge(spell) {
   const g = new THREE.Group(), col = SPELL_COL[spell];
-  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(.05, 1), glow(col)); g.add(orb);
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(.05, 1), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(orb);
+  const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(.09, 1), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(halo);
   const light = new THREE.PointLight(col, 1.5, 3); g.add(light); camera.add(g);
-  if (spell === 'spear') { const s = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .9, 6), glow(col)); s.rotation.x = Math.PI / 2; s.position.z = -.35; g.add(s); const sp = new THREE.Mesh(new THREE.ConeGeometry(.03, .12, 6), glow('#fff')); sp.rotation.x = -Math.PI / 2; sp.position.z = -.84; g.add(sp); }
-  if (spell === 'sun') { const m = new THREE.Mesh(new THREE.RingGeometry(.85, 1, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; scene.add(m); g.userData.ground = m; const c = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .18, side: THREE.FrontSide, depthWrite: false })); scene.add(c); g.userData.col = c; }
-  chargeFx = { g, spell, orb, light };
+  if (spell === 'spear') { const sp = vfx.makeThunderSpear(); sp.g.scale.setScalar(.36); sp.g.position.z = -.12; sp.g.children.forEach((c) => { if (c.isPointLight) c.intensity = 0; }); g.add(sp.g); g.userData.spear = sp; }
+  if (spell === 'sun') { const mk = vfx.makeSunMarker(), cl = vfx.makeSunColumn(1.3); scene.add(mk.g, cl.g); g.userData.marker = mk; g.userData.column = cl; }
+  chargeFx = { g, spell, orb, halo, light, prev: 0, pulse: 0 };
 }
-function endCharge() { if (!chargeFx) return; camera.remove(chargeFx.g); const u = chargeFx.g.userData; if (u.ground) scene.remove(u.ground); if (u.col) scene.remove(u.col); chargeFx = null; }
+function endCharge() { if (!chargeFx) return; camera.remove(chargeFx.g); const u = chargeFx.g.userData; if (u.marker) scene.remove(u.marker.g); if (u.column) scene.remove(u.column.g); chargeFx = null; }
 function handOrigin() { return camera.localToWorld(handR.J[8].clone()); }
 // Arah bidik = arah tangan 3D yang tampil (sendi sudah dihaluskan), jadi bidikan cocok dengan apa yang terlihat di layar.
 function aimRay(spear = false) {
@@ -197,14 +201,42 @@ function aimRay(spear = false) {
   return { o: camera.localToWorld(o), d: worldDir(a.dir) };
 }
 function currentAim() { return aimRay().d; }
+const SPELL_HOT = { wind: '#ffffff', spear: '#ffffff', sun: '#fff2b0', frost: '#ffffff' };
+let aimOverride = null; // hanya dipakai debug/tes: paksa titik & arah tembak lewat jalur release() yang sama
 function release(spell, charge) {
   const S = SPELLS[spell]; G.mana = Math.max(0, G.mana - S.mana); ui.spell.textContent = `${S.icon} ${S.name}!`;
-  const { o, d: dir } = aimRay(spell === 'spear'), power = clamp(charge, .2, 1.5);
-  if (spell === 'wind') { const g = new THREE.Mesh(new THREE.TorusGeometry(.5, .06, 4, 12, Math.PI), glow(SPELL_COL.wind)); g.scale.set(1.4, 1, 1); g.position.copy(o); g.lookAt(o.clone().add(dir)); g.rotateZ(Math.PI / 2); scene.add(g); shots.push({ g, dir, speed: 34, life: 1.1, kind: 'wind', dmg: 2 + power * 1.5, hit: new Set(), spin: 18 }); }
-  if (spell === 'spear') { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2, 6), glow(SPELL_COL.spear)); s.rotation.x = Math.PI / 2; const t = new THREE.Mesh(new THREE.ConeGeometry(.12, .4, 6), glow('#fff')); t.rotation.x = Math.PI / 2; t.position.z = 1.2; g.add(s, t, new THREE.PointLight(SPELL_COL.spear, 4, 8)); g.position.copy(o); g.lookAt(o.clone().add(dir)); scene.add(g); shots.push({ g, dir, speed: 52, life: 1.2, kind: 'spear', dmg: 9, hit: new Set() }); }
-  if (spell === 'sun') { const gp = chargeFx && chargeFx.g.userData.target ? chargeFx.g.userData.target.clone() : groundPoint(o, dir); const m = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: SPELL_COL.sun, transparent: true, opacity: .0, side: THREE.FrontSide, depthWrite: false })); m.position.copy(gp).setY(20); scene.add(m); strikes.push({ m, at: gp, t: 0, delay: .55, done: false, dmg: 12 }); ring(gp, SPELL_COL.sun, 3, .55); }
-  if (spell === 'frost') { const c = new THREE.Vector3(P.x, 0, P.z); ring(c, SPELL_COL.frost, 7, .6); burst(c.clone().setY(.6), SPELL_COL.frost, 30, 7, .8); area(c, 7, 3 + power, 3, 3.5); G.shake = .3; }
+  const { o, d: dir } = aimOverride || aimRay(spell === 'spear'), power = clamp(charge, .2, 1.5), now = G.t;
+  // letupan di tangan: tahap "charge release" (bara keluar, bola kecil, lalu hilang cepat)
+  vfx.spawnOut(o, LITE ? 10 : 22, 3.2 + power * 1.2, VC[spell], VC[spell + 'Hot'], { life: .35, drag: 3.5, s0: .035 });
+  if (spell === 'wind') {
+    const bl = vfx.makeWindBlade(power), g = bl.g; g.position.copy(o); g.lookAt(o.clone().add(dir)); scene.add(g);
+    const rb = vfx.makeRibbon({ color: '#38d68a', hot: '#eafff6', life: .38, halfW: .1, cap: 36 });
+    shots.push({ g, dir, speed: 34, life: 1.1, kind: 'wind', dmg: 2 + power * 1.5, hit: new Set(), vis: bl, rb, t: 0 });
+  }
+  if (spell === 'spear') {
+    const sp = vfx.makeThunderSpear(), g = sp.g; g.position.copy(o); g.lookAt(o.clone().add(dir)); scene.add(g);
+    const rb = vfx.makeRibbon({ color: '#ffd23a', hot: '#ffffff', life: .42, halfW: .07, cap: 36 });
+    shots.push({ g, dir, speed: 52, life: 1.2, kind: 'spear', dmg: 9, hit: new Set(), vis: sp, rb, t: 0 });
+  }
+  if (spell === 'sun') {
+    const gp = chargeFx && chargeFx.g.userData.target ? chargeFx.g.userData.target.clone() : groundPoint(o, dir);
+    const cl = vfx.makeSunColumn(1.9); cl.g.position.copy(gp); scene.add(cl.g);
+    strikes.push({ cl, at: gp, t: 0, delay: .6, done: false, dmg: 12 });
+    vfx.spawnInward(gp.clone().setY(.4), 3.2, VC.sun, VC.sunHot, LITE ? 14 : 34, .55);
+  }
+  if (spell === 'frost') {
+    const c = new THREE.Vector3(P.x, 0, P.z), nv = vfx.makeFrostNova(7); nv.g.position.copy(c); scene.add(nv.g); novas.push({ nv, t: 0, life: .9 });
+    vfx.spawnOut(c.clone().setY(.4), LITE ? 20 : 46, 9, VC.frost, VC.frostHot, { life: .9, grav: 2, drag: 1.6, s0: .06, up: 2 }); area(c, 7, 3 + power, 3, 3.5); G.shake = .3;
+  }
   if (spell !== 'frost') G.shake = Math.max(G.shake, .12);
+}
+const novas = [];
+// dampak berpasangan per sihir: kilat putih singkat → cincin → serpihan → bekas bercahaya yang memudar
+function impact(kind, at, big = false) {
+  const col = VC[kind], hot = VC[kind + 'Hot'], k = big ? 1.4 : 1;
+  vfx.spawnOut(at, (LITE ? 10 : 22) * k, 5 * k, col, hot, { life: .5, grav: 6, drag: 1.4, s0: .06 });
+  const f = new THREE.Mesh(new THREE.IcosahedronGeometry(.5 * k, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })); f.position.copy(at); scene.add(f); fxs.push({ m: f, grow: 9 * k, life: .12, flash: true, still: true, ringLife: .12 });
+  ring(tmpV.copy(at).setY(0), '#' + new THREE.Color(SPELL_COL[kind]).getHexString(), (big ? 4.2 : 2.6), .4);
 }
 function handleCaster(dt) {
   const t = G.t; let pose = 'none';
@@ -220,15 +252,29 @@ function handleCaster(dt) {
     if (e.type === 'cancel') { endCharge(); ui.spell.textContent = 'Terlalu singkat, tahan lebih lama'; }
   }
   if (chargeFx) {
-    const c = clamp(caster.charge, 0, 1.5), f = chargeFx; f.g.position.copy(handR.J[9]).add(new THREE.Vector3(0, .02, -.06));
+    const f = chargeFx, ch = chargeState(caster.charge, SPELLS[f.spell].minCharge), c = clamp(caster.charge, 0, 1.5);
+    f.g.position.copy(handR.J[9]).add(new THREE.Vector3(0, .02, -.06));
     if (f.spell === 'spear' && inp.src !== 'demo') { const sd = aimSpear(handR.J).dir; f.g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(sd.x, sd.y, sd.z)); }
-    f.orb.scale.setScalar(.35 + c * .6 + Math.sin(G.t * 20) * .05); f.light.intensity = 1 + c * 3;
-    if (f.spell === 'sun') { const ar = aimRay(), gp = groundPoint(ar.o, ar.d), old = f.g.userData.target; if (old) gp.lerp(old, .55); f.g.userData.target = gp; f.g.userData.ground.position.copy(gp).setY(.07); f.g.userData.ground.scale.setScalar(2.6); f.g.userData.col.position.copy(gp).setY(7); f.g.userData.ground.rotation.z += dt * 2; }
+    // tahap "charge": partikel tersedot ke telapak, makin deras seiring level
+    camera.localToWorld(tmpW.copy(f.g.position));
+    const sc = vfx.spawnCount(LITE ? ch.rate * .45 : ch.rate, dt, f.carry || 0); f.carry = sc.carry;
+    vfx.spawnInward(tmpW, .22 + ch.level * .2, VC[f.spell], VC[f.spell + 'Hot'], sc.n, .4);
+    // sinyal siap: denyut + kilat kecil tepat saat charge cukup untuk dilepas
+    if (crossedReady(f.prev, caster.charge, SPELLS[f.spell].minCharge)) { f.pulse = 1; vfx.spawnOut(tmpW, LITE ? 8 : 16, 1.6, VC[f.spell], VC[f.spell + 'Hot'], { life: .3, drag: 4, s0: .03 }); }
+    f.prev = caster.charge; f.pulse = Math.max(0, f.pulse - dt * 4);
+    const base = .3 + ch.level * .5 + f.pulse * .6 + Math.sin(G.t * 20) * .04;
+    f.orb.scale.setScalar(base); f.halo.scale.setScalar(base * (1.6 + f.pulse)); f.halo.material.opacity = .18 + ch.level * .25 + f.pulse * .35; f.light.intensity = 1 + ch.level * 2.5 + f.pulse * 3;
+    if (f.g.userData.spear) f.g.userData.spear.update(G.t);
+    if (f.spell === 'sun') {
+      const ar = aimRay(), gp = groundPoint(ar.o, ar.d), old = f.g.userData.target; if (old) gp.lerp(old, .55); f.g.userData.target = gp;
+      const mk = f.g.userData.marker, cl = f.g.userData.column; mk.g.position.copy(gp).setY(.07); mk.update(G.t, ch.level); cl.g.position.copy(gp); cl.set(.12 + ch.level * .2);
+      if (Math.random() < .5) vfx.spawnInward(tmpV.copy(gp).setY(.3), 1.6, VC.sun, VC.sunHot, 1, .5);
+    }
   } else if (inp.src !== 'demo' && !inp.right) ui.spell.textContent = 'Angkat tangan kanan untuk sihir';
 }
 
 // ------------------------------------------------------------------ loop
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 85 : 70; camera.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 85 : 70; camera.updateProjectionMatrix(); vfx.setViewport(h * renderer.getPixelRatio(), camera.fov); }
 addEventListener('resize', resize); resize();
 let last = performance.now();
 function frame(now) {
@@ -236,7 +282,8 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt;
   readCam(now);
   if (G.mode === 'calib') calibrate(dt); else if (G.mode === 'play') tick(dt);
-  for (const f of fxs.slice()) { f.life -= dt; if (f.ringLife) { const s = f.m.scale.x + f.grow * dt; f.m.scale.setScalar(s); f.m.material.opacity = clamp(f.life / f.ringLife, 0, 1) * .8; } else if (!f.still) { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.life <= 0) { scene.remove(f.m); fxs.splice(fxs.indexOf(f), 1); } }
+  vfx.update(dt, G.t);
+  for (const f of fxs.slice()) { f.life -= dt; if (f.ringLife) { const s = f.m.scale.x + f.grow * dt; f.m.scale.setScalar(s); f.m.material.opacity = clamp(f.life / f.ringLife, 0, 1) * (f.flash ? 1 : .8); } else if (!f.still) { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.life <= 0) { scene.remove(f.m); fxs.splice(fxs.indexOf(f), 1); } }
   camera.rotation.set(P.pitch, P.yaw, 0);
   camera.position.set(P.x, 1.7, P.z);
   if (G.shake > 0) { G.shake -= dt; camera.position.x += rnd(-.04, .04) * G.shake * 2; camera.position.y += rnd(-.04, .04) * G.shake * 2; }
@@ -318,22 +365,26 @@ function tick(dt) {
   for (const e of dying.slice()) { e.st += dt; e.gm.apply(deathPose(e.st)); e.gm.tint({ flash: 0, ice: 0, glow: 0 }); e.gm.shadow.material.opacity = Math.max(0, .28 * (1 - e.st / DEATH_T)); if (e.st >= DEATH_T) { scene.remove(e.g); dying.splice(dying.indexOf(e), 1); } }
   // --- proyektil
   for (const s of shots.slice()) {
-    s.life -= dt; s.g.position.addScaledVector(s.dir, s.speed * dt); if (s.spin) s.g.rotation.z += s.spin * dt;
+    s.life -= dt; s.t += dt; s.g.position.addScaledVector(s.dir, s.speed * dt); if (s.vis) s.vis.update(G.t);
+    vfx.pushRibbon(s.rb, s.g.position, G.t); vfx.emitTrail(s.g.position, LITE ? 1 : 2, VC[s.kind], VC[s.kind + 'Hot'], s.kind === 'spear' ? .12 : .18, .3);
     let dead = s.life <= 0 || s.g.position.y < 0;
     for (const e of enemies.slice()) {
       if (s.hit.has(e)) continue; const c = e.g.position, dd = Math.hypot(c.x - s.g.position.x, c.z - s.g.position.z, (c.y + 1) - s.g.position.y);
       if (dd < e.r + .6) {
-        s.hit.add(e); damage(e, s.dmg); burst(s.g.position, SPELL_COL[s.kind], 8, 4);
-        if (s.kind === 'spear') { area(s.g.position, 3, 4); ring(tmpV.copy(s.g.position).setY(0), SPELL_COL.spear, 3, .4); dead = true; break; }
+        s.hit.add(e); damage(e, s.dmg); impact(s.kind, s.g.position.clone(), false);
+        if (s.kind === 'spear') { area(s.g.position, 3, 4); impact('spear', s.g.position.clone(), true); G.shake = Math.max(G.shake, .25); dead = true; break; }
       }
     }
-    if (dead) { if (s.kind === 'spear') burst(s.g.position, SPELL_COL.spear, 10, 5); scene.remove(s.g); shots.splice(shots.indexOf(s), 1); }
+    if (dead) { if (s.kind === 'spear') vfx.spawnOut(s.g.position, LITE ? 8 : 16, 5, VC.spear, VC.spearHot, { life: .4, drag: 2.5, s0: .05 }); vfx.dropRibbon(s.rb); scene.remove(s.g); shots.splice(shots.indexOf(s), 1); }
   }
   for (const s of strikes.slice()) {
-    s.t += dt; s.m.material.opacity = clamp(s.t / s.delay, 0, 1) * .4;
-    if (!s.done && s.t >= s.delay) { s.done = true; area(s.at, 3.2, s.dmg, 0, 1.5); burst(s.at.clone().setY(.5), SPELL_COL.sun, 34, 8, .9); ring(s.at, '#fff', 4.2, .5); G.shake = .5; }
-    if (s.t >= s.delay + .35) { scene.remove(s.m); strikes.splice(strikes.indexOf(s), 1); }
+    s.t += dt; const k = clamp(s.t / s.delay, 0, 1);
+    if (!s.done) { s.cl.set(.3 + k * .7); if (Math.random() < .6) vfx.spawnInward(tmpV.copy(s.at).setY(.3), 2.4 - k * 1.4, VC.sun, VC.sunHot, 1, .45); }
+    if (!s.done && s.t >= s.delay) { s.done = true; area(s.at, 3.2, s.dmg, 0, 1.5); impact('sun', tmpD.copy(s.at).setY(.6), true); vfx.spawnOut(tmpD.copy(s.at).setY(.4), LITE ? 18 : 40, 9, VC.sun, VC.sunHot, { life: .9, grav: 5, drag: 1.2, s0: .07, up: 5 }); G.shake = .5; s.hitT = s.t; }
+    if (s.done) { const q = (s.t - s.hitT) / .5; s.cl.set(Math.max(0, 1 - q)); }
+    if (s.done && s.t - s.hitT >= .5) { scene.remove(s.cl.g); strikes.splice(strikes.indexOf(s), 1); }
   }
+  for (const n of novas.slice()) { n.t += dt; const k = clamp(n.t / n.life, 0, 1); n.nv.set(k, k < .55 ? 1 : 1 - (k - .55) / .45); if (n.t >= n.life) { scene.remove(n.nv.g); novas.splice(novas.indexOf(n), 1); } }
   ui.hp.style.width = `${clamp(G.hp, 0, 100)}%`; ui.mana.style.width = `${clamp(G.mana, 0, 100)}%`; ui.score.textContent = G.score; ui.wave.textContent = G.wave;
   if (G.practice) G.hp = 100; else if (G.hp <= 0) gameOver();
 }
@@ -359,4 +410,4 @@ $('again').onclick = () => startGame(inp.src, false);
 $('to-menu').onclick = () => { $('over').hidden = true; $('menu').hidden = false; G.mode = 'menu'; handL.set(null); handR.set(null); };
 $('best').textContent = best();
 requestAnimationFrame(frame);
-if (Q.has('debug')) window.__game = { dying, updateGolem, shots, G, P, inp, enemies, look, caster, startGame, handL, handR, camera, scene, synthHand, get pose() { return curPose; }, get mv() { return mv; } };
+if (Q.has('debug')) window.__game = { fire(spell, o, d, ch = 1) { aimOverride = { o: o.clone(), d: d.clone().normalize() }; try { release(spell, ch); } finally { aimOverride = null; } }, vfx, novas, renderer, dying, updateGolem, shots, G, P, inp, enemies, look, caster, startGame, handL, handR, camera, scene, synthHand, get pose() { return curPose; }, get mv() { return mv; } };
