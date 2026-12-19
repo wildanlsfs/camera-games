@@ -65,11 +65,24 @@ export function createVfx(scene, camera, { lite = false, renderer = null } = {})
   /** Wind Cutter: bilah sabit berlapis (inti putih → hijau → halo), tiga pita melengkung, berputar. */
   function makeWindBlade(power = 1) {
     const g = new THREE.Group(), blade = new THREE.Group(); g.add(blade);
-    const crescent = (r, tube, color, opacity, arc = Math.PI * 0.9) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 3, 14, arc), mb(color, { opacity, side: THREE.DoubleSide })); m.rotation.z = Math.PI / 2 - arc / 2; return m; };
-    blade.add(crescent(0.62, 0.03, '#ffffff', 1), crescent(0.62, 0.07, '#9dffd0', 0.5), crescent(0.62, 0.14, '#38d68a', 0.18), crescent(0.42, 0.03, '#d6fff0', 0.8, Math.PI * 0.7));
-    blade.scale.set(1.15 * (0.8 + power * 0.22), 0.8 * (0.8 + power * 0.22), 1);
-    const sh = []; for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.5, 4), mb('#d6fff0', { opacity: 0.5 })); s.rotation.x = Math.PI / 2; s.position.set((i - 1) * 0.45, (i === 1 ? 0 : -0.12), 0.35); blade.add(s); sh.push(s); }
-    return { g, blade, update(t) { blade.rotation.z = Math.sin(t * 14) * 0.06; blade.scale.y = 1.1 + Math.sin(t * 22) * 0.06; } };
+    // bulan sabit pipih: sisi cembung ke depan (+z), kedua ujung runcing melengkung ke belakang
+    const crescent = (W, H, thick, color, opacity) => {
+      const N = 16, pos = [], idx = [];
+      for (let i = 0; i <= N; i++) {
+        const u = (i / N) * 2 - 1, k = 1 - u * u;           // k: 1 di tengah, 0 di ujung
+        const x = u * W, zo = H * k - H * 0.15 * Math.abs(u), zi = zo - thick * Math.pow(k, 0.7);
+        pos.push(x, zo, 0, x, zi, 0);
+      }
+      for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+      return new THREE.Mesh(geo, mb(color, { opacity, side: THREE.DoubleSide }));
+    };
+    blade.add(crescent(0.95, 0.55, 0.12, '#ffffff', 1), crescent(1.05, 0.62, 0.3, '#9dffd0', 0.5), crescent(1.2, 0.72, 0.6, '#38d68a', 0.2));
+    blade.scale.setScalar(0.8 + power * 0.22);
+    blade.rotation.set(0, 0, 0.28);                           // sabit tegak menghadap pemain, miring seperti tebasan
+    // garis angin tipis di belakang bilah
+    for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.9 - i * 0.2), mb('#d6fff0', { opacity: 0.4, side: THREE.DoubleSide })); s.rotation.x = Math.PI / 2; s.position.set((i - 1) * 0.45, 0.12, -0.5 - i * 0.12); blade.add(s); }
+    return { g, blade, update(t) { blade.rotation.z = 0.28 + Math.sin(t * 12) * 0.05; blade.rotation.y = Math.sin(t * 9) * 0.08; } };
   }
   /** Tombak petir: batang inti, ujung berkilau, cincin pelindung, dan percikan kilat acak (zigzag) di sekelilingnya. */
   function makeThunderSpear() {
