@@ -42,3 +42,25 @@ button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
 .cut { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 
 .diag { margin: 4px 0 0; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.35); color: #bff3ff; font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre; }
+
+/* panel latihan bisa dilipat; di layar kecil (HP) mulai terlipat dan HUD dibuat ringkas supaya tidak menutupi pandangan */
+.guide .ghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guide .gbody { display: grid; gap: 4px; }
+.guide.folded .gbody { display: none; }
+.guide .gbody > div { padding: 3px 6px; }
+.guide button.mini { margin: 0; padding: 4px 10px; min-height: 0; font-size: 12px; border-width: 2px; }
+.guide .ghead .mini { pointer-events: auto; }
+@media (max-width: 700px), (max-height: 520px) {
+  #hud .bar { left: 10px; font-size: 15px; gap: 5px; }
+  #hud .bar:nth-child(1) { top: 8px; } #hud .bar:nth-child(2) { top: 30px; }
+  .meter { width: min(26vw, 150px); height: 10px; border-width: 1px; }
+  .score { top: 8px; right: 10px; font-size: 13px; padding: 3px 10px; }
+  .spell { bottom: 8px; font-size: 14px; padding: 4px 12px; max-width: 70vw; border-width: 1px; opacity: .92; }
+  #pip { right: 8px; bottom: 8px; width: 96px; height: 72px; opacity: .55; border-width: 1px; }
+  .guide { left: 8px; top: 56px; max-width: 44vw; padding: 6px 8px; font-size: 11px; gap: 2px; max-height: 60vh; overflow: auto; background: rgba(10,8,30,.5); }
+  .guide .gbody > div { padding: 1px 4px; }
+  .guide small { display: none; }
+  .diag { font-size: 10px; padding: 3px 6px; }
+  #toast { top: 14%; font-size: clamp(15px, 3.6vw, 24px); }
+  .cross { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
+}

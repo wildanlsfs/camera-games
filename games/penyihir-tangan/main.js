@@ -592,6 +592,8 @@ $('go-practice').onclick = async () => {
   const r = await askCamera({ session: cam, afterOpen: async () => { await loadModels(); try { lowLightTune(cam.stream.getVideoTracks()[0]); } catch {} } });
   startGame(r === 'ok' ? 'cam' : 'demo', true);
 };
+{ const gd = $('guide'), tg = $('guide-toggle'), fold = (f) => { gd.classList.toggle('folded', f); tg.textContent = f ? 'Tampilkan' : 'Sembunyikan'; tg.setAttribute('aria-expanded', String(!f)); };
+  tg.onclick = () => fold(!gd.classList.contains('folded')); fold(matchMedia('(max-width: 700px), (max-height: 520px)').matches); } // di HP mulai terlipat
 $('exit-practice').onclick = () => { $('guide').hidden = true; ui.hud.hidden = true; $('menu').hidden = false; G.mode = 'menu'; G.practice = false; handL.set(null); handR.set(null); endCharge(); };
 $('go-cam').onclick = async () => {
   const r = await askCamera({ session: cam, afterOpen: async () => { await loadModels(); try { lowLightTune(cam.stream.getVideoTracks()[0]); } catch {} } });

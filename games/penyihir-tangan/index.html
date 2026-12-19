@@ -23,7 +23,8 @@
     <div id="spell" class="spell">—</div>
     <canvas id="pip" width="200" height="150"></canvas>
     <div id="guide" class="guide" hidden>
-      <b>🎯 Tempat latihan</b>
+      <div class="ghead"><b>🎯 Tempat latihan</b><button id="guide-toggle" class="mini" aria-expanded="true">Sembunyikan</button></div>
+      <div class="gbody">
       <div data-p="wind">👌 jempol + telunjuk → 🌀 Wind Cutter</div>
       <div data-p="sun">🤟 jempol + tengah &amp; manis → ☀️ Sunstrike</div>
       <div data-p="frost">🤙 jempol + kelingking → ❄️ Frost Nova</div>
@@ -33,6 +34,7 @@
       <pre id="diag" class="diag"></pre>
       <small>Mana tak habis · sasaran muncul lagi · lepas pose = lepaskan</small>
       <button id="exit-practice" class="ghost">Keluar latihan</button>
+      </div>
     </div>
   </div>
   <canvas id="cut" class="cut"></canvas>
