@@ -45,7 +45,7 @@ export function createVfx(scene, camera, { lite = false, renderer = null } = {})
   const camPos = { x: 0, y: 0, z: 0 };
 
   // ---------------------------------------------------------------- partikel siap pakai
-  const C = { wind: hex('#9dffd0'), windHot: hex('#ffffff'), spear: hex('#ffe45e'), spearHot: hex('#ffffff'), sun: hex('#ffa31a'), sunHot: hex('#fff2b0'), frost: hex('#8fe3ff'), frostHot: hex('#ffffff') };
+  const C = { wind: hex('#9dffd0'), windHot: hex('#ffffff'), spear: hex('#ffe45e'), spearHot: hex('#ffffff'), sun: hex('#ffa31a'), sunHot: hex('#fff2b0'), frost: hex('#8fe3ff'), frostHot: hex('#ffffff'), fire: hex('#ff7a1a'), fireHot: hex('#ffe9a0'), bolt: hex('#9db4ff'), boltHot: hex('#ffffff'), water: hex('#4db4ff'), waterHot: hex('#e3f6ff') };
   const sph = () => { const u = Math.random() * 2 - 1, a = Math.random() * 6.2832, r = Math.sqrt(1 - u * u); return [r * Math.cos(a), u, r * Math.sin(a)]; };
   /** Tersedot ke titik (center): lahir di bola radius R lalu bergerak ke pusat. */
   function spawnInward(center, R, color, hot, n, life = 0.45) {
@@ -98,6 +98,27 @@ export function createVfx(scene, camera, { lite = false, renderer = null } = {})
       bolts.forEach((b, k) => { const on = Math.random() < 0.6; b.l.visible = on; if (!on) return; const a0 = Math.random() * 6.28, z0 = rnd(-0.9, 0.9), r0 = rnd(0.12, 0.25); for (let j = 0; j < 7; j++) { const f = j / 6, aa = a0 + f * rnd(-1.2, 1.2); b.pts[j * 3] = Math.cos(aa) * (r0 + f * rnd(0.15, 0.5)); b.pts[j * 3 + 1] = Math.sin(aa) * (r0 + f * rnd(0.15, 0.5)); b.pts[j * 3 + 2] = z0 + f * rnd(-0.5, 0.5); } b.l.geometry.attributes.position.needsUpdate = true; });
       light.intensity = 2.6 + Math.random() * 1.4; } };
   }
+  /** Bola elemen (api / petir / air): inti terang + lapisan + bagian khas tiap elemen. Radius ≈ 1.1; skala diatur dari luar. */
+  function makeElementBall(kind) {
+    const PAL = { fire: ['#ff7a1a', '#ffe9a0', '#ff3d00'], bolt: ['#9db4ff', '#ffffff', '#6a5cff'], water: ['#4db4ff', '#e3f6ff', '#1d7bff'] }[kind];
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), mb(PAL[1], { opacity: 1 })), mid = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 1), mb(PAL[0], { opacity: 0.55 })), halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), mb(PAL[2], { opacity: 0.2 }));
+    g.add(core, mid, halo);
+    const ex = [], tick = [];
+    if (kind === 'fire') {
+      for (let i = 0; i < 7; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.8, 5), mb(i % 2 ? '#ffb347' : '#ff5a14', { opacity: 0.65 })); const a = (i / 7) * 6.283, el = 0.35 + (i % 3) * 0.3; c.position.set(Math.cos(a) * 0.7, Math.sin(el) * 0.75, Math.sin(a) * 0.7); c.lookAt(c.position.clone().multiplyScalar(2).add(new THREE.Vector3(0, 1.2, 0))); c.rotateX(Math.PI / 2); g.add(c); ex.push([c, i]); }
+      tick.push((t) => ex.forEach(([c, i]) => { const f = 0.8 + 0.4 * Math.abs(Math.sin(t * 13 + i * 1.7)); c.scale.set(1, f, 1); }));
+    } else if (kind === 'bolt') {
+      const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.035, 3, 20), mb('#ffffff', { opacity: 0.85 })), r2 = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.03, 3, 20), mb('#b8c6ff', { opacity: 0.7 }));
+      r2.rotation.x = 1.2; g.add(r1, r2);
+      const bolts = []; for (let i = 0; i < 4; i++) { const pts = new Float32Array(6 * 3), bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pts, 3)); const l = new THREE.Line(bg, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); l.frustumCulled = false; g.add(l); bolts.push({ l, pts }); }
+      tick.push((t) => { r1.rotation.y = t * 5; r1.rotation.z = t * 3; r2.rotation.z = -t * 6; bolts.forEach((b) => { const on = Math.random() < 0.55; b.l.visible = on; if (!on) return; const u = sph(); for (let j = 0; j < 6; j++) { const f = j / 5, r = 0.45 + f * 0.75; b.pts[j * 3] = u[0] * r + rnd(-0.18, 0.18); b.pts[j * 3 + 1] = u[1] * r + rnd(-0.18, 0.18); b.pts[j * 3 + 2] = u[2] * r + rnd(-0.18, 0.18); } b.l.geometry.attributes.position.needsUpdate = true; }); });
+    } else {
+      const drops = []; for (let i = 0; i < 5; i++) { const d = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), mb('#bfe8ff', { opacity: 0.9 })); g.add(d); drops.push(d); }
+      tick.push((t) => drops.forEach((d, i) => { const a = t * (2.2 + i * 0.3) + i * 1.26, tl = i * 0.7; d.position.set(Math.cos(a) * 1.2, Math.sin(a * 0.8 + tl) * 0.55, Math.sin(a) * 1.2); }));
+    }
+    return { g, kind, core, mid, halo, update(t, boost = 0) { const p = 1 + Math.sin(t * 16) * 0.05 + boost * 0.12; core.scale.setScalar(p); mid.scale.setScalar(p * (1 + Math.sin(t * 11) * 0.04)); halo.scale.setScalar(1 + boost * 0.25); halo.material.opacity = 0.2 + boost * 0.2; tick.forEach((f) => f(t)); } };
+  }
   /** Tiang Sunstrike: inti putih panas + selubung jingga + cincin melebar di dasar; opacity dikendalikan dari luar. */
   function makeSunColumn(radius = 1.9) {
     const g = new THREE.Group(), mats = [];
@@ -144,5 +165,5 @@ export function createVfx(scene, camera, { lite = false, renderer = null } = {})
   }
   const tmpC = new THREE.Vector3();
   function clear() { pool.clear(); for (const r of ribbons) { scene.remove(r.mesh); r.g.dispose(); } ribbons.clear(); }
-  return { pool, C, makeRibbon, pushRibbon, dropRibbon, spawnInward, spawnOut, emitTrail, spawnCount, makeWindBlade, makeThunderSpear, makeSunColumn, makeSunMarker, makeFrostNova, setViewport, update, clear, get ribbonCount() { return ribbons.size; } };
+  return { pool, C, makeRibbon, pushRibbon, dropRibbon, spawnInward, spawnOut, emitTrail, spawnCount, makeWindBlade, makeThunderSpear, makeElementBall, makeSunColumn, makeSunMarker, makeFrostNova, setViewport, update, clear, get ribbonCount() { return ribbons.size; } };
 }

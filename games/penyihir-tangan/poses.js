@@ -27,8 +27,24 @@ export function classifyRight(w, prev = null) {
   const n = extCount(e);
   if (n === 0) return 'spear';
   if (n === 4) return 'open';
+  if (n === 1 && e.index && !nI) return 'point';
   return 'none';
 }
+/** Pinch jempol–telunjuk (untuk Cleave) tanpa melihat jari lain; histeresis lewat prev. */
+export function isPinch(w, prev = false) { return !!w && w.length >= 21 && dist3(w[4], w[8]) < handSize(w) * (prev ? 0.62 : 0.42); }
+/** Normal telapak (landmark dunia: x kanan gambar, y bawah, z menjauhi kamera), ternormalisasi; dibuat menunjuk ke SISI TELAPAK. */
+export function palmNormal(w) {
+  const a = { x: w[5].x - w[0].x, y: w[5].y - w[0].y, z: w[5].z - w[0].z }, b = { x: w[17].x - w[0].x, y: w[17].y - w[0].y, z: w[17].z - w[0].z };
+  const n = { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }, m = Math.hypot(n.x, n.y, n.z) || 1;
+  return { x: n.x / m, y: n.y / m, z: n.z / m };
+}
+/** Telapak KANAN terbuka menghadap ke atas: jari terbuka, normal telapak menunjuk ke atas (y gambar negatif). */
+export function isPalmUp(w, prev = false) {
+  if (!w || w.length < 21) return false;
+  if (extCount(fingerExt(w)) < 3) return false;
+  return -palmNormal(w).y * PALM_SIGN > (prev ? 0.45 : 0.6);
+}
+const PALM_SIGN = 1;
 
 /** Arah telapak terhadap kamera dari landmark gambar: +1 menghadap kamera, -1 punggung tangan menghadap kamera, 0 menyamping/ragu. */
 export function palmFacing(img, side = 'left') {

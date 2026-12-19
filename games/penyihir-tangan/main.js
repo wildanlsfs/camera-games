@@ -3,7 +3,9 @@
 //  - Tangan KANAN: pose menyiapkan sihir, melepas pose = melepaskan ke arah tangan.
 //  - KEPALA: menoleh sedikit = berputar (joystick kepala), mendongak/menunduk = melihat atas/bawah.
 import * as THREE from 'three';
-import { classifyRight, leftMove, assignIdx, palmCenter, dedupeHands } from './poses.js';
+import { classifyRight, leftMove, assignIdx, palmCenter, dedupeHands, isPalmUp, isPinch } from './poses.js';
+import { createPunch, inPunchReach, createShake, createBall, BALLS, MOVES } from './moves.js';
+import { createCleave, cutHits, CLEAVE } from './cleave.js';
 import { rigJoints, aimFromJoints, aimSpear } from './handrig.js';
 import { buildGolem } from './golem.js';
 import { createVfx } from './vfx.js';
@@ -25,6 +27,7 @@ const LITE = Q.get('lite') === '1' || (Q.get('lite') !== '0' && /Android/i.test(
 // ------------------------------------------------------------------ renderer / dunia low poly
 const canvas = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE });
+renderer.localClippingEnabled = true; // belahan golem hasil Cleave dipotong dengan bidang
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1 : 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
@@ -177,10 +180,10 @@ function readCam(now) {
   if (inp.src !== 'cam' || !handsM || video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime; lastTs = Math.max(now, lastTs + 1); frameN++;
   let hr; try { hr = handsM.detectForVideo(video, lastTs); } catch (_) { return; }
-  const t0 = now / 1000, kp = dedupeHands(hr.landmarks || [], (hr.handedness || []).map((h) => (h && h[0] ? h[0].score : 0)));
+  const t0 = G.t, kp = dedupeHands(hr.landmarks || [], (hr.handedness || []).map((h) => (h && h[0] ? h[0].score : 0)));
   const lm = kp.map((i) => hr.landmarks[i]), wl = kp.map((i) => (hr.worldLandmarks || [])[i]);
   hr = { ...hr, handedness: kp.map((i) => (hr.handedness || [])[i]) };
-  const a = assignIdx(lm, { left: inp.left && t0 - inp.leftT < 1 ? palmCenter(inp.left.img) : null, right: inp.right && t0 - inp.rightT < 1 ? palmCenter(inp.right.img) : null }, handHint(hr)), t = now / 1000;
+  const a = assignIdx(lm, { left: inp.left && t0 - inp.leftT < 1 ? palmCenter(inp.left.img) : null, right: inp.right && t0 - inp.rightT < 1 ? palmCenter(inp.right.img) : null }, handHint(hr)), t = G.t; // SATU jam (G.t) untuk semua cap waktu input; sebelumnya performance.now vs G.t → tangan tak pernah dianggap hilang
   // tangan harus terlihat beberapa frame berturut-turut sebelum dipakai (kilatan deteksi sesaat diabaikan); sudah dipakai → langsung
   seenL = a.left >= 0 ? seenL + 1 : 0; seenR = a.right >= 0 ? seenR + 1 : 0;
   if (a.left >= 0 && (seenL >= 5 || t - inp.leftT < .4)) { inp.left = { img: lm[a.left], w: wl[a.left] }; inp.leftT = t; }
@@ -189,30 +192,31 @@ function readCam(now) {
 }
 const keys = new Set(); let mouse = { x: .5, y: .5 };
 addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code));
+let mouseDown = false; addEventListener('pointerdown', () => { mouseDown = true; }); addEventListener('pointerup', () => { mouseDown = false; });
 addEventListener('pointermove', (e) => { mouse = { x: e.clientX / innerWidth, y: e.clientY / innerHeight }; });
 
 // ------------------------------------------------------------------ state
-const G = { mode: 'menu', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, shake: 0, calibT: 0, calib: [] };
-const look = createLook(), caster = createCaster();
+const G = { mode: 'menu', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, wt: 0, freeze: false, shake: 0, calibT: 0, calib: [] };
+const look = createLook(), caster = createCaster(), ball = createBall(), cleave = createCleave(), pun = createPunch(), shX = createShake({ amp: .035 }), shY = createShake({ amp: .035 });
 const vig = $('vig'); let vigK = 0, yawV = 0, mvT = 0, mvC = 0, mvCT = 0, pitchS = 0;
 let mv = 0, rightSpeed = 0, prevRC = null, curPose = 'none', chargeFx = null;
 const best = () => { try { return +(localStorage.getItem('penyihir:best') || 0); } catch { return 0; } };
 const ui = { hud: $('hud'), hp: $('hp'), mana: $('mana'), score: $('score'), wave: $('wave'), spell: $('spell'), pip: $('pip'), toast: $('toast'), cross: $('cross') };
 let toastT = 0; function toast(s, ms = 1300) { ui.toast.textContent = s; ui.toast.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => ui.toast.classList.remove('show'), ms); }
 function startGame(src, practice = false) {
-  inp.src = src; caster.reset(); mv = 0; if (chargeFx) { camera.remove(chargeFx.g); chargeFx = null; }
+  inp.src = src; caster.reset(); resetMoves(); mv = 0; if (chargeFx) { camera.remove(chargeFx.g); chargeFx = null; }
   enemies.splice(0).forEach((e) => scene.remove(e.g)); dying.splice(0).forEach((e) => scene.remove(e.g)); vfx.clear(); novas.splice(0).forEach((n) => scene.remove(n.nv.g)); shots.splice(0).forEach((s) => scene.remove(s.g)); strikes.splice(0).forEach((s) => scene.remove(s.cl.g));
-  G.practice = practice; Object.assign(G, { mode: src === 'cam' ? 'calib' : 'play', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, calibT: 0, calib: [] });
+  G.practice = practice; Object.assign(G, { mode: src === 'cam' ? 'calib' : 'play', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, wt: 0, freeze: false, calibT: 0, calib: [] });
   Object.assign(P, { x: 0, z: 0, yaw: 0, pitch: 0 }); inp.left = inp.right = inp.face = null;
   $('menu').hidden = true; $('over').hidden = true; ui.hud.hidden = false; ui.pip.style.display = src === 'cam' ? 'block' : 'none';
   $('guide').hidden = !practice; G.pT = 0; if (src === 'cam') toast('Hadap lurus ke layar… 2 detik', 2200); else begin();
 }
 function begin() { if (G.practice) { G.wave = 0; toast('Latihan: coba tiap pose, sasaran tidak menyerang', 3000); } else nextWave(); }
 function nextWave() { G.wave++; G.toSpawn = 3 + G.wave * 2; G.spawnT = 1.5; toast(`Gelombang ${G.wave}`, 1400); }
-function gameOver() { G.mode = 'over'; ui.hud.hidden = true; if (G.score > best()) try { localStorage.setItem('penyihir:best', G.score); } catch {} $('final').textContent = G.score; $('best').textContent = best(); $('over-title').textContent = 'Kamu kalah!'; $('over').hidden = false; }
+function gameOver() { G.mode = 'over'; G.freeze = false; resetMoves(); ui.hud.hidden = true; if (G.score > best()) try { localStorage.setItem('penyihir:best', G.score); } catch {} $('final').textContent = G.score; $('best').textContent = best(); $('over-title').textContent = 'Kamu kalah!'; $('over').hidden = false; }
 
 // ------------------------------------------------------------------ sihir
-const SPELL_COL = { wind: '#bfffd8', spear: '#fff27a', sun: '#ffb02e', frost: '#9fe8ff' };
+const SPELL_COL = { wind: '#bfffd8', spear: '#fff27a', sun: '#ffb02e', frost: '#9fe8ff', fire: '#ff8a2a', bolt: '#b8c6ff', water: '#6cc4ff' };
 function startCharge(spell) {
   const g = new THREE.Group(), col = SPELL_COL[spell];
   const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(.05, 1), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(orb);
@@ -273,14 +277,149 @@ function impact(kind, at, big = false) {
   const f = new THREE.Mesh(new THREE.IcosahedronGeometry(.5 * k, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })); f.position.copy(at); scene.add(f); fxs.push({ m: f, grow: 9 * k, life: .12, flash: true, still: true, ringLife: .12 });
   ring(tmpV.copy(at).setY(0), '#' + new THREE.Color(SPELL_COL[kind]).getHexString(), (big ? 4.2 : 2.6), .4);
 }
+// ------------------------------------------------------------------ gerakan tangan kanan: pukulan, bola elemen, Cleave
+const cutCv = $('cut'), cutCx = cutCv.getContext('2d');
+const halves = [], balls = { fx: null, vel: new THREE.Vector3(), prev: new THREE.Vector3(), has: false };
+let handV = { x: 0, y: 0, z: 0 }, cutPos = null, cutMsg = 0;
+function resetMoves() { ball.reset(); cleave.reset(); pun.reset(); shX.reset(); shY.reset(); G.freeze = false; endBall(); cutCx.clearRect(0, 0, cutCv.width, cutCv.height); halves.splice(0).forEach((h) => scene.remove(h.g)); handV = { x: 0, y: 0, z: 0 }; balls.has = false; }
+function endBall() { if (!balls.fx) return; camera.remove(balls.fx.g); balls.fx = null; }
+function wasteCharge() { if (chargeFx) { caster.reset(); endCharge(); } }
+function nearestInReach(r = MOVES.reach) { let best = null, bd = 1e9; for (const e of enemies) { if (!inPunchReach(P.x, P.z, P.yaw, e.g.position.x, e.g.position.z, e.r)) continue; const d = Math.hypot(e.g.position.x - P.x, e.g.position.z - P.z); if (d < bd) { bd = d; best = e; } } return best; }
+function doPunch(sp, e) {
+  const dir = tmpV.set(e.g.position.x - P.x, 0, e.g.position.z - P.z).normalize();
+  damage(e, 1.6 + Math.min(1.5, (sp - MOVES.punchSpeed) * .6)); if (!enemies.includes(e)) { impact('wind', tmpD.copy(e.g.position).setY(1.2), false); G.shake = .3; return; }
+  e.g.position.x += dir.x * .9; e.g.position.z += dir.z * .9; if (e.state === 'attack' && e.st < ATTACK.topT) { e.state = 'walk'; e.st = 0; } // pukulan mengganggu serangan yang masih menumpuk
+  impact('wind', tmpD.copy(e.g.position).setY(1.2).addScaledVector(dir, -.5 * e.sc), false); G.shake = Math.max(G.shake, .28);
+  const hs = handR.J[9]; vfx.spawnOut(camera.localToWorld(tmpW.copy(hs)), LITE ? 6 : 12, 3, VC.wind, VC.windHot, { life: .25, drag: 4, s0: .04 });
+  ui.spell.textContent = '👊 Pukulan!';
+}
+function throwBall(kind, sp) {
+  const { o, d: dir0 } = aimRay(), dir = dir0.clone(), S = BALLS[kind], v = handV, power = clamp(.8 + (sp - MOVES.throwSpeed) * .25, .8, 1.5);
+  G.mana = Math.max(0, G.mana - S.mana); ui.spell.textContent = `${S.icon} ${S.name}!`;
+  const g = new THREE.Group(), vis = vfx.makeElementBall(kind); vis.g.scale.setScalar(.34 * power); g.add(vis.g); g.position.copy(o); scene.add(g);
+  const rb = vfx.makeRibbon({ color: SPELL_COL[kind], hot: '#ffffff', life: .35, halfW: .11, cap: 36 });
+  vfx.spawnOut(o, LITE ? 8 : 18, 3, VC[kind], VC[kind + 'Hot'], { life: .3, drag: 3.5, s0: .035 });
+  const lob = kind === 'water' ? 0 : 0;
+  shots.push({ g, dir, speed: kind === 'bolt' ? 40 : 28, life: 1.6, kind, dmg: kind === 'fire' ? 3 : kind === 'bolt' ? 3 : 2, hit: new Set(), vis, rb, t: 0, lob, onHit: (e, at) => ballHit(kind, e, at, power) });
+  G.shake = Math.max(G.shake, .12);
+}
+function ballHit(kind, e, at, power) {
+  impact(kind, at, true);
+  if (kind === 'fire') { area(at, 3.4 * power, 3.5 * power, 0, .8); for (const q of enemies) if (Math.hypot(q.g.position.x - at.x, q.g.position.z - at.z) < 3.4 * power + q.r * .6) q.burn = 3; G.shake = Math.max(G.shake, .3); }
+  if (kind === 'bolt') { // lompat ke musuh terdekat berikutnya
+    let from = e, left = 3; const used = new Set([e]);
+    while (left-- > 0) { let n = null, bd = 9; for (const q of enemies) { if (used.has(q)) continue; const d = Math.hypot(q.g.position.x - from.g.position.x, q.g.position.z - from.g.position.z); if (d < bd) { bd = d; n = q; } } if (!n) break; used.add(n); const a = tmpV.copy(from.g.position).setY(1.3), b2 = tmpD.copy(n.g.position).setY(1.3); zap(a, b2); damage(n, 2.5); if (enemies.includes(n)) impact('bolt', b2.clone(), false); from = n; }
+  }
+  if (kind === 'water') { area(at, 2.6 * power, 1.5, 3.2, 1.6); for (const q of enemies) { if (q.burn > 0 && Math.hypot(q.g.position.x - at.x, q.g.position.z - at.z) < 2.6 * power + q.r) q.burn = 0; } vfx.spawnOut(at, LITE ? 10 : 24, 4, VC.water, VC.waterHot, { life: .6, grav: 5, drag: 1.2, s0: .06 }); }
+}
+function zap(a, b) { const n = 10; for (let i = 0; i <= n; i++) { const f = i / n; vfx.emitTrail(tmpW.set(a.x + (b.x - a.x) * f + rnd(-.25, .25), a.y + (b.y - a.y) * f + rnd(-.25, .25), a.z + (b.z - a.z) * f + rnd(-.25, .25)), 2, VC.bolt, VC.boltHot, .04, .25); } }
+
+// layar → dunia: titik pinch (ruang aspek) ke NDC. Pusat telapak mentah (x dicermin) → x layar = (0.5 - c.x), y = (0.5 - c.y).
+const toAspect = (c) => ({ x: (0.5 - c.x) * 2 * camera.aspect, y: (0.5 - c.y) * 2 });
+const _sp = new THREE.Vector3();
+function screenOf(worldPos) { _sp.copy(worldPos).project(camera); return { x: _sp.x * camera.aspect, y: _sp.y, z: _sp.z }; }
+function freezeOn() { G.freeze = true; wasteCharge(); endBall(); ball.reset(); ui.spell.textContent = '🗡️ Cleave: pinch, geser, lepas = tebas'; }
+function freezeOff() { G.freeze = false; cutPos = null; }
+function cleaveFire(a, b) {
+  G.mana = Math.max(0, G.mana - CLEAVE.mana); freezeOff();
+  // titik layar → bidang potong dari mata: dua sinar (ujung garis) membentuk bidang
+  camera.updateMatrixWorld(); const eye = camera.getWorldPosition(new THREE.Vector3());
+  const ray = (p) => new THREE.Vector3(p.x / camera.aspect, p.y, .5).unproject(camera).sub(eye).normalize();
+  const ra = ray(a), rb = ray(b), n = new THREE.Vector3().crossVectors(ra, rb).normalize();
+  let cut = 0;
+  for (const e of enemies.slice()) {
+    const c = screenOf(tmpV.set(e.g.position.x, e.g.position.y + 1.4 * e.sc, e.g.position.z)), rad = Math.min(.9, (2.0 * e.sc) / Math.max(1.5, eye.distanceTo(e.g.position)) * 1.6);
+    if (c.z > 1 || c.z < -1) continue;
+    if (cutHits({ x: c.x, y: c.y }, rad * .9, a, b)) { cut++; splitGolem(e, n, eye); }
+  }
+  vfx.spawnOut(eye.clone().addScaledVector(ra, 2.2), LITE ? 8 : 18, 3, VC.wind, VC.windHot, { life: .3, s0: .04 });
+  slashFx(a, b); G.shake = Math.max(G.shake, .3); ui.spell.textContent = cut ? `🗡️ Cleave! ${cut} terbelah` : '🗡️ Cleave! (tidak kena)';
+}
+// goresan putih di layar saat tebasan muncul
+let slash = null; function slashFx(a, b) { slash = { a, b, t: 0 }; }
+function splitGolem(e, n, eye) {
+  const wasBig = e.big, pos = e.g.position.clone(), ry = e.g.rotation.y, sc = e.sc;
+  if (wasBig) { damage(e, CLEAVE.damage); if (enemies.includes(e)) { e.hit = .3; impact('wind', tmpD.copy(pos).setY(1.4), true); return; } }
+  else damage(e, 99);
+  // golem asli sudah masuk daftar 'dying'; ganti dengan dua belahan visual yang dipotong bidang dari mata lewat garis, lalu terpental ke dua sisi
+  const di = dying.indexOf(e); if (di >= 0) dying.splice(di, 1); scene.remove(e.g);
+  for (const sign of [1, -1]) {
+    const gm = buildGolem({ big: wasBig }), g = gm.root; g.scale.setScalar(sc); g.position.copy(pos); g.rotation.y = ry; scene.add(g);
+    const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n.clone().multiplyScalar(-sign), eye); // sisi positif dipertahankan
+    g.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.clippingPlanes = [pl]; o.material.side = THREE.DoubleSide; } });
+    gm.apply(deathPose(0)); gm.shadow.visible = false; halves.push({ g, gm, v: n.clone().multiplyScalar(sign * 3.2).add(new THREE.Vector3(0, 3, 0)), spin: sign * rnd(.6, 1.4), t: 0 });
+  }
+  burst(tmpV.copy(pos).setY(1.2), '#ffffff', 14, 6, .5);
+}
+function updateHalf(h, dt) {
+  h.t += dt; h.v.y -= 11 * dt; h.g.position.addScaledVector(h.v, dt);
+  if (h.g.position.y < 0) { h.g.position.y = 0; h.v.y *= -.2; h.v.x *= .6; h.v.z *= .6; }
+  if (h.g.position.y > .05) h.g.rotation.z += h.spin * dt;
+  if (h.t > 1.1) { const o = Math.max(0, 1 - (h.t - 1.1) / .6); h.g.traverse((m) => { if (m.isMesh && m.material) { m.material.transparent = true; m.material.opacity = o; } }); }
+  if (h.t > 1.7) { scene.remove(h.g); halves.splice(halves.indexOf(h), 1); }
+}
+function drawCut() {
+  const W = cutCv.width, H = cutCv.height, c = cutCx; c.clearRect(0, 0, W, H);
+  const px = (p) => [(p.x / camera.aspect * .5 + .5) * W, (1 - (p.y * .5 + .5)) * H];
+  if (G.freeze) {
+    c.fillStyle = 'rgba(110,150,255,.12)'; c.fillRect(0, 0, W, H);
+    const f = cleave.left / CLEAVE.maxFreeze; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(W * .5 - 90, 14, 180 * f, 4);
+    if (cutPos) { const [x, y] = px(cutPos); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 12, 0, 7); c.stroke(); }
+    const a = cleave.a, b = cleave.b; if (a && b) { const [x1, y1] = px(a), [x2, y2] = px(b); c.lineCap = 'round'; c.strokeStyle = 'rgba(120,200,255,.35)'; c.lineWidth = 14; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x1, y1, 6, 0, 7); c.fill(); }
+  }
+  if (slash) { slash.t += 1 / 60; const k = 1 - slash.t / .28; if (k <= 0) slash = null; else { const [x1, y1] = px(slash.a), [x2, y2] = px(slash.b); c.lineCap = 'round'; c.strokeStyle = `rgba(255,255,255,${k})`; c.lineWidth = 10 * k + 2; c.shadowColor = '#9fe8ff'; c.shadowBlur = 24; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.shadowBlur = 0; } }
+}
+
+function startBall(kind) {
+  endBall(); const g = new THREE.Group(), vis = vfx.makeElementBall(kind); vis.g.scale.setScalar(.075); g.add(vis.g); camera.add(g);
+  balls.fx = { g, vis, kind, locked: false }; ui.spell.textContent = `${BALLS[kind].icon} ${BALLS[kind].name}: goyangkan tangan = ganti · kepal = kunci`;
+}
+function switchBall(kind) { const was = balls.fx && balls.fx.locked; startBall(kind); if (balls.fx) balls.fx.locked = !!was; vfx.spawnOut(camera.localToWorld(tmpW.copy(handR.J[9])), LITE ? 8 : 16, 2.2, VC[kind], VC[kind + 'Hot'], { life: .35, drag: 3, s0: .035 }); }
 function handleCaster(dt) {
   const t = G.t; let pose = 'none';
-  if (inp.src === 'demo') pose = keys.has('Digit1') ? 'wind' : keys.has('Digit2') ? 'spear' : keys.has('Digit3') ? 'sun' : keys.has('Digit4') ? 'frost' : 'open';
-  else if (inp.right && t - inp.rightT < HOLD) { pose = classifyRight(inp.right.w, curPose); }
+  if (inp.src === 'demo') pose = keys.has('Digit1') ? 'wind' : keys.has('Digit2') ? 'spear' : keys.has('Digit3') ? 'sun' : keys.has('Digit4') ? 'frost' : keys.has('Digit5') ? 'point' : keys.has('Digit6') ? 'ballup' : 'open';
+  else if (inp.right && t - inp.rightT < HOLD) { pose = classifyRight(inp.right.w, curPose); if (isPalmUp(inp.right.w, ball.state !== 'idle')) pose = 'ballup'; }
   curPose = pose;
   const rc = inp.right ? palmCenter(inp.right.img) : null;
   if (rc && prevRC && dt > 0) rightSpeed = rightSpeed * .6 + (Math.hypot(rc.x - prevRC.x, rc.y - prevRC.y) / dt) * .4; else rightSpeed *= .8; prevRC = rc;
-  const ev = caster.update(pose, dt, G.mana, { speed: rightSpeed });
+  // kecepatan tangan di ruang kamera orang pertama (depan = -z), dihaluskan
+  if (handR.seen && dt > 0) { const j = handR.J[9]; if (balls.has) { const k = .5; handV = { x: handV.x * (1 - k) + (j.x - balls.prev.x) / dt * k, y: handV.y * (1 - k) + (j.y - balls.prev.y) / dt * k, z: handV.z * (1 - k) + (j.z - balls.prev.z) / dt * k }; } balls.prev.copy(j); balls.has = true; } else { handV = { x: 0, y: 0, z: 0 }; balls.has = false; }
+  if (inp.src === 'demo') handV = keys.has('Space') ? { x: 0, y: 0, z: -3.6 } : { x: 0, y: 0, z: 0 };
+  const okHand = !!(inp.right && t - inp.rightT < HOLD);
+  const speed3 = inp.src === 'demo' ? (keys.has('Space') ? 3 : 0) : Math.hypot(handV.x, handV.y, handV.z), fist = pose === 'spear' || (inp.src === 'demo' && (keys.has('KeyF') || keys.has('Space')));
+
+  // --- Cleave (membekukan dunia)
+  {
+    const demo = inp.src === 'demo', pinch = demo ? mouseDown : okHand && isPinch(inp.right.w, cleave.a != null), pos = demo ? { x: (mouse.x * 2 - 1) * camera.aspect, y: -(mouse.y * 2 - 1) } : okHand && rc ? toAspect(rc) : null;
+    if (pinch && pos) cutPos = pos;
+    // titik pinch = ujung jempol & telunjuk (tengahnya), lebih tepat dari pusat telapak
+    let pp = pos; if (inp.src !== 'demo' && okHand && pinch) { const q = { x: (inp.right.img[4].x + inp.right.img[8].x) / 2, y: (inp.right.img[4].y + inp.right.img[8].y) / 2 }; pp = toAspect(q); cutPos = pp; }
+    const ev = cleave.update({ point: pose === 'point' && cleave.state === 'idle', pinch, pos: pp, lost: !okHand, fist: fist, mana: G.mana, dt });
+    for (const e of ev) {
+      if (e.type === 'enter') freezeOn();
+      if (e.type === 'fire') cleaveFire(e.a, e.b);
+      if (e.type === 'cancel') { freezeOff(); ui.spell.textContent = `Cleave batal (${e.reason})`; }
+      if (e.type === 'short') ui.spell.textContent = 'Garis terlalu pendek, geser lebih jauh';
+    }
+    if (G.freeze) return; // tahap beku: hanya Cleave yang dibaca
+  }
+
+  // --- pukulan: kepalan melesat ke depan ke arah golem yang terjangkau
+  const near = (G.mode === 'play' && !G.freeze) ? nearestInReach() : null, ph = pun.update(fist && okHand, handV, dt, !!near);
+  if (ph && near) { wasteCharge(); doPunch(ph.speed, near); }
+
+  // --- bola elemen: telapak ke atas, goyang = ganti, kepal = kunci, ayun = lempar
+  const sh = okHand && inp.right ? (shX.update(handV.x * 0 + (handR.seen ? handR.J[9].x : 0), t) | shY.update(handR.seen ? handR.J[9].y : 0, t)) : 0;
+  const bev = ball.update({ palmUp: pose === 'ballup' && okHand && !fist, fist: fist && okHand, shake: !!sh, speed: speed3, mana: G.mana, dt });
+  for (const e of bev) {
+    if (e.type === 'spawn') { wasteCharge(); startBall(e.element); }
+    if (e.type === 'switch') { switchBall(e.element); }
+    if (e.type === 'lock') { if (balls.fx) { balls.fx.locked = true; vfx.spawnOut(camera.localToWorld(tmpW.copy(handR.J[9])), LITE ? 6 : 12, 1.5, VC[e.element], VC[e.element + 'Hot'], { life: .25, drag: 4, s0: .03 }); } ui.spell.textContent = `${BALLS[e.element].icon} Terkunci: ayunkan tangan untuk melempar`; }
+    if (e.type === 'throw') { endBall(); throwBall(e.element, e.speed); }
+    if (e.type === 'cancel') { endBall(); if (e.reason === 'mana') ui.spell.textContent = 'Mana tidak cukup'; }
+  }
+  if (balls.fx) { const f = balls.fx; f.g.position.copy(handR.J[9]).add(new THREE.Vector3(0, .06, -.04)); f.vis.update(G.wt, f.locked ? 1 : 0); f.g.scale.setScalar(f.locked ? .75 : 1); camera.localToWorld(tmpW.copy(f.g.position)); if (Math.random() < .6) vfx.spawnInward(tmpW, .2, VC[f.kind], VC[f.kind + 'Hot'], 1, .3); }
+  const ev = caster.update(ball.state !== 'idle' ? 'none' : pose, dt, G.mana, { speed: rightSpeed });
   for (const e of ev) {
     if (e.type === 'start') { startCharge(e.spell); ui.spell.textContent = `${SPELLS[e.spell].icon} ${SPELLS[e.spell].name}: lepas pose untuk melepaskan`; }
     if (e.type === 'release') { release(e.spell, e.charge); endCharge(); }
@@ -309,21 +448,22 @@ function handleCaster(dt) {
 }
 
 // ------------------------------------------------------------------ loop
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 85 : 70; camera.updateProjectionMatrix(); vfx.setViewport(h * renderer.getPixelRatio(), camera.fov); }
+function resize() { const w = innerWidth, h = innerHeight; cutCv.width = w; cutCv.height = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 85 : 70; camera.updateProjectionMatrix(); vfx.setViewport(h * renderer.getPixelRatio(), camera.fov); }
 addEventListener('resize', resize); resize();
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); frameCount++;
-  const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt;
+  const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt; const wd = G.freeze ? 0 : dt; G.wt += wd; // wd = waktu dunia (0 saat Cleave membekukan)
   readCam(now);
   if (G.mode === 'calib') calibrate(dt); else if (G.mode === 'play') tick(dt);
-  vfx.update(dt, G.t);
-  for (const f of fxs.slice()) { f.life -= dt; if (f.ringLife) { const s = f.m.scale.x + f.grow * dt; f.m.scale.setScalar(s); f.m.material.opacity = clamp(f.life / f.ringLife, 0, 1) * (f.flash ? 1 : .8); } else if (!f.still) { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.life <= 0) { scene.remove(f.m); fxs.splice(fxs.indexOf(f), 1); } }
+  vfx.update(wd, G.wt);
+  for (const f of fxs.slice()) { f.life -= wd; if (f.ringLife) { const s = f.m.scale.x + f.grow * wd; f.m.scale.setScalar(s); f.m.material.opacity = clamp(f.life / f.ringLife, 0, 1) * (f.flash ? 1 : .8); } else if (!f.still) { f.v.y -= 9 * wd; f.m.position.addScaledVector(f.v, wd); } if (f.life <= 0) { scene.remove(f.m); fxs.splice(fxs.indexOf(f), 1); } }
   camera.rotation.set(P.pitch, P.yaw, 0);
   camera.position.set(P.x, 1.7, P.z);
   if (G.shake > 0) { G.shake -= dt; camera.position.x += rnd(-.04, .04) * G.shake * 2; camera.position.y += rnd(-.04, .04) * G.shake * 2; }
   { const v = clamp(Math.abs(mv) * .5 + Math.abs(yawV) * .35, 0, .75); vigK += (v - vigK) * (1 - Math.exp(-dt / .25)); vig.style.opacity = vigK.toFixed(2); }
   renderer.render(scene, camera);
+  drawCut();
   if (inp.src === 'cam' && G.mode !== 'menu') drawPip();
 }
 function calibrate(dt) {
@@ -342,6 +482,7 @@ let frameCount = 0;
 function updateGolem(e, dt) {
   const p = e.g.position, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), gm = e.gm;
   e.slow = Math.max(0, e.slow - dt); e.hit = Math.max(0, e.hit - dt); e.hurtT += dt; e.idleT += dt; e.st += dt;
+  if (e.burn > 0) { e.burn -= dt; e.burnT = (e.burnT || 0) + dt; if (inView(e)) vfx.emitTrail(tmpV.set(p.x, 1.1 * e.sc, p.z), LITE ? 0 : 1, VC.fire, VC.fireHot, .35 * e.sc, .45); if (e.burnT >= .5) { e.burnT = 0; damage(e, .7); if (e.state === 'dead') return; } }
   const turn = Math.atan2(dx, dz); let dy = turn - e.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.g.rotation.y += dy * Math.min(1, dt * (e.state === 'attack' ? 2 : 5));
   const slowK = e.slow > 0 ? .4 : 1;
   let pose;
@@ -378,7 +519,8 @@ function tick(dt) {
     const w = keys.has('KeyW'), s = keys.has('KeyS'), p = curPose;
     const L = synthHand({ side: 'left', mx: .22, palmToCamera: !s, cy: .6, tilt: 10, ext: w || s ? {} : { index: false, middle: false, ring: false, pinky: false } });
     const rp = { wind: 'wind', spear: null, sun: 'sun', frost: 'frost' }[p];
-    const R = synthHand({ side: 'right', mx: .78, cy: .58, tilt: 35, pinch: rp || null, ext: p === 'spear' ? { index: false, middle: false, ring: false, pinky: false } : p === 'sun' ? { index: true } : {} });
+    const fistDemo = p === 'spear' || keys.has('KeyF') || keys.has('Space'), pointDemo = p === 'point';
+    const R = synthHand({ side: 'right', mx: .78, cy: .58, tilt: 35, pinch: rp || null, ext: fistDemo ? { index: false, middle: false, ring: false, pinky: false } : pointDemo ? { middle: false, ring: false, pinky: false } : p === 'sun' ? { index: true } : {} });
     inp.left = { img: L.img, w: L.w }; inp.right = { img: R.img, w: R.w }; inp.leftT = inp.rightT = t;
     lm = { move: (w ? 1 : 0) - (s ? .6 : 0) };
   } else if (inp.left && t - inp.leftT < HOLD) lm = leftMove(inp.left.img, inp.left.w);
@@ -389,42 +531,45 @@ function tick(dt) {
   // tangan kiri tidak terlihat → berhenti (bukan meluncur terus)
   // perintah gerak harus stabil ±0.15 dtk sebelum dipakai (pose yang berkedip tidak membuat badan tersentak)
   if (!okL) { mv = 0; mvC = 0; mvCT = 0; } else { if (Math.sign(lm.move) === Math.sign(mvC) && Math.abs(lm.move - mvC) < .5) mvCT = 0; else { mvCT += dt; if (mvCT >= .15) { mvC = lm.move; mvCT = 0; } } mv += (mvC - mv) * (1 - Math.exp(-dt / .3)); }
-  const sp = 5 * mv; P.x += -Math.sin(P.yaw) * sp * dt; P.z += -Math.cos(P.yaw) * sp * dt;
+  const sp = G.freeze ? 0 : 5 * mv; P.x += -Math.sin(P.yaw) * sp * dt; P.z += -Math.cos(P.yaw) * sp * dt;
   const rr = Math.hypot(P.x, P.z); if (rr > ARENA - 2) { P.x *= (ARENA - 2) / rr; P.z *= (ARENA - 2) / rr; }
   // --- sihir (tangan kanan)
   handleCaster(dt);
-  G.mana = G.practice ? 100 : Math.min(100, G.mana + 8 * dt);
+  const wdt = G.freeze ? 0 : dt; // waktu dunia: 0 selama Cleave membekukan
+  G.mana = G.practice ? 100 : Math.min(100, G.mana + 8 * wdt);
   if (G.practice) {
     for (const el of $('guide').querySelectorAll('[data-p]')) el.classList.toggle('on', el.dataset.p === curPose);
-    G.pT -= dt; const want = 5; if (enemies.length < want && G.pT <= 0) { const k = enemies.length, an = -Math.PI / 2 + (k - 2) * .5 + (Math.random() - .5) * .2, d = 9 + Math.random() * 12; spawnEnemy(k === 4, { x: P.x + Math.cos(an) * d, z: P.z + Math.sin(an) * d }); G.pT = .6; }
+    G.pT -= wdt; const want = 5; if (enemies.length < want && G.pT <= 0) { const k = enemies.length, an = -Math.PI / 2 + (k - 2) * .5 + (Math.random() - .5) * .2, d = 9 + Math.random() * 12; spawnEnemy(k === 4, { x: P.x + Math.cos(an) * d, z: P.z + Math.sin(an) * d }); G.pT = .6; }
   }
   // --- musuh
-  if (!G.practice && G.toSpawn > 0 && (G.spawnT -= dt) <= 0) { spawnEnemy(G.wave >= 3 && Math.random() < .25); G.toSpawn--; G.spawnT = Math.max(.7, 2 - G.wave * .12); }
+  if (!G.practice && G.toSpawn > 0 && (G.spawnT -= wdt) <= 0) { spawnEnemy(G.wave >= 3 && Math.random() < .25); G.toSpawn--; G.spawnT = Math.max(.7, 2 - G.wave * .12); }
   if (!G.practice && G.toSpawn === 0 && enemies.length === 0) nextWave();
-  for (const e of enemies.slice()) updateGolem(e, dt);
-  for (const e of dying.slice()) { e.st += dt; e.gm.apply(deathPose(e.st)); e.gm.tint({ flash: 0, ice: 0, glow: 0 }); e.gm.shadow.material.opacity = Math.max(0, .28 * (1 - e.st / DEATH_T)); if (e.st >= DEATH_T) { scene.remove(e.g); dying.splice(dying.indexOf(e), 1); } }
+  if (!G.freeze) for (const e of enemies.slice()) updateGolem(e, dt);
+  for (const e of dying.slice()) { e.st += wdt; e.gm.apply(deathPose(e.st)); e.gm.tint({ flash: 0, ice: 0, glow: 0 }); e.gm.shadow.material.opacity = Math.max(0, .28 * (1 - e.st / DEATH_T)); if (e.st >= DEATH_T) { scene.remove(e.g); dying.splice(dying.indexOf(e), 1); } }
   // --- proyektil
   for (const s of shots.slice()) {
-    s.life -= dt; s.t += dt; s.g.position.addScaledVector(s.dir, s.speed * dt); if (s.vis) s.vis.update(G.t);
-    vfx.pushRibbon(s.rb, s.g.position, G.t); vfx.emitTrail(s.g.position, LITE ? 1 : 2, VC[s.kind], VC[s.kind + 'Hot'], s.kind === 'spear' ? .12 : .18, .3);
+    s.life -= wdt; s.t += wdt; s.g.position.addScaledVector(s.dir, s.speed * wdt); if (s.vis) s.vis.update(G.t);
+    vfx.pushRibbon(s.rb, s.g.position, G.wt); vfx.emitTrail(s.g.position, LITE ? 1 : 2, VC[s.kind], VC[s.kind + 'Hot'], s.kind === 'spear' ? .12 : .18, .3);
     let dead = s.life <= 0 || s.g.position.y < 0;
     for (const e of enemies.slice()) {
       if (s.hit.has(e)) continue; const c = e.g.position, dd = Math.hypot(c.x - s.g.position.x, c.z - s.g.position.z, (c.y + 1) - s.g.position.y);
       if (dd < e.r + .6) {
         s.hit.add(e); damage(e, s.dmg); impact(s.kind, s.g.position.clone(), false);
         if (s.kind === 'spear') { area(s.g.position, 3, 4); impact('spear', s.g.position.clone(), true); G.shake = Math.max(G.shake, .25); dead = true; break; }
+        if (s.onHit) { s.onHit(e, s.g.position.clone()); dead = true; break; }
       }
     }
     if (dead) { if (s.kind === 'spear') vfx.spawnOut(s.g.position, LITE ? 8 : 16, 5, VC.spear, VC.spearHot, { life: .4, drag: 2.5, s0: .05 }); vfx.dropRibbon(s.rb); scene.remove(s.g); shots.splice(shots.indexOf(s), 1); }
   }
   for (const s of strikes.slice()) {
-    s.t += dt; const k = clamp(s.t / s.delay, 0, 1);
+    s.t += wdt; const k = clamp(s.t / s.delay, 0, 1);
     if (!s.done) { s.cl.set(.3 + k * .7); if (Math.random() < .6) vfx.spawnInward(tmpV.copy(s.at).setY(.3), 2.4 - k * 1.4, VC.sun, VC.sunHot, 1, .45); }
     if (!s.done && s.t >= s.delay) { s.done = true; area(s.at, 3.2, s.dmg, 0, 1.5); impact('sun', tmpD.copy(s.at).setY(.6), true); vfx.spawnOut(tmpD.copy(s.at).setY(.4), LITE ? 18 : 40, 9, VC.sun, VC.sunHot, { life: .9, grav: 5, drag: 1.2, s0: .07, up: 5 }); G.shake = .5; s.hitT = s.t; }
     if (s.done) { const q = (s.t - s.hitT) / .5; s.cl.set(Math.max(0, 1 - q)); }
     if (s.done && s.t - s.hitT >= .5) { scene.remove(s.cl.g); strikes.splice(strikes.indexOf(s), 1); }
   }
-  for (const n of novas.slice()) { n.t += dt; const k = clamp(n.t / n.life, 0, 1); n.nv.set(k, k < .55 ? 1 : 1 - (k - .55) / .45); if (n.t >= n.life) { scene.remove(n.nv.g); novas.splice(novas.indexOf(n), 1); } }
+  for (const h of halves.slice()) updateHalf(h, wdt);
+  for (const n of novas.slice()) { n.t += wdt; const k = clamp(n.t / n.life, 0, 1); n.nv.set(k, k < .55 ? 1 : 1 - (k - .55) / .45); if (n.t >= n.life) { scene.remove(n.nv.g); novas.splice(novas.indexOf(n), 1); } }
   ui.hp.style.width = `${clamp(G.hp, 0, 100)}%`; ui.mana.style.width = `${clamp(G.mana, 0, 100)}%`; ui.score.textContent = G.score; ui.wave.textContent = G.wave;
   if (G.practice) G.hp = 100; else if (G.hp <= 0) gameOver();
 }
@@ -450,4 +595,4 @@ $('again').onclick = () => startGame(inp.src, false);
 $('to-menu').onclick = () => { $('over').hidden = true; $('menu').hidden = false; G.mode = 'menu'; handL.set(null); handR.set(null); };
 $('best').textContent = best();
 requestAnimationFrame(frame);
-if (Q.has('debug')) window.__game = { fire(spell, o, d, ch = 1) { aimOverride = { o: o.clone(), d: d.clone().normalize() }; try { release(spell, ch); } finally { aimOverride = null; } }, vfx, novas, renderer, dying, updateGolem, shots, G, P, inp, enemies, look, caster, startGame, handL, handR, camera, scene, synthHand, get pose() { return curPose; }, get mv() { return mv; } };
+if (Q.has('debug')) window.__game = { fire(spell, o, d, ch = 1) { aimOverride = { o: o.clone(), d: d.clone().normalize() }; try { release(spell, ch); } finally { aimOverride = null; } }, vfx, novas, renderer, dying, updateGolem, shots, G, P, inp, enemies, look, caster, startGame, handL, handR, camera, scene, synthHand, ball, cleave, halves, resetMoves, throwBall, doPunch, cleaveFire, nearestInReach, spawnEnemy, keys, get pose() { return curPose; }, get mv() { return mv; } };

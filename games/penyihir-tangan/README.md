@@ -45,3 +45,13 @@ Objek: Wind Cutter = bilah sabit tiga lapis + tiga pita; Tombak Petir = batang i
 - **Tanpa lampu dinamis**: cahaya inti golem = sprite aditif, bukan `PointLight` (tiap lampu menambah biaya shading ke semua objek).
 - **Shading**: langit bergradasi + kabut sewarna cakrawala, matahari hangat + isi dingin dari sisi lawan, tanah berwarna per-vertex (variasi rumput), bayangan kontak lembut (satu InstancedMesh) menggantikan bayangan real-time yang mahal.
 - Ukur: `?debug` lalu `__game.renderer.info.render.calls`.
+
+## Pukulan, Bola Elemen, dan Cleave
+- **Pukulan:** kepalan tangan kanan diayun cepat ke depan ke golem dalam jangkauan ±2,4 m = pukulan (tanpa mana, damage kecil, golem terdorong dan serangannya yang sedang menumpuk terganggu, jeda 0,45 dtk). Kepalan yang lambat tetap mengisi Tombak Petir; mengayun membatalkan charge tombak.
+- **Bola Elemen:** telapak kanan terbuka menghadap ATAS memunculkan bola (mulai dari api). Goyangkan tangan = ganti api → petir → air. Kepal = kunci. Ayunkan seperti melempar = bola terbang ke arah bidikan. Mana dipakai saat dilempar, jadi membatalkan tidak rugi.
+  - 🔥 api: ledakan area + terbakar 3 dtk · 🌩️ petir: kena satu musuh lalu melompat ke hingga 3 musuh terdekat · 💧 air: dorong, memperlambat, memadamkan api.
+- **Cleave:** telunjuk ke atas membekukan dunia (jam dunia `G.wt` berhenti, `G.t` jalan terus untuk input dan UI). Selama beku hanya Cleave yang dibaca. Pinch jempol+telunjuk menaruh pangkal garis, geser menentukan panjang (maks 2,2 satuan layar), lepas pinch = tebasan. Bidang potong = bidang dari mata lewat garis di layar. Golem kecil terbelah dua (belahan dipotong bidang dengan clipping), golem besar kena damage 10. Batal bila: 4 dtk habis, tangan hilang 0,6 dtk, atau dikepal 0,5 dtk. Mana 20 ditarik saat tebasan jadi.
+- Mode tanpa kamera: tombol 5 = telunjuk (Cleave; mouse = titik pinch, klik = pinch), 6 = telapak ke atas, F = kepal, Space = ayun.
+- Murni & tertes: `moves.js` (pukulan, goyangan, mesin bola), `cleave.js` (mesin Cleave + geometri garis), `poses.js` (`point`, `isPinch`, `isPalmUp`).
+- Ambang yang perlu dituning dengan kamera asli: `MOVES.punchSpeed` / `throwSpeed` (kecepatan ayun), `createShake({amp})`, ambang telapak-ke-atas di `isPalmUp` (0,6 masuk / 0,45 tahan).
+- Perbaikan sampingan: cap waktu input tangan memakai satu jam (`G.t`); sebelumnya `performance.now` dibanding `G.t` sehingga tangan hilang tidak dianggap hilang.

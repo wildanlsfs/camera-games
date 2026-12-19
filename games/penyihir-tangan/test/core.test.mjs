@@ -13,7 +13,9 @@ test('pose tangan kanan dikenali: wind / sun / frost / tombak / terbuka', () => 
   assert.equal(classifyRight(R({ pinch: 'frost' }).w), 'frost');
   assert.equal(classifyRight(R({ ext: { index: false, middle: false, ring: false, pinky: false } }).w), 'spear');
   assert.equal(classifyRight(R({}).w), 'open');
-  assert.equal(classifyRight(R({ ext: { index: true, middle: false, ring: false, pinky: false } }).w), 'none');
+  // telunjuk tunggal dulu 'none'; sekarang pose Cleave ('point'). Perubahan disengaja: hanya telunjuk yang lurus, jempol tidak menyentuhnya.
+  assert.equal(classifyRight(R({ ext: { index: true, middle: false, ring: false, pinky: false } }).w), 'point');
+  assert.equal(classifyRight(R({ ext: { index: false, middle: true, ring: false, pinky: false } }).w), 'none');
 });
 test('histeresis: pose yang sedang aktif bertahan pada sentuhan jempol yang agak longgar', () => {
   const h = R({ pinch: 'wind' }); h.w[4] = { x: h.w[8].x + 0.016, y: h.w[8].y, z: h.w[8].z };
