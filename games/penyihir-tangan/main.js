@@ -232,6 +232,7 @@ function aimRay(spear = false) {
 }
 function currentAim() { return aimRay().d; }
 const SPELL_HOT = { wind: '#ffffff', spear: '#ffffff', sun: '#fff2b0', frost: '#ffffff' };
+const WIND_BIAS = { x: 0.07, y: 0.07 }; // ~4 derajat ke kiri dan ke bawah
 let aimOverride = null; // hanya dipakai debug/tes: paksa titik & arah tembak lewat jalur release() yang sama
 function release(spell, charge) {
   const S = SPELLS[spell]; G.mana = Math.max(0, G.mana - S.mana); ui.spell.textContent = `${S.icon} ${S.name}!`;
@@ -239,6 +240,10 @@ function release(spell, charge) {
   // letupan di tangan: tahap "charge release" (bara keluar, bola kecil, lalu hilang cepat)
   vfx.spawnOut(o, LITE ? 10 : 22, 3.2 + power * 1.2, VC[spell], VC[spell + 'Hot'], { life: .35, drag: 3.5, s0: .035 });
   if (spell === 'wind') {
+    if (!aimOverride) { // koreksi bidikan Wind Cutter: sedikit ke kiri-bawah (dalam sumbu kamera)
+      const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+      dir.addScaledVector(r, -WIND_BIAS.x).addScaledVector(u, -WIND_BIAS.y).normalize();
+    }
     const bl = vfx.makeWindBlade(power), g = bl.g; g.position.copy(o); g.lookAt(o.clone().add(dir)); scene.add(g);
     const rb = vfx.makeRibbon({ color: '#38d68a', hot: '#eafff6', life: .38, halfW: .1, cap: 36 });
     shots.push({ g, dir, speed: 34, life: 1.1, kind: 'wind', dmg: 2 + power * 1.5, hit: new Set(), vis: bl, rb, t: 0 });
