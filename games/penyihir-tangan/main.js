@@ -345,9 +345,9 @@ function splitGolem(e, n, eye) {
   const di = dying.indexOf(e); if (di >= 0) dying.splice(di, 1); scene.remove(e.g);
   for (const sign of [1, -1]) {
     const gm = buildGolem({ big: wasBig }), g = gm.root; g.scale.setScalar(sc); g.position.copy(pos); g.rotation.y = ry; scene.add(g);
-    const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n.clone().multiplyScalar(-sign), eye); // sisi positif dipertahankan
+    const nk = n.clone().multiplyScalar(-sign), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(nk, eye); // sisi positif (arah nk) dipertahankan
     g.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.clippingPlanes = [pl]; o.material.side = THREE.DoubleSide; } });
-    gm.apply(deathPose(0)); gm.shadow.visible = false; halves.push({ g, gm, v: n.clone().multiplyScalar(sign * 3.2).add(new THREE.Vector3(0, 3, 0)), spin: sign * rnd(.6, 1.4), t: 0 });
+    gm.apply(deathPose(0)); gm.shadow.visible = false; halves.push({ g, gm, pl, nk, eye: eye.clone(), p0: pos.clone(), v: nk.clone().multiplyScalar(2.6).add(new THREE.Vector3(0, 2.2, 0)), spin: sign * rnd(.6, 1.4), t: 0 }); // terlempar MENJAUHI garis (ke sisi yang dipertahankan)
   }
   burst(tmpV.copy(pos).setY(1.2), '#ffffff', 14, 6, .5);
 }
@@ -355,6 +355,7 @@ function updateHalf(h, dt) {
   h.t += dt; h.v.y -= 11 * dt; h.g.position.addScaledVector(h.v, dt);
   if (h.g.position.y < 0) { h.g.position.y = 0; h.v.y *= -.2; h.v.x *= .6; h.v.z *= .6; }
   if (h.g.position.y > .05) h.g.rotation.z += h.spin * dt;
+  h.pl.setFromNormalAndCoplanarPoint(h.nk, tmpV.copy(h.eye).add(tmpD.copy(h.g.position).sub(h.p0))); // bidang potong ikut bergerak bersama belahan (sebelumnya diam di dunia → belahan yang bergerak terhapus)
   if (h.t > 1.1) { const o = Math.max(0, 1 - (h.t - 1.1) / .6); h.g.traverse((m) => { if (m.isMesh && m.material) { m.material.transparent = true; m.material.opacity = o; } }); }
   if (h.t > 1.7) { scene.remove(h.g); halves.splice(halves.indexOf(h), 1); }
 }
