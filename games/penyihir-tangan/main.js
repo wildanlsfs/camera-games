@@ -28,31 +28,59 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1 : 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#8fb8ff'); scene.fog = new THREE.Fog('#a9c8ff', 22, 75);
+{ // langit gradasi (zenith biru tua → cakrawala pucat hangat) lewat tekstur kecil; kabut sewarna cakrawala agar menyatu
+  const c = document.createElement('canvas'); c.width = 2; c.height = 128; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#4f86e8'); gr.addColorStop(.55, '#8fc0ff'); gr.addColorStop(.82, '#d6e8ff'); gr.addColorStop(1, '#ffe9c9'); x.fillStyle = gr; x.fillRect(0, 0, 2, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+}
+scene.fog = new THREE.Fog('#d9e6f5', 26, 82);
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 200); camera.rotation.order = 'YXZ'; camera.position.set(0, 1.7, 0);
 scene.add(camera);
-scene.add(new THREE.HemisphereLight('#dfe8ff', '#6a8a5a', 1.15));
-const sun = new THREE.DirectionalLight('#fff1d0', 1.7); sun.position.set(-20, 30, 10); scene.add(sun);
+scene.add(new THREE.HemisphereLight('#cfe0ff', '#5d7a4c', 0.95));
+const sun = new THREE.DirectionalLight('#ffe2b0', 2.1); sun.position.set(-22, 26, 12); scene.add(sun);
+const fill = new THREE.DirectionalLight('#8fb0ff', 0.35); fill.position.set(18, 8, -16); scene.add(fill); // isi dingin dari sisi berlawanan: sisi gelap tidak mati
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
 const glow = (c) => new THREE.MeshBasicMaterial({ color: c });
 const ARENA = 36;
 {
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 14, 24), lam('#6fae5e')); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  const pos = ground.geometry.attributes.position; // sedikit bergelombang (low poly)
-  for (let i = 1; i < pos.count; i++) pos.setZ(i, (Math.sin(i * 12.9898) * 43758.5453 % 1) * 0.25);
-  ground.geometry.computeVertexNormals();
-  const trunk = new THREE.CylinderGeometry(.25, .35, 1.6, 5), leaf = new THREE.ConeGeometry(1.4, 3.2, 6), rock = new THREE.DodecahedronGeometry(1, 0), cry = new THREE.OctahedronGeometry(.7, 0);
-  for (let i = 0; i < 90; i++) {
-    const a = Math.random() * Math.PI * 2, r = rnd(8, ARENA + 10), x = Math.cos(a) * r, z = Math.sin(a) * r, k = i % 6;
-    if (k < 3) {
-      const g = new THREE.Group(); g.position.set(x, 0, z); const s = rnd(.8, 1.7); g.scale.setScalar(s);
-      const t = new THREE.Mesh(trunk, lam('#7a5a3a')); t.position.y = .8; const l = new THREE.Mesh(leaf, lam(['#3f8f4f', '#4aa35a', '#2f7a4a'][i % 3])); l.position.y = 3; const l2 = new THREE.Mesh(leaf, lam('#4aa35a')); l2.position.y = 4.1; l2.scale.setScalar(.7);
-      g.add(t, l, l2); scene.add(g);
-    } else if (k < 5) { const m = new THREE.Mesh(rock, lam('#8a8fa0')); m.position.set(x, .3, z); m.scale.set(rnd(.6, 1.6), rnd(.5, 1.1), rnd(.6, 1.6)); m.rotation.y = Math.random() * 6; scene.add(m); }
-    else { const m = new THREE.Mesh(cry, lam(['#9b7bff', '#7fe7ff', '#ff7ab8'][i % 3], { emissive: '#222266', emissiveIntensity: .6 })); m.position.set(x, 1, z); m.scale.set(1, rnd(1.4, 2.4), 1); scene.add(m); }
+  const gg = new THREE.CircleGeometry(ARENA + 14, 24); const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const pos = gg.attributes.position, gcol = new Float32Array(pos.count * 3), cA = new THREE.Color('#5f9e4f'), cB = new THREE.Color('#86bd63'), cC = new THREE.Color('#4f8a46'), tmpc = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) { // sedikit bergelombang + warna rumput bervariasi (terang/gelap per area)
+    if (i > 0) pos.setZ(i, (Math.sin(i * 12.9898) * 43758.5453 % 1) * 0.25);
+    const n = (Math.sin(pos.getX(i) * .21) + Math.cos(pos.getY(i) * .17) + Math.sin((pos.getX(i) + pos.getY(i)) * .09)) / 3, h = (Math.sin(i * 78.233) * 43758.5453 % 1);
+    tmpc.copy(n > 0 ? cB : cC).lerp(cA, 1 - Math.min(1, Math.abs(n) * 1.6)).multiplyScalar(0.94 + h * 0.1); gcol[i * 3] = tmpc.r; gcol[i * 3 + 1] = tmpc.g; gcol[i * 3 + 2] = tmpc.b;
   }
-  for (let i = 0; i < 24; i++) { // awan low poly
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(3, 6), 0), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false })); const a = Math.random() * 6.28; m.position.set(Math.cos(a) * rnd(40, 90), rnd(22, 38), Math.sin(a) * rnd(40, 90)); m.scale.y = .45; scene.add(m);
+  gg.setAttribute('color', new THREE.BufferAttribute(gcol, 3)); gg.computeVertexNormals();
+  const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const BLOBS = [];
+  // ---- dunia di-instance: tiap jenis benda = SATU draw call (bukan ratusan mesh terpisah). Warna per-instance lewat instanceColor.
+  // instancing PER SEKTOR (12 irisan sudut): tiap jenis benda di sektor = 1 draw call, dan sektor di luar pandangan dilewati frustum culling.
+  const SECT = 12, M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E4 = new THREE.Euler(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), CO = new THREE.Color();
+  const mTrunk = lam('#ffffff'), mLeaf = lam('#ffffff'), mRock = lam('#ffffff'), mCry = lam('#ffffff', { emissive: '#222266', emissiveIntensity: .6 });
+  const items = Array.from({ length: SECT }, () => ({ trunk: [], leaf1: [], leaf2: [], rock: [], cry: [] }));
+  const sect = (x, z) => Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * SECT) % SECT;
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * Math.PI * 2, r = rnd(8, ARENA + 10), x = Math.cos(a) * r, z = Math.sin(a) * r, k = i % 6, S = items[sect(x, z)];
+    if (k < 3) {
+      const sc = rnd(.8, 1.7), ry = Math.random() * 6, col = ['#3f8f4f', '#4aa35a', '#2f7a4a'][i % 3]; BLOBS.push([x, z, 1.5 * sc]);
+      S.trunk.push([x, .8 * sc, z, sc, sc, sc, ry, '#7a5a3a']); S.leaf1.push([x, 3 * sc, z, sc, sc, sc, ry, col]); S.leaf2.push([x, 4.1 * sc, z, .7 * sc, .7 * sc, .7 * sc, ry, '#4aa35a']);
+    } else if (k < 5) { const sx = rnd(.6, 1.6); BLOBS.push([x, z, sx * 1.1]); S.rock.push([x, .3, z, sx, rnd(.5, 1.1), rnd(.6, 1.6), Math.random() * 6, '#8a8fa0']); }
+    else S.cry.push([x, 1, z, 1, rnd(1.4, 2.4), 1, 0, ['#9b7bff', '#7fe7ff', '#ff7ab8'][i % 3]]);
+  }
+  const build = (geo, mat, list) => {
+    if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(([x, y, z, sx, sy, sz, ry, col], i) => { E4.set(0, ry, 0); Q4.setFromEuler(E4); M4.compose(V3.set(x, y, z), Q4, S3.set(sx, sy, sz)); m.setMatrixAt(i, M4); m.setColorAt(i, CO.set(col)); });
+    m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); scene.add(m); // frustumCulled tetap true → sektor tak terlihat dilewati
+  };
+  const trunk = new THREE.CylinderGeometry(.25, .35, 1.6, 5), leaf = new THREE.ConeGeometry(1.4, 3.2, 6), rock = new THREE.DodecahedronGeometry(1, 0), cry = new THREE.OctahedronGeometry(.7, 0);
+  for (const S of items) { build(trunk, mTrunk, S.trunk); build(leaf, mLeaf, S.leaf1); build(leaf, mLeaf, S.leaf2); build(rock, mRock, S.rock); build(cry, mCry, S.cry); }
+  const iCloud = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), 24); iCloud.frustumCulled = false; scene.add(iCloud);
+  for (let i = 0; i < 24; i++) { const a = Math.random() * 6.28, sc = rnd(3, 6); E4.set(0, 0, 0); Q4.setFromEuler(E4); M4.compose(V3.set(Math.cos(a) * rnd(40, 90), rnd(22, 38), Math.sin(a) * rnd(40, 90)), Q4, S3.set(sc, sc * .45, sc)); iCloud.setMatrixAt(i, M4); }
+  iCloud.instanceMatrix.needsUpdate = true;
+  { // bayangan kontak: satu InstancedMesh bidang gelap lembut di bawah tiap pohon/batu/kristal (menggantikan bayangan real-time yang mahal)
+    const n = BLOBS.length, bm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, fog: true }), Math.max(1, n));
+    BLOBS.forEach(([x, z, r], i) => { E4.set(-Math.PI / 2, 0, 0); Q4.setFromEuler(E4); M4.compose(V3.set(x, .06, z), Q4, S3.set(r * 2.4, r * 2.4, 1)); bm.setMatrixAt(i, M4); });
+    bm.count = n; bm.frustumCulled = false; bm.renderOrder = 1; scene.add(bm);
   }
 }
 
@@ -61,24 +89,26 @@ const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [
 const Y = new THREE.Vector3(0, 1, 0);
 function makeHand(skin, glove) {
   const root = new THREE.Group(); root.visible = false; camera.add(root);
-  const segGeo = new THREE.CylinderGeometry(1, 1, 1, 6), ballGeo = new THREE.IcosahedronGeometry(1, 0);
-  const segs = BONES.map(([a, b]) => { const m = new THREE.Mesh(segGeo, lam(b > 16 || a === 0 ? skin : skin)); root.add(m); return m; });
-  const balls = Array.from({ length: 21 }, () => { const m = new THREE.Mesh(ballGeo, lam(skin)); root.add(m); return m; });
+  // tulang & sendi di-instance: 1 draw call untuk 21 silinder + 1 untuk 21 bola (bukan 42 mesh per tangan)
+  const segs = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), lam(skin), BONES.length), balls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), lam(skin), 21);
+  segs.frustumCulled = balls.frustumCulled = false; root.add(segs, balls);
   const palmGeo = new THREE.BufferGeometry(); palmGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(5 * 3), 3)); palmGeo.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4]);
   const palm = new THREE.Mesh(palmGeo, new THREE.MeshLambertMaterial({ color: glove, flatShading: true, side: THREE.DoubleSide })); palm.frustumCulled = false; root.add(palm);
   const J = Array.from({ length: 21 }, () => new THREE.Vector3()); let seen = false;
   const tip = new THREE.Group(); root.add(tip); // jangkar efek di telapak
+  const M = new THREE.Matrix4(), Qa = new THREE.Quaternion(), Pa = new THREE.Vector3(), Sa = new THREE.Vector3(), Da = new THREE.Vector3(), Tj = new THREE.Vector3();
   return {
     root, J, tip, get seen() { return seen; },
     set(joints, dt) {
       if (!joints) { seen = false; root.visible = false; return; }
       const k = seen ? 1 - Math.exp(-dt / 0.07) : 1; // haluskan; muncul pertama = langsung
-      joints.forEach((p, i) => J[i].lerp(new THREE.Vector3(p.x, p.y, p.z), k)); seen = true; root.visible = true;
+      joints.forEach((p, i) => J[i].lerp(Tj.set(p.x, p.y, p.z), k)); seen = true; root.visible = true;
       BONES.forEach(([a, b], i) => {
-        const m = segs[i], A = J[a], B = J[b], d = B.clone().sub(A), len = d.length(); if (len < 1e-5) return;
-        m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.scale.set(.018 * (a >= 5 && a % 4 === 1 ? 1.15 : 1), len, .018);
+        const A = J[a], B = J[b]; Da.subVectors(B, A); const len = Da.length(); if (len < 1e-5) { Sa.set(0, 0, 0); M.compose(Pa.copy(A), Qa.identity(), Sa); segs.setMatrixAt(i, M); return; }
+        Pa.addVectors(A, B).multiplyScalar(.5); Qa.setFromUnitVectors(Y, Da.normalize()); const w = .018 * (a >= 5 && a % 4 === 1 ? 1.15 : 1); Sa.set(w, len, .018); M.compose(Pa, Qa, Sa); segs.setMatrixAt(i, M);
       });
-      balls.forEach((m, i) => { m.position.copy(J[i]); m.scale.setScalar(i % 4 === 0 && i ? .017 : .02); });
+      for (let i = 0; i < 21; i++) { const r = i % 4 === 0 && i ? .017 : .02; Sa.set(r, r, r); M.compose(J[i], Qa.identity(), Sa); balls.setMatrixAt(i, M); }
+      segs.instanceMatrix.needsUpdate = balls.instanceMatrix.needsUpdate = true;
       const pa = palm.geometry.attributes.position; [0, 5, 9, 13, 17].forEach((id, n) => pa.setXYZ(n, J[id].x, J[id].y, J[id].z)); pa.needsUpdate = true; palm.geometry.computeVertexNormals();
       tip.position.copy(J[9]);
     },
@@ -278,7 +308,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 let last = performance.now();
 function frame(now) {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); frameCount++;
   const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt;
   readCam(now);
   if (G.mode === 'calib') calibrate(dt); else if (G.mode === 'play') tick(dt);
@@ -298,6 +328,12 @@ function calibrate(dt) {
   if (G.calibT >= 2) { if (look.calibrate(G.calib)) { G.mode = 'play'; begin(); if (!G.practice) toast('Tangan kiri = gerak · Tangan kanan = sihir · Menoleh = putar', 3200); } else { G.calibT = 0; G.calib = []; } }
 }
 // ------------------------------------------------------------------ golem: mesin state + animasi bertahap
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _bs = new THREE.Sphere(); let frustumFrame = -1;
+function inView(e) { // seluruh golem = satu bola; di luar pandangan → tidak digambar & animasi rig dilewati (logika gerak tetap jalan)
+  if (frustumFrame !== frameCount) { frustumFrame = frameCount; camera.updateMatrixWorld(); _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); }
+  _bs.center.set(e.g.position.x, e.g.position.y + 1.4 * e.sc, e.g.position.z); _bs.radius = 2.6 * e.sc; return _fr.intersectsSphere(_bs);
+}
+let frameCount = 0;
 function updateGolem(e, dt) {
   const p = e.g.position, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), gm = e.gm;
   e.slow = Math.max(0, e.slow - dt); e.hit = Math.max(0, e.hit - dt); e.hurtT += dt; e.idleT += dt; e.st += dt;
@@ -322,9 +358,8 @@ function updateGolem(e, dt) {
   }
   if (e.state !== 'spawn' && !e.dummy && e.hurtT < HURT_T) pose = addDelta(pose, hurtPose(e.hurtT), 1);
   else if (e.dummy && e.hurtT < HURT_T) pose = addDelta(pose, hurtPose(e.hurtT), 1);
-  gm.apply(pose);
-  const glow = e.state === 'attack' ? attackGlow(e.st) : 0.2;
-  gm.tint({ flash: e.hit > 0 ? 1 : 0, ice: e.slow > 0 ? Math.min(1, e.slow) : 0, glow });
+  const vis = inView(e); e.g.visible = vis;
+  if (vis) { gm.apply(pose); const glow = e.state === 'attack' ? attackGlow(e.st) : 0.2; gm.tint({ flash: e.hit > 0 ? 1 : 0, ice: e.slow > 0 ? Math.min(1, e.slow) : 0, glow }); }
 }
 
 function tick(dt) {

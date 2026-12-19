@@ -38,3 +38,10 @@ Acuan bentuk: golem batu low poly di itch.io/Sketchfab (bahu & kepalan besar, ke
 `vfx-core.js` (murni, dites di `test/vfx.test.mjs`): ring buffer trail ber-cap-waktu, pita menghadap kamera (`cross(arah, ke-kamera)`), kurva umur (lebar `(1-u)^.8`, alpha `(1-u)^1.6`), pool partikel swap-remove, laju lahir tetap, tahap charge. `vfx.js`: satu `THREE.Points` aditif (1 draw call), pita trail, dan objek sihir.
 Tahap tiap sihir: **charge** (partikel tersedot ke telapak, makin deras; denyut + kilat kecil saat cukup untuk dilepas) → **release** (bara keluar dari tangan) → **proyektil** (inti bercahaya + pita trail + partikel jejak) → **dampak berpasangan** (kilat putih singkat, cincin, serpihan).
 Objek: Wind Cutter = bilah sabit tiga lapis + tiga pita; Tombak Petir = batang inti, ujung berkilau, tiga cincin berputar, kilat zigzag acak; Sunstrike = penanda tanah (cincin ganda berputar berlawanan + rune) dan tiang tiga lapis; Frost Nova = tiga cincin es + 14 kristal yang tumbuh.
+
+## Performa & shading
+- **Instancing per sektor**: pohon/batu/kristal dibagi 12 irisan sudut; tiap jenis benda di sektor = 1 draw call, dan sektor di luar pandangan dilewati *frustum culling*. Awan, tulang & sendi tangan juga di-instance.
+- **Culling golem**: golem di luar pandangan tidak digambar dan rig-nya tidak dianimasikan (logika gerak tetap jalan).
+- **Tanpa lampu dinamis**: cahaya inti golem = sprite aditif, bukan `PointLight` (tiap lampu menambah biaya shading ke semua objek).
+- **Shading**: langit bergradasi + kabut sewarna cakrawala, matahari hangat + isi dingin dari sisi lawan, tanah berwarna per-vertex (variasi rumput), bayangan kontak lembut (satu InstancedMesh) menggantikan bayangan real-time yang mahal.
+- Ukur: `?debug` lalu `__game.renderer.info.render.calls`.

@@ -37,7 +37,9 @@ export function buildGolem({ big = false } = {}) {
   part(ico, mStone, waist, 0, 0.42, 0, 0.62, 0.55, 0.5);                 // perut/dada bulat
   part(ico, mMid, waist, 0, 0.92, 0, 0.72, 0.4, 0.52);                    // dada atas lebar
   const core = part(oct, coreMat, waist, 0, 0.72, 0.43, 0.15, 0.2, 0.1);   // kristal inti di dada (satu-satunya cahaya "wajah")
-  const lamp = new THREE.PointLight(glowCol, 0.0, 4.5); lamp.position.set(0, 0.75, 0.7); waist.add(lamp);
+  // cahaya inti = sprite aditif (bukan PointLight): lampu dinamis menambah biaya shading ke SEMUA objek, sprite hampir gratis
+  const lamp = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: glowCol, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  lamp.position.set(0, 0.74, 0.5); lamp.scale.setScalar(0.1); waist.add(lamp);
   for (const [x, z, s] of [[0, -0.42, 1], [-0.32, -0.38, 0.7], [0.3, -0.36, 0.75]]) { const c = part(cone, crystalMat, waist, x, 1.12, z, 0.14 * s, 0.5 * s, 0.14 * s); c.rotation.x = -0.35; }
   const neck = pivot(waist, 0, 1.12, 0.04);
   part(ico, mDark, neck, 0, 0.14, 0.04, 0.27, 0.25, 0.27);                // kepala kecil, polos tanpa wajah
@@ -68,7 +70,7 @@ export function buildGolem({ big = false } = {}) {
     tint({ flash = 0, ice = 0, glow = 0 }) {
       const r = Math.min(1, flash * 0.9 + ice * 0.1), g = Math.min(1, flash * 0.7 + ice * 0.3), b = Math.min(1, flash * 0.4 + ice * 0.55);
       for (const m of mats) m.emissive.setRGB(r * 0.8, g * 0.8, b * 0.8);
-      core.scale.setScalar(0.15 + glow * 0.12); core.material = coreMat; lamp.intensity = glow * 3.2;
+      core.scale.setScalar(0.15 + glow * 0.12); core.material = coreMat; lamp.material.opacity = glow * 0.38; lamp.scale.setScalar(0.18 + glow * 0.42);
       coreMat.color.set(glow > 0.6 ? '#ffe9a0' : glowCol);
     },
   };
