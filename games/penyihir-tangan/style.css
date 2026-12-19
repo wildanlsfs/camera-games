@@ -55,7 +55,7 @@ button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
   #hud .bar:nth-child(1) { top: 8px; } #hud .bar:nth-child(2) { top: 30px; }
   .meter { width: min(26vw, 150px); height: 10px; border-width: 1px; }
   .score { top: 8px; right: 10px; font-size: 13px; padding: 3px 10px; }
-  .spell { bottom: 8px; font-size: 14px; padding: 4px 12px; max-width: 70vw; border-width: 1px; opacity: .92; }
+  .spell { bottom: 8px; left: 8px; transform: none; font-size: 14px; padding: 4px 12px; max-width: calc(100vw - 124px); white-space: normal; border-radius: 14px; border-width: 1px; opacity: .92; } /* di kiri-bawah, tidak menabrak preview kamera di kanan-bawah */
   #pip { right: 8px; bottom: 8px; width: 96px; height: 72px; opacity: .55; border-width: 1px; }
   .guide { left: 8px; top: 56px; max-width: 44vw; padding: 6px 8px; font-size: 11px; gap: 2px; max-height: 60vh; overflow: auto; background: rgba(10,8,30,.5); }
   .guide .gbody > div { padding: 1px 4px; }
