@@ -1,6 +1,20 @@
 // moves.js - gerakan tangan kanan di luar pose statis (murni, bisa dites): pukulan, goyangan, dan mesin Bola Elemen.
 // Kecepatan dihitung di ruang kamera orang pertama (depan = -z), dalam satuan rig/detik.
-export const MOVES = { punchSpeed: 2.3, punchFwd: 0.4, punchCool: 0.45, punchLock: 0.5, throwSpeed: 2.2, reach: 2.4, reachCone: 0.8 };
+// fwWeight: gerak ke/menjauhi kamera hanya terbaca lewat berubahnya ukuran tangan, jadi lemah; diberi bobot lebih agar tinju/lempar ke depan terbaca.
+// Ambang diturunkan dari 2,3/2,2 setelah diukur: lempar biasa hanya mencapai ±1,3 (tangan diam + getar landmark ±0,08).
+export const MOVES = { punchSpeed: 1.2, punchFwd: 0.4, punchCool: 0.45, punchLock: 0.5, throwSpeed: 1.2, fwWeight: 1.6, reach: 2.4, reachCone: 0.8 };
+/** Kecepatan tangan dengan sumbu depan-belakang (z) diberi bobot. */
+export const handSpeed = (v, w = MOVES.fwWeight) => (v ? Math.hypot(v.x, v.y, v.z * w) : 0);
+/**
+ * Kunci kepalan sisa: setelah lempar/pukul, kepalan yang masih tertutup tidak boleh langsung memulai Tombak Petir.
+ * arm() dipasang; kepalan baru dibaca lagi setelah tangan terbuka sekali (≥ openNeed detik).
+ */
+export function createFistLatch(openNeed = 0.12) {
+  let on = false, open = 0;
+  return { get on() { return on; }, arm() { on = true; open = 0; }, reset() { on = false; open = 0; },
+    /** isFist mentah → kepalan yang boleh dipakai spell */
+    filter(isFist, dt) { if (!on) return isFist; if (isFist) { open = 0; return false; } open += dt; if (open >= openNeed) on = false; return false; } };
+}
 
 /** Pukulan: kepalan yang melesat (dominan ke depan) lebih cepat dari ambang. Mengembalikan {speed} sekali per pukulan, lalu jeda. */
 export function createPunch(cfg = MOVES) {
@@ -10,7 +24,7 @@ export function createPunch(cfg = MOVES) {
     update(fist, v, dt, can = true) {
       cool = Math.max(0, cool - dt); fistT = fist ? fistT + dt : 0;
       if (!fist || !can || fistT < 0.06 || cool > 0 || !v) return null;
-      const sp = Math.hypot(v.x, v.y, v.z), fw = -v.z;
+      const sp = handSpeed(v, cfg.fwWeight), fw = -v.z * cfg.fwWeight;
       if (sp >= cfg.punchSpeed && fw >= sp * cfg.punchFwd) { cool = cfg.punchCool; return { speed: sp }; }
       return null;
     },
@@ -55,7 +69,7 @@ export const BALLS = {
  *  locked --kepalan melesat ≥ throwSpeed--> throw (idle) | tangan terbuka/hilang > grace --> cancel
  * Mana dipakai saat melempar (bukan saat muncul), jadi membatalkan tidak rugi.
  */
-export function createBall({ enterHold = 0.2, grace = 0.4, switchCool = 0.5, throwSpeed = MOVES.throwSpeed, cool = 0.5 } = {}) {
+export function createBall({ enterHold = 0.2, grace = 0.7, switchCool = 0.5, throwSpeed = MOVES.throwSpeed, cool = 0.5 } = {}) {
   let st = 'idle', el = 0, holdT = 0, lostT = 0, sw = 0, cd = 0, lockT = 0;
   const cur = () => ELEMENTS[el];
   return {

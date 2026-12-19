@@ -40,3 +40,5 @@ button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
 .guide[hidden], .vig[hidden] { display: none; }
 
 .cut { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+
+.diag { margin: 4px 0 0; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.35); color: #bff3ff; font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre; }

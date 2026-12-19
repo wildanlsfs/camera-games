@@ -38,12 +38,13 @@ export function palmNormal(w) {
   const n = { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }, m = Math.hypot(n.x, n.y, n.z) || 1;
   return { x: n.x / m, y: n.y / m, z: n.z / m };
 }
-/** Telapak KANAN terbuka menghadap ke atas: jari terbuka, normal telapak menunjuk ke atas (y gambar negatif). */
-export function isPalmUp(w, prev = false) {
-  if (!w || w.length < 21) return false;
-  if (extCount(fingerExt(w)) < 3) return false;
-  return -palmNormal(w).y * PALM_SIGN > (prev ? 0.45 : 0.6);
+/** Skor telapak menghadap atas: -1..1 (1 = telapak tepat ke atas). 0 bila jari tidak terbuka (≥3 jari). */
+export function palmUpScore(w) {
+  if (!w || w.length < 21 || extCount(fingerExt(w)) < 3) return 0;
+  return -palmNormal(w).y * PALM_SIGN;
 }
+/** Telapak KANAN terbuka menghadap ke atas: skor ≥ 0.6 untuk masuk, ≥ 0.45 untuk bertahan (histeresis). */
+export function isPalmUp(w, prev = false) { return palmUpScore(w) > (prev ? 0.45 : 0.6); }
 const PALM_SIGN = 1;
 
 /** Arah telapak terhadap kamera dari landmark gambar: +1 menghadap kamera, -1 punggung tangan menghadap kamera, 0 menyamping/ragu. */
