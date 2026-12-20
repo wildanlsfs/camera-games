@@ -197,7 +197,7 @@ addEventListener('pointermove', (e) => { mouse = { x: e.clientX / innerWidth, y:
 
 // ------------------------------------------------------------------ state
 const G = { mode: 'menu', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, toSpawn: 0, spawnT: 0, t: 0, wt: 0, freeze: false, shake: 0, calibT: 0, calib: [] };
-const look = createLook(), caster = createCaster(), ball = createBall(), cleave = createCleave(), pun = createPunch(), latch = createFistLatch(), shX = createShake({ amp: .035 }), shY = createShake({ amp: .035 });
+const look = createLook(), caster = createCaster(), ball = createBall(), cleave = createCleave(), pun = createPunch(), latch = createFistLatch(), shX = createShake({ amp: .02, need: 2, win: 1 }), shY = createShake({ amp: .02, need: 2, win: 1 });
 const vig = $('vig'); let vigK = 0, yawV = 0, mvT = 0, mvC = 0, mvCT = 0, pitchS = 0;
 let mv = 0, rightSpeed = 0, prevRC = null, curPose = 'none', chargeFx = null;
 const best = () => { try { return +(localStorage.getItem('penyihir:best') || 0); } catch { return 0; } };
@@ -282,6 +282,8 @@ const cutCv = $('cut'), cutCx = cutCv.getContext('2d');
 const diag = { pose: 'none', speed: 0, peak: 0, up: 0, ball: 'idle', fist: false }, halves = [], balls = { fx: null, vel: new THREE.Vector3(), prev: new THREE.Vector3(), has: false };
 let handV = { x: 0, y: 0, z: 0 }, cutPos = null, cutMsg = 0;
 function resetMoves() { latch.reset(); ball.reset(); cleave.reset(); pun.reset(); shX.reset(); shY.reset(); G.freeze = false; endBall(); cutCx.clearRect(0, 0, cutCv.width, cutCv.height); halves.splice(0).forEach((h) => scene.remove(h.g)); handV = { x: 0, y: 0, z: 0 }; balls.has = false; }
+const _pc = [0, 5, 9, 13, 17];
+function palmC(out) { out.set(0, 0, 0); for (const i of _pc) out.add(handR.J[i]); return out.multiplyScalar(1 / _pc.length); } // pusat telapak (pergelangan + pangkal 4 jari), bukan buku jari tengah
 function endBall() { if (!balls.fx) return; camera.remove(balls.fx.g); balls.fx = null; }
 function wasteCharge() { if (chargeFx) { caster.reset(); endCharge(); } }
 function nearestInReach(r = MOVES.reach) { let best = null, bd = 1e9; for (const e of enemies) { if (!inPunchReach(P.x, P.z, P.yaw, e.g.position.x, e.g.position.z, e.r)) continue; const d = Math.hypot(e.g.position.x - P.x, e.g.position.z - P.z); if (d < bd) { bd = d; best = e; } } return best; }
@@ -345,9 +347,9 @@ function splitGolem(e, n, eye) {
   const di = dying.indexOf(e); if (di >= 0) dying.splice(di, 1); scene.remove(e.g);
   for (const sign of [1, -1]) {
     const gm = buildGolem({ big: wasBig }), g = gm.root; g.scale.setScalar(sc); g.position.copy(pos); g.rotation.y = ry; scene.add(g);
-    const nk = n.clone().multiplyScalar(-sign), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(nk, eye); // sisi positif (arah nk) dipertahankan
+    g.updateMatrixWorld(true); const nk = n.clone().multiplyScalar(-sign), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(nk, eye), lpl = pl.clone().applyMatrix4(new THREE.Matrix4().copy(g.matrixWorld).invert()); // sisi positif (arah nk) dipertahankan
     g.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.clippingPlanes = [pl]; o.material.side = THREE.DoubleSide; } });
-    gm.apply(deathPose(0)); gm.shadow.visible = false; halves.push({ g, gm, pl, nk, eye: eye.clone(), p0: pos.clone(), v: nk.clone().multiplyScalar(2.6).add(new THREE.Vector3(0, 2.2, 0)), spin: sign * rnd(.6, 1.4), t: 0 }); // terlempar MENJAUHI garis (ke sisi yang dipertahankan)
+    gm.apply(deathPose(0)); gm.shadow.visible = false; halves.push({ g, gm, pl, lpl, nk, eye: eye.clone(), p0: pos.clone(), v: nk.clone().multiplyScalar(2.6).add(new THREE.Vector3(0, 2.2, 0)), spin: sign * rnd(.6, 1.4), t: 0 }); // terlempar MENJAUHI garis (ke sisi yang dipertahankan)
   }
   burst(tmpV.copy(pos).setY(1.2), '#ffffff', 14, 6, .5);
 }
@@ -355,7 +357,9 @@ function updateHalf(h, dt) {
   h.t += dt; h.v.y -= 11 * dt; h.g.position.addScaledVector(h.v, dt);
   if (h.g.position.y < 0) { h.g.position.y = 0; h.v.y *= -.2; h.v.x *= .6; h.v.z *= .6; }
   if (h.g.position.y > .05) h.g.rotation.z += h.spin * dt;
-  h.pl.setFromNormalAndCoplanarPoint(h.nk, tmpV.copy(h.eye).add(tmpD.copy(h.g.position).sub(h.p0))); // bidang potong ikut bergerak bersama belahan (sebelumnya diam di dunia → belahan yang bergerak terhapus)
+  h.g.updateMatrixWorld(true); h.pl.copy(h.lpl).applyMatrix4(h.g.matrixWorld); // bidang potong dikunci ke belahan (ikut bergeser DAN berputar)
+  { const k = Math.min(1, h.t / .7), e = k * k, P = deathPose(0), D = deathPose(.65); const lerp = (a, b) => a + (b - a) * e; // lengan & kaki lemas dan jatuh terkulai
+    h.gm.apply({ ...P, alx: lerp(0, D.alx), arx: lerp(0, D.arx), alz: lerp(0, .6), arz: lerp(0, .6), ale: lerp(0, -.8), are: lerp(0, -.8), llh: lerp(0, -.7), lrh: lerp(0, -.5), llk: lerp(0, 1.1), lrk: lerp(0, 1) }); }
   if (h.t > 1.1) { const o = Math.max(0, 1 - (h.t - 1.1) / .6); h.g.traverse((m) => { if (m.isMesh && m.material) { m.material.transparent = true; m.material.opacity = o; } }); }
   if (h.t > 1.7) { scene.remove(h.g); halves.splice(halves.indexOf(h), 1); }
 }
@@ -375,7 +379,7 @@ function startBall(kind) {
   endBall(); const g = new THREE.Group(), vis = vfx.makeElementBall(kind); vis.g.scale.setScalar(.075); g.add(vis.g); camera.add(g);
   balls.fx = { g, vis, kind, locked: false }; ui.spell.textContent = `${BALLS[kind].icon} ${BALLS[kind].name}: goyangkan tangan = ganti · kepal = kunci`;
 }
-function switchBall(kind) { const was = balls.fx && balls.fx.locked; startBall(kind); if (balls.fx) balls.fx.locked = !!was; vfx.spawnOut(camera.localToWorld(tmpW.copy(handR.J[9])), LITE ? 8 : 16, 2.2, VC[kind], VC[kind + 'Hot'], { life: .35, drag: 3, s0: .035 }); }
+function switchBall(kind) { const was = balls.fx && balls.fx.locked; startBall(kind); if (balls.fx) balls.fx.locked = !!was; vfx.spawnOut(camera.localToWorld(palmC(tmpW)), LITE ? 8 : 16, 2.2, VC[kind], VC[kind + 'Hot'], { life: .35, drag: 3, s0: .035 }); }
 function handleCaster(dt) {
   const t = G.t; let pose = 'none';
   if (inp.src === 'demo') pose = keys.has('Digit1') ? 'wind' : keys.has('Digit2') ? 'spear' : keys.has('Digit3') ? 'sun' : keys.has('Digit4') ? 'frost' : keys.has('Digit5') ? 'point' : keys.has('Digit6') ? 'ballup' : 'open';
@@ -418,11 +422,11 @@ function handleCaster(dt) {
   for (const e of bev) {
     if (e.type === 'spawn') { wasteCharge(); startBall(e.element); }
     if (e.type === 'switch') { switchBall(e.element); }
-    if (e.type === 'lock') { if (balls.fx) { balls.fx.locked = true; vfx.spawnOut(camera.localToWorld(tmpW.copy(handR.J[9])), LITE ? 6 : 12, 1.5, VC[e.element], VC[e.element + 'Hot'], { life: .25, drag: 4, s0: .03 }); } ui.spell.textContent = `${BALLS[e.element].icon} Terkunci: ayunkan tangan untuk melempar`; }
+    if (e.type === 'lock') { if (balls.fx) { balls.fx.locked = true; vfx.spawnOut(camera.localToWorld(palmC(tmpW)), LITE ? 6 : 12, 1.5, VC[e.element], VC[e.element + 'Hot'], { life: .25, drag: 4, s0: .03 }); } ui.spell.textContent = `${BALLS[e.element].icon} Terkunci: ayunkan tangan untuk melempar`; }
     if (e.type === 'throw') { endBall(); throwBall(e.element, e.speed); latch.arm(); }
     if (e.type === 'cancel') { endBall(); if (e.reason === 'mana') ui.spell.textContent = 'Mana tidak cukup'; }
   }
-  if (balls.fx) { const f = balls.fx; f.g.position.copy(handR.J[9]).add(new THREE.Vector3(0, .06, -.04)); f.vis.update(G.wt, f.locked ? 1 : 0); f.g.scale.setScalar(f.locked ? .75 : 1); camera.localToWorld(tmpW.copy(f.g.position)); if (Math.random() < .6) vfx.spawnInward(tmpW, .2, VC[f.kind], VC[f.kind + 'Hot'], 1, .3); }
+  if (balls.fx) { const f = balls.fx; palmC(f.g.position); if (!f.locked) f.g.position.y += .075; f.vis.update(G.wt, f.locked ? 1 : 0); f.g.scale.setScalar(f.locked ? .75 : 1); camera.localToWorld(tmpW.copy(f.g.position)); if (Math.random() < .6) vfx.spawnInward(tmpW, .2, VC[f.kind], VC[f.kind + 'Hot'], 1, .3); }
   const casterPose = ball.state !== 'idle' || (pose === 'spear' && latch.on) ? 'none' : pose; // kepalan sisa (kunci aktif) tidak boleh memulai Tombak Petir
   const ev = caster.update(casterPose, dt, G.mana, { speed: rightSpeed });
   for (const e of ev) {

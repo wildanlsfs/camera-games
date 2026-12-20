@@ -45,7 +45,9 @@ test('bola elemen: alur muncul → ganti → kepal → lempar', () => {
   ev = run(b, [{ t: 0.7, in: { palmUp: true, shake: true } }]); // jeda antar ganti mencegah lompat dua elemen sekaligus
   assert.equal(ev.filter((e) => e.type === 'switch').length, 1); assert.equal(b.element, 'water');
   ev = run(b, [{ t: 0.1, in: { fist: true } }]); assert.deepEqual(ev.map((e) => e.type), ['lock']); assert.equal(b.state, 'locked');
-  ev = run(b, [{ t: 0.3, in: { fist: true, speed: 0.5 } }]); assert.equal(ev.length, 0, 'tanpa ayunan tidak terlempar');
+  ev = run(b, [{ t: 0.3, in: { fist: true, speed: 0.8 } }]); assert.equal(ev.length, 0, 'tanpa ayunan tidak terlempar');
+  ev = run(b, [{ t: 0.1, in: { fist: true, speed: 3 } }]); assert.equal(ev.length, 0, 'gerak saat/Setelah menutup tangan (belum sempat diam) bukan lemparan');
+  run(b, [{ t: 0.4, in: { fist: true, speed: 0.1 } }]); // tangan diam sebentar = siap
   ev = run(b, [{ t: 0.05, in: { fist: true, speed: 3 } }]); assert.deepEqual(ev.map((e) => e.type), ['throw']); assert.equal(ev[0].element, 'water'); assert.equal(b.state, 'idle');
 });
 test('bola elemen: batal bila tangan lepas, mana kurang tidak muncul, tidak langsung muncul lagi', () => {
@@ -53,13 +55,13 @@ test('bola elemen: batal bila tangan lepas, mana kurang tidak muncul, tidak lang
   const ev = run(b, [{ t: 0.9, in: {} }]); assert.deepEqual(ev.map((e) => e.type), ['cancel']); // batas batal 0,7 dtk (dinaikkan agar telapak yang sesaat miring saat digoyang tidak membatalkan bola)
   const b2 = createBall(); run(b2, [{ t: 0.4, in: { palmUp: true } }]); assert.equal(run(b2, [{ t: 0.5, in: {} }]).length, 0, 'celah 0,5 dtk masih ditoleransi');
   const c = createBall(); assert.equal(run(c, [{ t: 1, in: { palmUp: true, mana: 5 } }]).length, 0, 'mana kurang');
-  const d = createBall(); run(d, [{ t: 0.4, in: { palmUp: true } }, { t: 0.1, in: { fist: true } }]); const e2 = run(d, [{ t: 0.3, in: { fist: true, speed: 4 } }]);
+  const d = createBall(); run(d, [{ t: 0.4, in: { palmUp: true } }, { t: 0.1, in: { fist: true } }, { t: 0.5, in: { fist: true, speed: 0.1 } }]); const e2 = run(d, [{ t: 0.1, in: { fist: true, speed: 4 } }]);
   assert.equal(e2.filter((e) => e.type === 'throw').length, 1);
   assert.equal(run(d, [{ t: 0.1, in: { palmUp: true } }]).length, 0, 'jeda setelah lempar');
 });
 test('bola elemen: lempar dengan mana tidak cukup dibatalkan, mana dipakai hanya saat lempar', () => {
-  const b = createBall(); run(b, [{ t: 0.4, in: { palmUp: true } }, { t: 0.1, in: { fist: true } }]);
-  const ev = run(b, [{ t: 0.3, in: { fist: true, speed: 4, mana: 1 } }]); assert.equal(ev[0].type, 'cancel'); assert.ok(BALLS.fire.mana > 1);
+  const b = createBall(); run(b, [{ t: 0.4, in: { palmUp: true } }, { t: 0.1, in: { fist: true } }, { t: 0.5, in: { fist: true, speed: 0.1 } }]);
+  const ev = run(b, [{ t: 0.1, in: { fist: true, speed: 4, mana: 1 } }]); assert.equal(ev[0].type, 'cancel'); assert.ok(BALLS.fire.mana > 1);
 });
 
 test('Cleave: masuk setelah telunjuk ditahan, garis dari pinch, tebasan saat pinch dilepas', () => {

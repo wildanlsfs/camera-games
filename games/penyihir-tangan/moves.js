@@ -70,11 +70,11 @@ export const BALLS = {
  * Mana dipakai saat melempar (bukan saat muncul), jadi membatalkan tidak rugi.
  */
 export function createBall({ enterHold = 0.2, grace = 0.7, switchCool = 0.5, throwSpeed = MOVES.throwSpeed, cool = 0.5 } = {}) {
-  let st = 'idle', el = 0, holdT = 0, lostT = 0, sw = 0, cd = 0, lockT = 0;
+  let st = 'idle', el = 0, holdT = 0, lostT = 0, sw = 0, cd = 0, lockT = 0, still = 0, armed = false;
   const cur = () => ELEMENTS[el];
   return {
     get state() { return st; }, get element() { return cur(); }, get lockT() { return lockT; },
-    reset() { st = 'idle'; holdT = 0; lostT = 0; sw = 0; cd = 0; lockT = 0; },
+    reset() { st = 'idle'; holdT = 0; lostT = 0; sw = 0; cd = 0; lockT = 0; still = 0; armed = false; },
     update({ palmUp = false, fist = false, shake = false, speed = 0, mana = 100, dt = 0.016 }) {
       const ev = []; cd = Math.max(0, cd - dt); sw = Math.max(0, sw - dt);
       if (st === 'idle') {
@@ -84,14 +84,17 @@ export function createBall({ enterHold = 0.2, grace = 0.7, switchCool = 0.5, thr
       }
       if (st === 'held') {
         if (palmUp) { lostT = 0; if (shake && sw <= 0) { el = (el + 1) % ELEMENTS.length; sw = switchCool; ev.push({ type: 'switch', element: cur() }); } }
-        else if (fist) { st = 'locked'; lostT = 0; lockT = 0; ev.push({ type: 'lock', element: cur() }); }
+        else if (fist) { st = 'locked'; lostT = 0; lockT = 0; still = 0; armed = false; ev.push({ type: 'lock', element: cur() }); }
         else { lostT += dt; if (lostT > grace) { st = 'idle'; holdT = 0; cd = 0.3; ev.push({ type: 'cancel' }); } }
         return ev;
       }
       lockT += dt; // locked
       if (fist) {
         lostT = 0;
-        if (lockT > 0.12 && speed >= throwSpeed) {
+        // menutup tangan sendiri menggeser ukuran tangan di kamera (terbaca seperti gerak maju): lempar baru sah setelah tangan sempat diam
+        if (speed < 0.45) still += dt; else if (!armed) still = 0;
+        if (still >= 0.18) armed = true;
+        if (lockT > 0.3 && armed && speed >= throwSpeed) {
           if (mana >= BALLS[cur()].mana) ev.push({ type: 'throw', element: cur(), speed }); else ev.push({ type: 'cancel', reason: 'mana' });
           st = 'idle'; holdT = 0; cd = cool;
         }
