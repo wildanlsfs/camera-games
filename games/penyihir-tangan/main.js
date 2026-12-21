@@ -36,20 +36,20 @@ const scene = new THREE.Scene();
   gr.addColorStop(0, '#4f86e8'); gr.addColorStop(.55, '#8fc0ff'); gr.addColorStop(.82, '#d6e8ff'); gr.addColorStop(1, '#ffe9c9'); x.fillStyle = gr; x.fillRect(0, 0, 2, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
 }
-scene.fog = new THREE.Fog('#d9e6f5', 26, 82);
+scene.fog = new THREE.Fog('#e6e6d4', 24, 84); // kabut hangat sewarna cakrawala: jarak jauh memudar ke krem, bukan biru dingin
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 200); camera.rotation.order = 'YXZ'; camera.position.set(0, 1.7, 0);
 scene.add(camera);
-scene.add(new THREE.HemisphereLight('#cfe0ff', '#5d7a4c', 0.95));
-const sun = new THREE.DirectionalLight('#ffe2b0', 2.1); sun.position.set(-22, 26, 12); scene.add(sun);
+scene.add(new THREE.HemisphereLight('#d6e6ff', '#6e8f4a', 0.95));
+const sun = new THREE.DirectionalLight('#ffd49a', 2.3); sun.position.set(-26, 16, 12); scene.add(sun);
 const fill = new THREE.DirectionalLight('#8fb0ff', 0.35); fill.position.set(18, 8, -16); scene.add(fill); // isi dingin dari sisi berlawanan: sisi gelap tidak mati
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
 const glow = (c) => new THREE.MeshBasicMaterial({ color: c });
 const ARENA = 36;
 {
-  const gg = new THREE.CircleGeometry(ARENA + 14, 24); const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const gg = new THREE.RingGeometry(.001, ARENA + 14, 36, 12); const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.rotation.x = -Math.PI / 2; scene.add(ground); // jaring polar rapat (bukan kipas 24 segitiga) + shading halus: bukit landai, warna per-titik
   const pos = gg.attributes.position, gcol = new Float32Array(pos.count * 3), cA = new THREE.Color('#5f9e4f'), cB = new THREE.Color('#86bd63'), cC = new THREE.Color('#4f8a46'), tmpc = new THREE.Color();
   for (let i = 0; i < pos.count; i++) { // sedikit bergelombang + warna rumput bervariasi (terang/gelap per area)
-    if (i > 0) pos.setZ(i, (Math.sin(i * 12.9898) * 43758.5453 % 1) * 0.25);
+    { const rr = Math.hypot(pos.getX(i), pos.getY(i)); pos.setZ(i, rr < 3 ? 0 : (Math.sin(pos.getX(i) * .23) * Math.cos(pos.getY(i) * .19) * .5 + .15 * Math.sin(i * 12.9898)) * Math.min(1, (rr - 3) / 8)); }
     const n = (Math.sin(pos.getX(i) * .21) + Math.cos(pos.getY(i) * .17) + Math.sin((pos.getX(i) + pos.getY(i)) * .09)) / 3, h = (Math.sin(i * 78.233) * 43758.5453 % 1);
     tmpc.copy(n > 0 ? cB : cC).lerp(cA, 1 - Math.min(1, Math.abs(n) * 1.6)).multiplyScalar(0.94 + h * 0.1); gcol[i * 3] = tmpc.r; gcol[i * 3 + 1] = tmpc.g; gcol[i * 3 + 2] = tmpc.b;
   }
@@ -85,6 +85,36 @@ const ARENA = 36;
     BLOBS.forEach(([x, z, r], i) => { E4.set(-Math.PI / 2, 0, 0); Q4.setFromEuler(E4); M4.compose(V3.set(x, .06, z), Q4, S3.set(r * 2.4, r * 2.4, 1)); bm.setMatrixAt(i, M4); });
     bm.count = n; bm.frustumCulled = false; bm.renderOrder = 1; scene.add(bm);
   }
+}
+
+
+// ------------------------------------------------------------------ rumput, bunga, kunang-kunang (suasana hangat; murah: instancing + goyang di vertex shader)
+const worldT = { value: 0 }; let fireflies = null;
+{
+  const N = LITE ? 2600 : 7000, CL = LITE ? 70 : 150, per = Math.round(N / CL);
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.07, 0, 0, .07, 0, 0, 0, 1, 0]), 3)); bg.setIndex([0, 1, 2]); bg.computeVertexNormals();
+  const gm = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide, fog: true });
+  gm.onBeforeCompile = (sh) => { sh.uniforms.uT = worldT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { float ph = uT * 1.7 + instanceMatrix[3].x * .6 + instanceMatrix[3].z * .45; transformed.x += sin(ph) * .16 * position.y * position.y; transformed.z += cos(ph * .8) * .1 * position.y * position.y; }'); };
+  const grass = new THREE.InstancedMesh(bg, gm, CL * per); grass.frustumCulled = false;
+  const fl = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.07, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }), LITE ? 120 : 320); fl.frustumCulled = false;
+  const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), En = new THREE.Euler(), Vp = new THREE.Vector3(), Sc = new THREE.Vector3(), C = new THREE.Color();
+  const greens = ['#3f8f3a', '#58a844', '#7bbf4a', '#4a9a40', '#9ccc55'], fcol = ['#3b5bdb', '#4c6ef5', '#ffffff', '#ffd43b', '#f06595', '#e03131'];
+  let gi = 0, fi = 0;
+  for (let c = 0; c < CL; c++) {
+    const a = Math.random() * 6.283, r = 2.5 + Math.sqrt(Math.random()) * (ARENA - 4), cx = Math.cos(a) * r, cz = Math.sin(a) * r, spread = rnd(.8, 2.2), tint = greens[c % greens.length], isFl = fi < fl.count && Math.random() < .55, fc = fcol[c % fcol.length];
+    for (let i = 0; i < per; i++) {
+      const aa = Math.random() * 6.283, rr = Math.random() * spread, h = rnd(.35, .85);
+      En.set(0, Math.random() * 6.283, (Math.random() - .5) * .25); Qn.setFromEuler(En); M.compose(Vp.set(cx + Math.cos(aa) * rr, 0, cz + Math.sin(aa) * rr), Qn, Sc.set(1, h, 1));
+      grass.setMatrixAt(gi, M); grass.setColorAt(gi++, C.set(tint).offsetHSL(0, 0, rnd(-.06, .06)));
+    }
+    if (isFl) for (let i = 0; i < 6 && fi < fl.count; i++) { const aa = Math.random() * 6.283, rr = Math.random() * spread; M.compose(Vp.set(cx + Math.cos(aa) * rr, rnd(.22, .5), cz + Math.sin(aa) * rr), Qn.identity(), Sc.setScalar(rnd(.8, 1.4))); fl.setMatrixAt(fi, M); fl.setColorAt(fi++, C.set(fc)); }
+  }
+  fl.count = fi; grass.instanceMatrix.needsUpdate = grass.instanceColor.needsUpdate = fl.instanceMatrix.needsUpdate = fl.instanceColor.needsUpdate = true; scene.add(grass, fl);
+  // kunang-kunang: titik cahaya hangat melayang pelan
+  const FN = LITE ? 20 : 48, fp = new Float32Array(FN * 3), seed = Array.from({ length: FN }, () => [rnd(-30, 30), rnd(.6, 3), rnd(-30, 30), Math.random() * 6.283]);
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+  const pts = new THREE.Points(fg, new THREE.PointsMaterial({ color: '#ffe9a0', size: .16, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); pts.frustumCulled = false; scene.add(pts);
+  fireflies = (t) => { for (let i = 0; i < FN; i++) { const s = seed[i]; fp[i * 3] = s[0] + Math.sin(t * .5 + s[3]) * 1.2; fp[i * 3 + 1] = s[1] + Math.sin(t * .9 + s[3] * 2) * .4; fp[i * 3 + 2] = s[2] + Math.cos(t * .4 + s[3]) * 1.2; } fg.attributes.position.needsUpdate = true; };
 }
 
 // ------------------------------------------------------------------ tangan 3D (low poly) yang menirukan tangan pemain
@@ -465,6 +495,7 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; G.t += dt; const wd = G.freeze ? 0 : dt; G.wt += wd; // wd = waktu dunia (0 saat Cleave membekukan)
   readCam(now);
   if (G.mode === 'calib') calibrate(dt); else if (G.mode === 'play') tick(dt);
+  worldT.value = G.t; if (fireflies) fireflies(G.t);
   vfx.update(wd, G.wt);
   for (const f of fxs.slice()) { f.life -= wd; if (f.ringLife) { const s = f.m.scale.x + f.grow * wd; f.m.scale.setScalar(s); f.m.material.opacity = clamp(f.life / f.ringLife, 0, 1) * (f.flash ? 1 : .8); } else if (!f.still) { f.v.y -= 9 * wd; f.m.position.addScaledVector(f.v, wd); } if (f.life <= 0) { scene.remove(f.m); fxs.splice(fxs.indexOf(f), 1); } }
   camera.rotation.set(P.pitch, P.yaw, 0);
