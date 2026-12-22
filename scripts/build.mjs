@@ -39,6 +39,10 @@ for (const game of gamesList) {
     console.error('❌ FATAL: Entri game di games.json tidak memiliki properti "name"!', game);
     process.exit(1);
   }
+  if (!fs.existsSync(path.join(PORTAL_DIR, 'covers', `${game.name}.webp`))) {
+    console.error(`❌ FATAL: Sampul "portal/covers/${game.name}.webp" tidak ditemukan!`);
+    process.exit(1);
+  }
   const gameFolder = path.join(ROOT_DIR, 'games', game.name);
   if (!fs.existsSync(gameFolder)) {
     console.error(`❌ FATAL: Folder game "games/${game.name}" tidak ditemukan di disk!`);
@@ -65,6 +69,11 @@ if (fs.existsSync(path.join(PORTAL_DIR, 'index.html'))) {
 
 if (fs.existsSync(path.join(PORTAL_DIR, 'style.css'))) {
   fs.copyFileSync(path.join(PORTAL_DIR, 'style.css'), path.join(DIST_DIR, 'style.css'));
+}
+
+// Sampul game untuk portal
+if (fs.existsSync(path.join(PORTAL_DIR, 'covers'))) {
+  fs.cpSync(path.join(PORTAL_DIR, 'covers'), path.join(DIST_DIR, 'covers'), { recursive: true });
 }
 
 // Salin games.json ke dist/ agar bisa di-fetch oleh portal

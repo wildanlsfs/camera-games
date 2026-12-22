@@ -1,74 +1,114 @@
 [
   {
-    "name": "birds",
-    "title": "AeroWing 3D",
-    "description": "Simulasi terbang burung 3D dengan kendali kepakan sayap dan gerakan badan via webcam.",
-    "players": "1 Pemain",
-    "camera": "Ya (Webcam)",
-    "path": "./birds/"
-  },
-  {
-    "name": "bolu-lari",
-    "title": "Bolu Lari!",
-    "description": "Game lari 3D ramah anak dengan kendali condong badan dan lompatan di depan webcam.",
-    "players": "1 Pemain",
-    "camera": "Ya (Webcam)",
-    "path": "./bolu-lari/"
-  },
-  {
-    "name": "tebas-buah",
-    "title": "Tebas Buah!",
-    "description": "Game tebas buah ramah anak menggunakan ayunan tangan via webcam atau geser jari/mouse.",
-    "players": "1 Pemain",
-    "camera": "Ya (Webcam / Sentuh / Mouse)",
-    "path": "./tebas-buah/"
-  },
-  {
-    "name": "jagoan-kotak",
-    "title": "Jagoan Kotak",
-    "description": "Game aksi-petualangan 3D balok yang dimainkan dengan jalan di tempat dan condong badan.",
-    "players": "1 Pemain",
-    "camera": "Ya (Webcam / Keyboard / Sentuh)",
-    "path": "./jagoan-kotak/"
-  },
-  {
-    "name": "kart-race-turbo",
-    "title": "Kart Race Turbo",
-    "description": "Balapan gokart 3D arkade dengan gerakan kemudi webcam, mode solo, 2 pemain split-screen, atau Wi-Fi.",
-    "players": "1 - 2 Pemain / Wi-Fi",
-    "camera": "Ya (Webcam / Keyboard / Sentuh)",
-    "path": "./kart-race-turbo/"
-  },
-  {
-    "name": "ikut-pose",
-    "title": "Ikut Pose: Tembus Dinding!",
-    "description": "Mencocokkan siluet pose tubuh pada dinding berjalan sebelum menabrak untuk 1 atau 2 pemain.",
-    "players": "1 - 2 Pemain",
-    "camera": "Ya (Webcam)",
-    "path": "./ikut-pose/"
-  },
-  {
-    "name": "dodge-x",
-    "title": "Hindari X!",
-    "description": "Cari posisi aman sebelum waktu habis: badan yang menyentuh tanda X mengurangi poin, 1 atau 2 pemain.",
-    "players": "1 - 2 Pemain",
-    "camera": "Ya (Webcam)",
-    "path": "./dodge-x/"
-  },
-  {
-    "name": "tenis-gerak",
-    "title": "Tenis Gerak",
-    "description": "Game tenis 3D melawan komputer: geser badan untuk bergerak dan ayunkan tangan untuk memukul, atau main dengan keyboard/sentuh.",
-    "players": "1 - 2 Pemain",
-    "camera": "Ya (Webcam / Keyboard / Sentuh)",
-    "path": "./tenis-gerak/"
-  },
-  {
     "name": "penyihir-tangan",
     "title": "Penyihir Tangan",
     "description": "Tanganmu adalah tongkat sihir: bentuk pose untuk melepas angin, petir, es, dan bola elemen. Tahan padang dari golem selama 10 gelombang.",
     "players": "1 Pemain",
     "camera": "Ya (Webcam, tangan)",
-    "path": "./penyihir-tangan/"
+    "path": "./penyihir-tangan/",
+    "move": "Bentuk pose jari",
+    "tags": [
+      "tangan"
+    ]
+  },
+  {
+    "name": "birds",
+    "title": "AeroWing 3D",
+    "description": "Terbangkan burung melewati cincin emas di antara pulau.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./birds/",
+    "move": "Kepakkan dan miringkan lengan",
+    "tags": [
+      "badan"
+    ]
+  },
+  {
+    "name": "bolu-lari",
+    "title": "Bolu Lari!",
+    "description": "Bantu Bolu lari sejauh mungkin dan hindari rintangan.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./bolu-lari/",
+    "move": "Condong, lompat, jongkok",
+    "tags": [
+      "badan"
+    ]
+  },
+  {
+    "name": "tebas-buah",
+    "title": "Tebas Buah!",
+    "description": "Tanganmu jadi pedang. Tebas buahnya, jangan kena batu.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam / Sentuh / Mouse)",
+    "path": "./tebas-buah/",
+    "move": "Ayunkan tangan",
+    "tags": [
+      "tangan"
+    ]
+  },
+  {
+    "name": "jagoan-kotak",
+    "title": "Jagoan Kotak",
+    "description": "Jelajahi dunia balok dan kalahkan monster kotak.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./jagoan-kotak/",
+    "move": "Jalan di tempat dan meninju",
+    "tags": [
+      "badan"
+    ]
+  },
+  {
+    "name": "kart-race-turbo",
+    "title": "Kart Race Turbo",
+    "description": "Balapan gokart di tiga sirkuit, sendiri atau layar dibagi dua.",
+    "players": "1 - 2 Pemain / Wi-Fi",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./kart-race-turbo/",
+    "move": "Pegang setir bayangan",
+    "tags": [
+      "tangan",
+      "berdua"
+    ]
+  },
+  {
+    "name": "ikut-pose",
+    "title": "Ikut Pose: Tembus Dinding!",
+    "description": "Bentuk lubang di dinding dengan badanmu sebelum dindingnya sampai.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./ikut-pose/",
+    "move": "Tiru bentuk pose",
+    "tags": [
+      "badan",
+      "berdua"
+    ]
+  },
+  {
+    "name": "dodge-x",
+    "title": "Hindari X!",
+    "description": "Cari posisi aman sebelum waktu habis. Jangan sentuh tanda X.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./dodge-x/",
+    "move": "Cari celah dengan seluruh badan",
+    "tags": [
+      "badan",
+      "berdua"
+    ]
+  },
+  {
+    "name": "tenis-gerak",
+    "title": "Tenis Gerak",
+    "description": "Tenis 3D lawan komputer atau teman di sebelahmu.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./tenis-gerak/",
+    "move": "Geser badan, ayunkan tangan",
+    "tags": [
+      "badan",
+      "berdua"
+    ]
   }
 ]
