@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Matras Terbang</title>
+<meta name="description" content="Push up, sit up, dan pull up yang dihitung kamera. Tiap gerakan menerbangkan matrasmu makin tinggi.">
+<meta name="theme-color" content="#23305e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 19q7-6 14 0t14 0v5q-7 6-14 0t-14 0z' fill='%23e0364f'/%3E%3Ccircle cx='16' cy='9' r='5' fill='%23ffd447'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas><video id="cam" playsinline muted hidden></video>
+<div id="hud" hidden>
+  <div id="stage"></div><div id="num"></div><div id="sub"></div><div id="deep"><i></i><b></b></div>
+  <div id="alt"><i></i><span></span></div><div id="msg" hidden></div>
+</div>
+<div id="look" hidden><canvas id="view" width="480" height="360"></canvas><p id="hint"></p></div>
+<button id="tapper" hidden>Ketuk tiap selesai satu gerakan</button>
+<div id="topbtn"><button id="b-mute"></button><button id="b-skip" hidden>Lewati</button><button id="b-pause" hidden>Jeda</button></div>
+<section id="menu" class="scr"><header><a href="../">Semua game</a><h1>Matras <br>Terbang</h1><p>Tiap gerakan yang benar menerbangkan matrasmu makin tinggi. Kamera yang menghitung, suara yang menyebut angkanya.</p><div id="week"></div></header>
+  <div id="dock"><div id="exs"></div><div id="opts"><div class="seg" id="mode"><button data-v="set">3 set</button><button data-v="waktu">45 detik</button></div><div class="seg" id="level"></div><div class="seg" id="who"><button data-v="1">Sendiri</button><button data-v="2">Gantian berdua</button></div></div>
+  <div id="go"><p id="plan"></p><button id="b-key">Hitung manual</button><button class="go" id="b-cam">Mulai dengan kamera</button></div></div></section>
+<section id="pause" class="scr mid" hidden><div class="card"><h2>Jeda</h2><button class="go" id="b-resume">Lanjut</button><button id="b-end">Selesai di sini</button><button id="b-quit">Ke menu</button></div></section>
+<section id="result" class="scr mid" hidden><div class="card"><h2 id="r-title"></h2><div id="r-stars"></div><div id="r-body"></div><button class="go" id="b-again">Latihan lagi</button><button id="b-menu">Ke menu</button></div></section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

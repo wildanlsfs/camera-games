@@ -136,5 +136,18 @@
       "badan",
       "berdua"
     ]
+  },
+  {
+    "name": "matras-terbang",
+    "title": "Matras Terbang",
+    "description": "Push up, sit up, dan pull up dihitung kamera. Tiap gerakan menerbangkan matrasmu.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Hitung manual)",
+    "path": "./matras-terbang/",
+    "move": "Push up, sit up, pull up",
+    "tags": [
+      "badan",
+      "berdua"
+    ]
   }
 ]

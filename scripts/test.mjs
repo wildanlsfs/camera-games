@@ -58,6 +58,15 @@ if (fs.existsSync(path.join(arungDir, 'test'))) {
   console.log(res.status === 0 ? '✅ [arung-jeram] Semua tes LULUS\n' : '❌ [arung-jeram] Ada tes GAGAL\n');
 }
 
+// 1c. matras-terbang: node --test test/*.test.js
+const matrasDir = path.join(ROOT_DIR, 'games', 'matras-terbang');
+if (fs.existsSync(path.join(matrasDir, 'test'))) {
+  console.log('▶️ [matras-terbang] Menjalankan test unit: node --test test/*.test.js ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.js'], { cwd: matrasDir, stdio: 'inherit', shell: true });
+  results.push({ name: 'matras-terbang', command: 'node --test test/*.test.js', exitCode: res.status, passed: res.status === 0 });
+  console.log(res.status === 0 ? '✅ [matras-terbang] Semua tes LULUS\n' : '❌ [matras-terbang] Ada tes GAGAL\n');
+}
+
 // 1c. penyihir-tangan: node --test test/*.test.mjs
 const wizDir = path.join(ROOT_DIR, 'games', 'penyihir-tangan');
 if (fs.existsSync(path.join(wizDir, 'test'))) {
