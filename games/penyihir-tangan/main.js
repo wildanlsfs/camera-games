@@ -325,14 +325,23 @@ function doPunch(sp, e) {
   const hs = handR.J[9]; vfx.spawnOut(camera.localToWorld(tmpW.copy(hs)), LITE ? 6 : 12, 3, VC.wind, VC.windHot, { life: .25, drag: 4, s0: .04 });
   ui.spell.textContent = '👊 Pukulan!';
 }
+// arah lemparan: bidik layar (tengah) + sedikit ayunan tangan, lalu ditarik lembut ke golem terdekat di dalam kerucut bantuan bidik
+function throwAim(from) {
+  camera.updateMatrixWorld(); const fwd = camera.getWorldDirection(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const sw = Math.hypot(handV.x, handV.y) || 1, k = clamp(Math.hypot(handV.x, handV.y) / 3, 0, 1) * .22; // ayunan menyamping/naik hanya menggeser sedikit
+  const d = fwd.clone().addScaledVector(rt, handV.x / sw * k).addScaledVector(up, handV.y / sw * k).normalize();
+  let best = null, bs = 0.08; // 1-cos(23°): kerucut bantuan ±23°
+  for (const e of enemies) { const c = tmpD.set(e.g.position.x, e.g.position.y + 1.2 * e.sc, e.g.position.z).sub(from); const dist = c.length(); if (dist > 55 || dist < .5) continue; c.divideScalar(dist); const ang = 1 - c.dot(d); if (ang < bs) { bs = ang; best = c.clone(); } }
+  if (best) d.lerp(best, .8).normalize(); // 80% menuju musuh
+  return { d, target: !!best };
+}
 function throwBall(kind, sp) {
-  const { o, d: dir0 } = aimRay(), dir = dir0.clone(), S = BALLS[kind], v = handV, power = clamp(.8 + (sp - MOVES.throwSpeed) * .25, .8, 1.5);
+  const o = balls.fx ? camera.localToWorld(palmC(new THREE.Vector3())) : aimRay().o, { d: dir } = throwAim(o), S = BALLS[kind], power = clamp(.8 + (sp - MOVES.throwSpeed) * .25, .8, 1.5);
   G.mana = Math.max(0, G.mana - S.mana); ui.spell.textContent = `${S.icon} ${S.name}!`;
-  const g = new THREE.Group(), vis = vfx.makeElementBall(kind); vis.g.scale.setScalar(.34 * power); g.add(vis.g); g.position.copy(o); scene.add(g);
+  const g = new THREE.Group(), vis = vfx.makeElementBall(kind); vis.g.scale.setScalar(.34 * power); vis.g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().negate()); g.add(vis.g); g.position.copy(o); scene.add(g);
   const rb = vfx.makeRibbon({ color: SPELL_COL[kind], hot: '#ffffff', life: .35, halfW: .11, cap: 36 });
   vfx.spawnOut(o, LITE ? 8 : 18, 3, VC[kind], VC[kind + 'Hot'], { life: .3, drag: 3.5, s0: .035 });
-  const lob = kind === 'water' ? 0 : 0;
-  shots.push({ g, dir, speed: kind === 'bolt' ? 40 : 28, life: 1.6, kind, dmg: kind === 'fire' ? 3 : kind === 'bolt' ? 3 : 2, hit: new Set(), vis, rb, t: 0, lob, onHit: (e, at) => ballHit(kind, e, at, power) });
+  shots.push({ g, dir, speed: kind === 'bolt' ? 40 : 28, life: 1.6, kind, dmg: kind === 'fire' ? 3 : kind === 'bolt' ? 3 : 2, hit: new Set(), vis, rb, t: 0, onHit: (e, at) => ballHit(kind, e, at, power) });
   G.shake = Math.max(G.shake, .12);
 }
 function ballHit(kind, e, at, power) {
@@ -453,7 +462,7 @@ function handleCaster(dt) {
     if (e.type === 'spawn') { wasteCharge(); startBall(e.element); }
     if (e.type === 'switch') { switchBall(e.element); }
     if (e.type === 'lock') { if (balls.fx) { balls.fx.locked = true; vfx.spawnOut(camera.localToWorld(palmC(tmpW)), LITE ? 6 : 12, 1.5, VC[e.element], VC[e.element + 'Hot'], { life: .25, drag: 4, s0: .03 }); } ui.spell.textContent = `${BALLS[e.element].icon} Terkunci: ayunkan tangan untuk melempar`; }
-    if (e.type === 'throw') { endBall(); throwBall(e.element, e.speed); latch.arm(); }
+    if (e.type === 'throw') { throwBall(e.element, e.speed); endBall(); latch.arm(); }
     if (e.type === 'cancel') { endBall(); if (e.reason === 'mana') ui.spell.textContent = 'Mana tidak cukup'; }
   }
   if (balls.fx) { const f = balls.fx; palmC(f.g.position); if (!f.locked) f.g.position.y += .075; f.vis.update(G.wt, f.locked ? 1 : 0); f.g.scale.setScalar(f.locked ? .75 : 1); camera.localToWorld(tmpW.copy(f.g.position)); if (Math.random() < .6) vfx.spawnInward(tmpW, .2, VC[f.kind], VC[f.kind + 'Hot'], 1, .3); }

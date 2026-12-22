@@ -100,24 +100,41 @@ export function createVfx(scene, camera, { lite = false, renderer = null } = {})
   }
   /** Bola elemen (api / petir / air): inti terang + lapisan + bagian khas tiap elemen. Radius ≈ 1.1; skala diatur dari luar. */
   function makeElementBall(kind) {
-    const PAL = { fire: ['#ff7a1a', '#ffe9a0', '#ff3d00'], bolt: ['#9db4ff', '#ffffff', '#6a5cff'], water: ['#4db4ff', '#e3f6ff', '#1d7bff'] }[kind];
-    const g = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), mb(PAL[1], { opacity: 1 })), mid = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 1), mb(PAL[0], { opacity: 0.55 })), halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), mb(PAL[2], { opacity: 0.2 }));
-    g.add(core, mid, halo);
-    const ex = [], tick = [];
+    // Sumbu lokal +Y = "ekor" (arah berlawanan gerak). Di tangan ekor menghadap atas; saat dilempar main.js memutar agar ekor di belakang.
+    const g = new THREE.Group(), tick = [];
+    const solid = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
+    const wobbleSphere = (geo, amp, speed) => { const p = geo.attributes.position, base = p.array.slice(); return (t) => { for (let i = 0; i < p.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2], k = 1 + amp * Math.sin(t * speed + x * 5.1 + y * 4.3 + z * 6.7); p.setXYZ(i, x * k, y * k, z * k); } p.needsUpdate = true; }; };
+    let core, halo, mid;
     if (kind === 'fire') {
-      for (let i = 0; i < 7; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.8, 5), mb(i % 2 ? '#ffb347' : '#ff5a14', { opacity: 0.65 })); const a = (i / 7) * 6.283, el = 0.35 + (i % 3) * 0.3; c.position.set(Math.cos(a) * 0.7, Math.sin(el) * 0.75, Math.sin(a) * 0.7); c.lookAt(c.position.clone().multiplyScalar(2).add(new THREE.Vector3(0, 1.2, 0))); c.rotateX(Math.PI / 2); g.add(c); ex.push([c, i]); }
-      tick.push((t) => ex.forEach(([c, i]) => { const f = 0.8 + 0.4 * Math.abs(Math.sin(t * 13 + i * 1.7)); c.scale.set(1, f, 1); }));
+      core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), mb('#ffe9a0', { opacity: .9 })); mid = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), mb('#ff8a1f', { opacity: 0.45 })); halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 1), mb('#ff4d00', { opacity: 0.14 }));
+      g.add(core, mid, halo);
+      // lidah api: dua lapis kerucut ramping yang meliuk dan berkedip, mengarah ke ekor (+Y)
+      const tongues = [];
+      for (let i = 0; i < 12; i++) { const outer = i < 7, len = outer ? 1.5 + (i % 3) * .35 : 1.0 + (i % 2) * .3, w = outer ? .34 : .22; const m = new THREE.Mesh(new THREE.ConeGeometry(w, len, 5, 1, true), mb(outer ? (i % 2 ? '#e8661a' : '#d94a10') : '#ffb347', { opacity: outer ? .38 : .5, side: THREE.DoubleSide })); m.geometry.translate(0, len / 2, 0); const holder = new THREE.Group(); holder.add(m); const a = (i / 12) * 6.283; holder.position.set(Math.cos(a) * .3, .12, Math.sin(a) * .3); holder.userData = { a, len, i, tilt: .35 + (i % 3) * .12 }; g.add(holder); tongues.push(holder); }
+      tick.push((t) => tongues.forEach((h) => { const { a, i, tilt } = h.userData, s = .78 + .42 * Math.abs(Math.sin(t * 11 + i * 1.9)) + .15 * Math.sin(t * 23 + i); h.scale.set(1, s, 1); h.rotation.set(Math.sin(t * 5 + i) * .22 + Math.cos(a) * tilt, t * 2 + a, Math.sin(a) * tilt + Math.cos(t * 6 + i) * .18); }));
+      const em = []; for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(.07, 0), mb('#ffd36b', { opacity: .9 })); g.add(s); em.push(s); }
+      tick.push((t) => em.forEach((s, i) => { const k = (t * .9 + i / 6) % 1; s.position.set(Math.sin(i * 2.4 + t) * (.5 + k * .3), .4 + k * 1.8, Math.cos(i * 2.4 + t) * (.5 + k * .3)); s.scale.setScalar(1 - k); s.material.opacity = .9 * (1 - k); }));
     } else if (kind === 'bolt') {
-      const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.035, 3, 20), mb('#ffffff', { opacity: 0.85 })), r2 = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.03, 3, 20), mb('#b8c6ff', { opacity: 0.7 }));
-      r2.rotation.x = 1.2; g.add(r1, r2);
-      const bolts = []; for (let i = 0; i < 4; i++) { const pts = new Float32Array(6 * 3), bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pts, 3)); const l = new THREE.Line(bg, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); l.frustumCulled = false; g.add(l); bolts.push({ l, pts }); }
-      tick.push((t) => { r1.rotation.y = t * 5; r1.rotation.z = t * 3; r2.rotation.z = -t * 6; bolts.forEach((b) => { const on = Math.random() < 0.55; b.l.visible = on; if (!on) return; const u = sph(); for (let j = 0; j < 6; j++) { const f = j / 5, r = 0.45 + f * 0.75; b.pts[j * 3] = u[0] * r + rnd(-0.18, 0.18); b.pts[j * 3 + 1] = u[1] * r + rnd(-0.18, 0.18); b.pts[j * 3 + 2] = u[2] * r + rnd(-0.18, 0.18); } b.l.geometry.attributes.position.needsUpdate = true; }); });
+      core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 2), mb('#e8eeff', { opacity: .85 })); mid = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 2), mb('#7f96ff', { opacity: 0.4 })); halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), mb('#5a4cff', { opacity: 0.2 }));
+      g.add(core, mid, halo);
+      const wob = wobbleSphere(mid.geometry, .16, 38); tick.push((t) => wob(t));
+      const rings = [0, 1, 2].map((i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(.95 - i * .09, .028, 3, 28), mb(i === 1 ? '#b8c6ff' : '#ffffff', { opacity: .8 })); r.rotation.set(i * 1.05, i * .6, 0); g.add(r); return r; });
+      tick.push((t) => rings.forEach((r, i) => { r.rotation.x += .07 + i * .02; r.rotation.y += .05 - i * .03; r.rotation.z -= .04; }));
+      // petir bercabang: 7 sambaran bergerigi (10 titik), diacak ~22 kali/detik supaya terlihat menyambar
+      const arcs = []; for (let i = 0; i < 7; i++) { const pts = new Float32Array(10 * 3), bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pts, 3)); const l = new THREE.Line(bg, new THREE.LineBasicMaterial({ color: i % 2 ? '#ffffff' : '#bcd0ff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); l.frustumCulled = false; g.add(l); arcs.push({ l, pts, u: sph() }); }
+      let acc = 0, last = 0; tick.push((t) => { acc += Math.max(0, t - last); last = t; if (acc < .045) return; acc = 0; arcs.forEach((b) => { const on = Math.random() < .7; b.l.visible = on; if (!on) return; const u = sph(); b.u = u; for (let j = 0; j < 10; j++) { const f = j / 9, r = .35 + f * 1.05, jit = .14 + f * .1; b.pts[j * 3] = u[0] * r + rnd(-jit, jit); b.pts[j * 3 + 1] = u[1] * r + rnd(-jit, jit); b.pts[j * 3 + 2] = u[2] * r + rnd(-jit, jit); } b.l.geometry.attributes.position.needsUpdate = true; }); });
     } else {
-      const drops = []; for (let i = 0; i < 5; i++) { const d = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), mb('#bfe8ff', { opacity: 0.9 })); g.add(d); drops.push(d); }
-      tick.push((t) => drops.forEach((d, i) => { const a = t * (2.2 + i * 0.3) + i * 1.26, tl = i * 0.7; d.position.set(Math.cos(a) * 1.2, Math.sin(a * 0.8 + tl) * 0.55, Math.sin(a) * 1.2); }));
+      // bola air: tubuh bening bergelombang + kilap + percikan mengorbit + cincin riak
+      core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 2), solid('#7cc8ff', .85)); mid = new THREE.Mesh(new THREE.IcosahedronGeometry(0.78, 2), solid('#3fa4ff', .45)); halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), mb('#1d7bff', { opacity: 0.18 }));
+      g.add(core, mid, halo);
+      const w1 = wobbleSphere(mid.geometry, .09, 7), w2 = wobbleSphere(core.geometry, .06, 9); tick.push((t) => { w1(t); w2(t + 1); });
+      const hl = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 1), mb('#ffffff', { opacity: .95 })); g.add(hl); tick.push((t) => hl.position.set(-.28 + Math.sin(t * 3) * .03, .3, .34));
+      const rip = [0, 1].map((i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(1, .03, 3, 30), mb('#d9f2ff', { opacity: .6 })); r.rotation.x = Math.PI / 2; g.add(r); return r; });
+      tick.push((t) => rip.forEach((r, i) => { const k = (t * .8 + i * .5) % 1; r.scale.setScalar(.7 + k * .7); r.material.opacity = .6 * (1 - k); r.position.y = -.1 + Math.sin(t * 2 + i) * .08; }));
+      const drops = []; for (let i = 0; i < 7; i++) { const d = new THREE.Mesh(new THREE.IcosahedronGeometry(.1 + (i % 3) * .035, 0), mb(i % 2 ? '#e3f6ff' : '#8fd3ff', { opacity: .9 })); g.add(d); drops.push(d); }
+      tick.push((t) => drops.forEach((d, i) => { const a = t * (2 + i * .25) + i * .9, r = 1.05 + Math.sin(t * 3 + i) * .12; d.position.set(Math.cos(a) * r, Math.sin(a * .7 + i) * .6, Math.sin(a) * r); }));
     }
-    return { g, kind, core, mid, halo, update(t, boost = 0) { const p = 1 + Math.sin(t * 16) * 0.05 + boost * 0.12; core.scale.setScalar(p); mid.scale.setScalar(p * (1 + Math.sin(t * 11) * 0.04)); halo.scale.setScalar(1 + boost * 0.25); halo.material.opacity = 0.2 + boost * 0.2; tick.forEach((f) => f(t)); } };
+    return { g, kind, core, mid, halo, update(t, boost = 0) { const p = 1 + Math.sin(t * 16) * 0.05 + boost * 0.12; core.scale.setScalar(p); halo.scale.setScalar(1 + boost * 0.25); tick.forEach((f) => f(t)); } };
   }
   /** Tiang Sunstrike: inti putih panas + selubung jingga + cincin melebar di dasar; opacity dikendalikan dari luar. */
   function makeSunColumn(radius = 1.9) {
