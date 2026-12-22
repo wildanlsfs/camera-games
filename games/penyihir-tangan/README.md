@@ -12,7 +12,7 @@ Menu → kalibrasi (kamera) → pelajaran singkat untuk sihir yang baru terbuka 
 
 ## Kontrol kamera
 - **Kiri**: telapak ke kamera = maju, punggung tangan = mundur, kepal = berhenti. **Kepala** menoleh = berputar.
-- **Kanan**: 👌 Wind Cutter · ✊ tahan lalu buka = Tombak Petir · ✊ ayun ke depan = pukulan · telapak ke atas = Bola Elemen (goyang = ganti, kepal = kunci, ayun ke depan = lempar) · jempol+kelingking = Frost Nova · jempol+tengah+manis = Sunstrike · telunjuk ke atas = Cleave.
+- **Kanan**: 👌 Wind Cutter · ✊ tahan lalu buka = Tombak Petir · ✊ ayun ke depan = pukulan · telapak ke atas = Bola Elemen (miringkan telapak = ganti, telapak ke depan = tembak, bidik otomatis) · jempol+kelingking = Frost Nova · jempol+tengah+manis = Sunstrike · telunjuk ke atas = Cleave.
 - **Menu**: gerakkan tangan kanan, tahan di tombol. Kursor menempel ke tombol terdekat.
 
 ## Tanpa kamera
