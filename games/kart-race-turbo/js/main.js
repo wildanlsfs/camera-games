@@ -12,16 +12,17 @@ import { mapCameraError, cameraConstraintLadder, acquireCamera, isSecureOrigin, 
 import { CAM_VIDEO, lowLightTune, LightMeter, brightFrame } from './cam-light.js';
 import { WheelTouch, stepKeyWheel, WHEEL_LIMIT_DEG } from './touchsteer.js';
 import { AdaptiveScale } from './perf.js';
+import { tr } from './id.js';
 
 const ITEM_LABELS = {
-  rocket: '🚀 ROCKET',
-  bomb: '💣 BOMB',
-  tnt: '🧨 TNT CRATE',
-  shield: '🛡️ SHIELD',
+  rocket: '🚀 ROKET',
+  bomb: '💣 BOM',
+  tnt: '🧨 PETI TNT',
+  shield: '🛡️ PERISAI',
 };
 
 function ordinal(n) {
-  return ['1st', '2nd', '3rd', '4th'][n - 1] || `${n}th`;
+  return `Ke-${n}`;
 }
 
 const state = {
@@ -230,7 +231,7 @@ function statPct(key, value) {
   const hi = Math.max(...vals);
   return Math.round(25 + ((value - lo) / Math.max(1e-6, hi - lo)) * 75);
 }
-const statBars = (d) => [['Speed', 'topSpeed'], ['Accel', 'accel'], ['Grip', 'handling']]
+const statBars = (d) => [['Laju', 'topSpeed'], ['Tarikan', 'accel'], ['Kendali', 'handling']]
   .map(([label, key]) => `<span class="wz-bar"><i>${label}</i><b><u style="width:${statPct(key, d.stats[key])}%"></u></b></span>`).join('');
 
 // -- racer cards
@@ -243,7 +244,7 @@ function buildRacerCards() {
     btn.className = 'wz-racer wz-item';
     btn.dataset.driver = d.id;
     btn.style.setProperty('--pick', d.color);
-    btn.innerHTML = `<strong><span class="swatch-dot" style="background:${d.color}"></span>${d.name}</strong><em>${d.role}</em><span class="wz-bars">${statBars(d)}</span><span class="tag hidden"></span>`;
+    btn.innerHTML = `<strong><span class="swatch-dot" style="background:${d.color}"></span>${d.name}</strong><em>${tr(d.role)}</em><span class="wz-bars">${statBars(d)}</span><span class="tag hidden"></span>`;
     btn.addEventListener('click', () => pickRacer(d.id));
     wzRacersEl.appendChild(btn);
   }
@@ -268,13 +269,13 @@ function updateRacerCards() {
     btn.setAttribute('aria-disabled', taken ? 'true' : 'false');
     const tag = btn.querySelector('.tag');
     tag.classList.toggle('hidden', !taken);
-    tag.textContent = taken ? 'Player 1' : '';
+    tag.textContent = taken ? 'Pemain 1' : '';
   }
   const d = DRIVERS.find((x) => x.id === cur) || DRIVERS[0];
-  document.getElementById('wz-racer-detail').innerHTML = `<span style="color:${d.color}">${d.name}</span> · ${d.role}`;
-  const who = state.mode === '2p' ? `Player ${wiz.pick}` : '';
-  document.getElementById('wz-t-racer').textContent = state.mode === '2p' ? `${who}: choose your racer` : 'Choose your racer';
-  document.getElementById('wz-racer-next-txt').textContent = state.mode === '2p' && wiz.pick === 1 ? 'Next: Player 2' : 'Next: circuit';
+  document.getElementById('wz-racer-detail').innerHTML = `<span style="color:${d.color}">${d.name}</span> · ${tr(d.role)}`;
+  const who = state.mode === '2p' ? `Pemain ${wiz.pick}` : '';
+  document.getElementById('wz-t-racer').textContent = state.mode === '2p' ? `${who}: pilih pembalap` : 'Pilih pembalapmu';
+  document.getElementById('wz-racer-next-txt').textContent = state.mode === '2p' && wiz.pick === 1 ? 'Lanjut: Pemain 2' : 'Lanjut: sirkuit';
 }
 
 // -- circuit cards (with the real track shape drawn from the same samples the sim uses)
@@ -307,8 +308,8 @@ function buildTrackCards() {
     btn.className = 'wz-card wz-track wz-item';
     btn.dataset.track = t.id;
     btn.innerHTML = `<canvas width="230" height="172"></canvas><strong>${t.name}</strong>
-      <span class="wz-meta"><span class="wz-chip ${t.tag.toLowerCase()}">${t.tag}</span><span class="wz-chip">${Math.round(t.totalLength / 10) * 10} m</span></span>
-      <small class="wz-mech">${t.mechanic}</small>`;
+      <span class="wz-meta"><span class="wz-chip ${t.tag.toLowerCase()}">${tr(t.tag)}</span><span class="wz-chip">${Math.round(t.totalLength / 10) * 10} m</span></span>
+      <small class="wz-mech">${tr(t.mechanic)}</small>`;
     drawTrackShape(btn.querySelector('canvas'), t);
     btn.addEventListener('click', () => {
       state.selectedTrackId = t.id;
@@ -337,11 +338,11 @@ function renderSummary() {
   const t = getTrackById(state.selectedTrackId);
   const dot = (d) => `<i class="swatch-dot" style="background:${d.color}"></i>`;
   const rows = [
-    ['Mode', state.mode === '2p' ? '2 Players, one screen' : 'Solo vs computer'],
-    [state.mode === '2p' ? 'Player 1' : 'Racer', `${dot(d1)}${d1.name}`],
+    ['Mode', state.mode === '2p' ? '2 pemain, satu layar' : 'Sendiri lawan komputer'],
+    [state.mode === '2p' ? 'Pemain 1' : 'Pembalap', `${dot(d1)}${d1.name}`],
   ];
-  if (state.mode === '2p') rows.push(['Player 2', `${dot(d2)}${d2.name}`]);
-  rows.push(['Circuit', `${t.name} (${Math.round(t.totalLength / 10) * 10} m)`], ['Computer racers', DIFFICULTIES[state.difficulty].name], ['Laps', String(state.laps)]);
+  if (state.mode === '2p') rows.push(['Pemain 2', `${dot(d2)}${d2.name}`]);
+  rows.push(['Sirkuit', `${t.name} (${Math.round(t.totalLength / 10) * 10} m)`], ['Lawan komputer', DIFFICULTIES[state.difficulty].name], ['Putaran', String(state.laps)]);
   document.getElementById('wz-summary').innerHTML = rows.map(([k, v]) => `<div class="wz-sum-row"><span>${k}</span><b>${v}</b></div>`).join('');
 }
 
@@ -354,7 +355,7 @@ const WZ_PATHS = {
   '2p': [['mode', 1], ['multi', 1], ['racer', 1], ['racer', 2], ['circuit', 1], ['ready', 1]],
   wifi: [['mode', 1], ['multi', 1], ['wifi', 1]],
 };
-const WZ_DOT_LABEL = { mode: 'Mode', multi: 'Multi', wifi: 'Wi-Fi', racer: 'Racer', circuit: 'Circuit', ready: 'Start' };
+const WZ_DOT_LABEL = { mode: 'Mode', multi: 'Bareng', wifi: 'Wi-Fi', racer: 'Pembalap', circuit: 'Sirkuit', ready: 'Mulai' };
 wiz.path = 'solo';
 wiz.stack = [];
 function renderDots() {
@@ -374,7 +375,7 @@ function wizRender(step, pick) {
   if (step === 'circuit') updateCircuitStep();
   if (step === 'ready') {
     renderSummary();
-    document.getElementById('wz-start-sub').textContent = state.mode === '2p' ? 'Camera is optional - keyboard works for both' : 'Camera is optional';
+    document.getElementById('wz-start-sub').textContent = state.mode === '2p' ? 'Kamera boleh tidak dipakai, keyboard bisa untuk berdua' : 'Kamera boleh tidak dipakai';
   }
   if (step === 'multi') checkLanServer();
   if (step === 'wifi') { refreshLanLobby(); startRoomPolling(); } else stopRoomPolling();
@@ -395,8 +396,8 @@ async function checkLanServer() {
   card.setAttribute('aria-disabled', off ? 'true' : 'false');
   const small = card.querySelector('small');
   if (small) small.textContent = off
-    ? 'Not available on this site: needs the game server on your own computer (npm run server)'
-    : 'Each player on their own device, same network';
+    ? 'Tidak tersedia di situs ini: butuh server game di komputermu (npm run server)'
+    : 'Tiap pemain di perangkatnya sendiri, jaringan yang sama';
 }
 function wizGo(step, pick = 1) {
   const all = [...wiz.stack, { step: wiz.step, pick: wiz.pick }];
@@ -483,14 +484,14 @@ const btnAutoGas = document.getElementById('btn-auto-gas');
 btnAutoGas.addEventListener('click', () => {
   state.autoGas = !state.autoGas;
   motionCtrl.setAutoGas(state.autoGas);
-  btnAutoGas.querySelector('.lbl').textContent = `Auto-Gas: ${state.autoGas ? 'ON' : 'WHEEL'}`;
+  btnAutoGas.querySelector('.lbl').textContent = `Auto-gas: ${state.autoGas ? 'ON' : 'OFF'}`;
   btnAutoGas.classList.toggle('active', state.autoGas);
 });
 
 const btnComfort = document.getElementById('btn-comfort');
 btnComfort.addEventListener('click', () => {
   renderer.comfortMode = !renderer.comfortMode;
-  btnComfort.querySelector('.lbl').textContent = `Comfort: ${renderer.comfortMode ? 'ON' : 'OFF'}`;
+  btnComfort.querySelector('.lbl').textContent = `Stabil: ${renderer.comfortMode ? 'ON' : 'OFF'}`;
   try { localStorage.setItem('krt-comfort', renderer.comfortMode ? '1' : '0'); } catch (_) {}
   btnComfort.classList.toggle('active', renderer.comfortMode);
 });
@@ -499,7 +500,7 @@ const btnSound = document.getElementById('btn-sound');
 btnSound.addEventListener('click', () => {
   const muted = sfx.toggleMute();
   btnSound.querySelector('.ico').textContent = muted ? '🔇' : '🔊';
-  btnSound.querySelector('.lbl').textContent = muted ? 'Muted' : 'SFX';
+  btnSound.querySelector('.lbl').textContent = muted ? 'Senyap' : 'SFX';
 });
 
 // Restore the comfort preference and honour the OS reduce-motion setting (comfort = calmer camera).
@@ -508,7 +509,7 @@ try {
   if (saved !== null) renderer.comfortMode = saved === '1';
   else if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) renderer.comfortMode = true;
 } catch (_) {}
-btnComfort.querySelector('.lbl').textContent = `Comfort: ${renderer.comfortMode ? 'ON' : 'OFF'}`;
+btnComfort.querySelector('.lbl').textContent = `Stabil: ${renderer.comfortMode ? 'ON' : 'OFF'}`;
 btnComfort.classList.toggle('active', renderer.comfortMode);
 
 // Touch controls only appear on touch devices (or once a touch is seen).
@@ -637,13 +638,13 @@ function watchPoseSpeed(ms) {
     try {
       if (state.poseDelegate === 'GPU' && poseWorker) {
         try { localStorage.setItem('kart.poseDelegate', 'CPU'); } catch (_) {}
-        pipStatusEl.textContent = '⏳ Switching pose AI to CPU...';
+        pipStatusEl.textContent = '⏳ Beralih ke CPU...';
         const old = poseWorker;
         poseWorker = null;
         workerBusy = false;
         try { old.terminate(); } catch (_) {}
         poseWorker = await initPoseWorker(['CPU']);
-        pipStatusEl.textContent = state.webcamReady ? '📷 Motion Active' : pipStatusEl.textContent;
+        pipStatusEl.textContent = state.webcamReady ? '📷 Gerakan aktif' : pipStatusEl.textContent;
       } else if (state.poseW > 256) {
         state.poseW = 320; state.poseH = 240;
         if (state.poseDelegate === 'CPU' && ms > 160) { state.poseW = 256; state.poseH = 192; }
@@ -734,7 +735,7 @@ async function attachStream(stream) {
   try { await videoEl.play(); } catch (_) { /* iOS may need a frame first; the pump waits for readyState */ }
   const track = stream.getVideoTracks()[0];
   if (track) track.addEventListener('ended', () => {
-    if (camStream === stream && !camSuspended) { stopCameraStream(); state.webcamEnabled = false; state.webcamReady = false; cameraStartPromise = null; pipStatusEl.textContent = '⌨️ Camera lost'; syncCameraUi(); }
+    if (camStream === stream && !camSuspended) { stopCameraStream(); state.webcamEnabled = false; state.webcamReady = false; cameraStartPromise = null; pipStatusEl.textContent = '⌨️ Kamera terputus'; syncCameraUi(); }
   });
   lowLightTune(track).catch(() => {}); // best effort, never blocks
 }
@@ -742,16 +743,16 @@ async function attachStream(stream) {
 // Turn the camera off while the page is hidden (battery, camera light) and back on when the player returns.
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden') {
-    if (camStream) { camSuspended = true; stopCameraStream(); pipStatusEl.textContent = '⏸ Camera paused'; }
+    if (camStream) { camSuspended = true; stopCameraStream(); pipStatusEl.textContent = '⏸ Kamera dijeda'; }
   } else if (camSuspended) {
     camSuspended = false;
     try {
       await attachStream(await openCameraStream());
-      pipStatusEl.textContent = '📷 Motion Active';
+      pipStatusEl.textContent = '📷 Gerakan aktif';
       startPump();
     } catch (err) {
       console.warn('Camera could not resume:', err);
-      state.webcamEnabled = false; state.webcamReady = false; cameraStartPromise = null; pipStatusEl.textContent = '⌨️ Keyboard Mode'; syncCameraUi();
+      state.webcamEnabled = false; state.webcamReady = false; cameraStartPromise = null; pipStatusEl.textContent = '⌨️ Mode keyboard'; syncCameraUi();
     }
   }
 });
@@ -762,12 +763,12 @@ async function startWebcamAndWorker() {
 
   cameraStartPromise = (async () => {
     try {
-      pipStatusEl.textContent = '📷 Allow Camera...';
+      pipStatusEl.textContent = '📷 Izinkan kamera...';
       const stream = await openCameraStream();
       await attachStream(stream);
       state.webcamEnabled = true;
 
-      pipStatusEl.textContent = '⏳ Loading Pose AI...';
+      pipStatusEl.textContent = '⏳ Memuat pembaca gerak...';
       try {
         {
           // CPU by default: on shared integrated GPUs the GPU delegate fights the renderer (measured 757 ms per
@@ -775,13 +776,13 @@ async function startWebcamAndWorker() {
           poseWorker = await initPoseWorker(['CPU', 'GPU']);
         }
         state.webcamReady = true;
-        pipStatusEl.textContent = '📷 Motion Active';
+        pipStatusEl.textContent = '📷 Gerakan aktif';
       } catch (workerErr) {
         console.warn('Pose worker fallback to main thread:', workerErr);
         poseWorker = null;
         mainThreadLandmarker = await initMainThreadLandmarker();
         state.webcamReady = true;
-        pipStatusEl.textContent = '📷 Motion Active';
+        pipStatusEl.textContent = '📷 Gerakan aktif';
       }
 
       startPump();
@@ -789,7 +790,7 @@ async function startWebcamAndWorker() {
     } catch (err) {
       console.warn('Camera unavailable:', err);
       lastCamError = err && err.__camInfo ? err.__camInfo : mapCameraError(err, { ua: navigator.userAgent, secure: isSecureOrigin(location, window.isSecureContext) });
-      pipStatusEl.textContent = '⌨️ Keyboard Mode';
+      pipStatusEl.textContent = '⌨️ Mode keyboard';
       cameraStartPromise = null;
       return false;
     }
@@ -820,7 +821,7 @@ function drawControls(c, w, h, hud) {
   c.fillStyle = wh.held ? '#3fbf6a' : 'rgba(255,255,255,0.55)';
   c.beginPath(); c.arc(0, -R, Math.max(2, u * 0.012), 0, Math.PI * 2); c.fill(); // 12 o'clock mark: shows the turn
   c.restore();
-  for (const [b, label, col] of [[hud.nos, 'NOS', '#ff7a3c'], [hud.fire, 'FIRE', '#e04a5a']]) {
+  for (const [b, label, col] of [[hud.nos, 'NOS', '#ff7a3c'], [hud.fire, 'TEMBAK', '#e04a5a']]) {
     const r = Math.max(u * 0.035, b.r * u);
     c.save();
     c.globalAlpha = b.down ? 1 : (b.hover ? 0.85 : 0.6);
@@ -922,7 +923,7 @@ function drawPipOverlay(motionInputs) {
     pipCtx.fill();
     pipCtx.fillStyle = '#ffd166';
     pipCtx.font = '700 11px Fredoka, system-ui, sans-serif';
-    pipCtx.fillText(inp.poseLabel || 'READY', 12, 21);
+    pipCtx.fillText(tr(inp.poseLabel || 'READY'), 12, 21);
   }
 }
 
@@ -1044,22 +1045,22 @@ function drawCalibStage(nowMs) {
   }
   for (const sl of slots) drawControls(c, w, h, motionCtrl.slots[sl].hud);
   calibCanvas.classList.toggle('good', okAll);
-  const tips = (okAll ? [{ text: n === 2 ? 'Both players are in position' : 'Perfect position', good: true }] : framingResult.issues.slice()).concat(framingResult.hints || []);
+  const tips = (okAll ? [{ text: n === 2 ? 'Kedua pemain sudah pas' : 'Posisi sudah pas', good: true }] : framingResult.issues.slice()).concat(framingResult.hints || []);
   const key = tips.map((t) => t.text).join('|') + (okAll ? '1' : '0');
   if (key !== tipsKey) {
     tipsKey = key;
-    calibTipsEl.replaceChildren(...tips.map((t) => { const li = document.createElement('li'); li.textContent = t.text; if (t.good) li.className = 'good'; else if (t.soft) li.className = 'soft'; return li; }));
+    calibTipsEl.replaceChildren(...tips.map((t) => { const li = document.createElement('li'); li.textContent = tr(t.text); if (t.good) li.className = 'good'; else if (t.soft) li.className = 'soft'; return li; }));
   }
 }
 
 function openCalibration(afterCb) {
   stopCalibLoop();
   pendingAfterCalib = afterCb;
-  calibTimerEl.textContent = 'Ready';
+  calibTimerEl.textContent = 'Siap';
   showCalibError(null);
   calibHintEl.textContent = state.mode === '2p'
-    ? 'Player 1 stands on the LEFT, Player 2 stands on the RIGHT.'
-    : 'Sit or stand facing the camera so your head and shoulders are visible.';
+    ? 'Pemain 1 berdiri di KIRI, Pemain 2 di KANAN.'
+    : 'Duduk atau berdiri menghadap kamera sampai kepala dan bahumu terlihat.';
   setScreen('calibrate');
 }
 
@@ -1077,12 +1078,12 @@ const btnStartCam = document.getElementById('btn-start-cam');
 const btnStartCamTxt = btnStartCam.querySelector('strong');
 function showCalibError(info) {
   calibErrEl.replaceChildren();
-  if (!info) { calibErrEl.classList.add('hidden'); btnStartCamTxt.textContent = 'Enable Camera'; btnStartCam.classList.remove('hidden'); return; }
+  if (!info) { calibErrEl.classList.add('hidden'); btnStartCamTxt.textContent = 'Nyalakan kamera'; btnStartCam.classList.remove('hidden'); return; }
   const h = document.createElement('strong'); h.textContent = info.title; calibErrEl.appendChild(h);
   const p = document.createElement('p'); p.textContent = info.message; calibErrEl.appendChild(p);
   if (info.steps.length) { const ol = document.createElement('ol'); for (const t of info.steps) { const li = document.createElement('li'); li.textContent = t; ol.appendChild(li); } calibErrEl.appendChild(ol); }
   calibErrEl.classList.remove('hidden');
-  btnStartCamTxt.textContent = 'Try again';
+  btnStartCamTxt.textContent = 'Coba lagi';
   btnStartCam.classList.toggle('hidden', !info.canRetry);
 }
 // Pre-permission note: shown before the tap. Honest about what the camera is for; in-app browsers get a heads-up.
@@ -1091,7 +1092,7 @@ function showCalibError(info) {
   const inApp = detectInAppBrowser(navigator.userAgent);
   if (inApp) {
     const b = detectPlatform(navigator.userAgent) === 'ios' ? 'Safari' : 'Chrome';
-    const w = document.getElementById('calib-inapp'); w.textContent = `You are inside the ${inApp} app. These browsers often block the camera: if it fails, open this link in ${b}.`; w.classList.remove('hidden');
+    const w = document.getElementById('calib-inapp'); w.textContent = `Kamu membuka ini di dalam aplikasi ${inApp}. Browser seperti ini sering memblokir kamera: kalau gagal, buka tautan ini di ${b}.`; w.classList.remove('hidden');
   }
   if (note) note.classList.remove('hidden');
 })();
@@ -1102,14 +1103,14 @@ btnStartCam.addEventListener('click', async () => {
   stopCalibLoop();
   showCalibError(null);
   btnStartCam.disabled = true;
-  calibTimerEl.textContent = 'Loading Camera...';
-  calibHintEl.textContent = 'Please tap "Allow" when your browser asks for the camera.';
+  calibTimerEl.textContent = 'Memuat kamera...';
+  calibHintEl.textContent = 'Ketuk "Izinkan" saat browser meminta kamera.';
   let ok = false;
   try { ok = await startWebcamAndWorker(); } finally { camStarting = false; btnStartCam.disabled = false; }
   if (!ok) {
     // Stay on this screen: show what went wrong and let the player try again or continue without the camera.
-    calibTimerEl.textContent = 'No Camera';
-    calibHintEl.textContent = 'You can still play with touch or keyboard.';
+    calibTimerEl.textContent = 'Tanpa kamera';
+    calibHintEl.textContent = 'Kamu tetap bisa main dengan sentuhan atau keyboard.';
     showCalibError(lastCamError);
     return;
   }
@@ -1118,7 +1119,7 @@ btnStartCam.addEventListener('click', async () => {
 
   let heldSec = 0;
   let lastBeepSec = 4;
-  calibTimerEl.textContent = 'Look at Camera 👀';
+  calibTimerEl.textContent = 'Hadap kamera 👀';
 
   let waitedSec = 0;
   let badFrameSec = 0;
@@ -1126,10 +1127,10 @@ btnStartCam.addEventListener('click', async () => {
     const poses = state.syntheticPoses || state.latestPoses;
     if (poses.length === 0) {
       waitedSec += 0.2;
-      calibTimerEl.textContent = 'Step Into View 👀';
+      calibTimerEl.textContent = 'Masuk ke gambar 👀';
       calibHintEl.textContent = waitedSec > 8
-        ? 'Still nobody detected. Check lighting and that your shoulders are in frame, or press "Play Without Camera" below.'
-        : 'Make sure your head and shoulders are visible in the camera box (bottom-right).';
+        ? 'Belum ada yang terdeteksi. Periksa cahaya dan pastikan bahumu masuk gambar, atau tekan "Main tanpa kamera" di bawah.'
+        : 'Pastikan kepala dan bahumu terlihat di gambar kamera.';
       return;
     }
 
@@ -1137,21 +1138,21 @@ btnStartCam.addEventListener('click', async () => {
     // needed is in the frame (tips are on the preview), then go. Never block for good: after 12 s it goes ahead.
     if (!framingResult.ok && (badFrameSec += 0.2) < 12) {
       heldSec = 0; lastBeepSec = 4;
-      calibTimerEl.textContent = 'Get into the frame';
-      calibHintEl.textContent = framingResult.issues[0] ? framingResult.issues[0].text : 'Match the frame on the preview.';
+      calibTimerEl.textContent = 'Paskan dengan bingkai';
+      calibHintEl.textContent = framingResult.issues[0] ? tr(framingResult.issues[0].text) : 'Paskan badanmu dengan bingkai di gambar.';
       return;
     }
     heldSec += 0.2;
     calibHintEl.textContent = state.mode === '2p'
-      ? 'Great! Hold the wheel with both hands. Right hand on NOS, left hand on FIRE.'
-      : 'Great! Hold the wheel with both hands. Right hand on NOS, left hand on FIRE.';
+      ? 'Bagus! Pegang setir dengan dua tangan. Tangan kanan ke NOS, tangan kiri ke TEMBAK.'
+      : 'Bagus! Pegang setir dengan dua tangan. Tangan kanan ke NOS, tangan kiri ke TEMBAK.';
     if (heldSec < 1.0) {
-      calibTimerEl.textContent = 'Perfect position 👍';
+      calibTimerEl.textContent = 'Posisi pas 👍';
     } else {
       stopCalibLoop();
       motionCtrl.calibrate(poses, state.mode === '2p' ? 2 : 1); // silent: only seeds the body-centre fallback and the crouch height
-      calibTimerEl.textContent = 'Ready! 🏁';
-      pipStatusEl.textContent = '📷 Active';
+      calibTimerEl.textContent = 'Siap! 🏁';
+      pipStatusEl.textContent = '📷 Aktif';
       sfx.countdown(0);
       finishCalibration();
     }
@@ -1190,7 +1191,7 @@ function startLocalRace(mode) {
   state.paused = false;
   pauseModalEl.classList.add('hidden');
   setScreen('racing');
-  if (document.body.classList.contains('touch') && innerHeight > innerWidth && mode !== '2p') showBanner('Turn the tablet sideways for a wider view', 'info', 3000);
+  if (document.body.classList.contains('touch') && innerHeight > innerWidth && mode !== '2p') showBanner('Miringkan layar supaya pandangan lebih luas', 'info', 3000);
 }
 
 // Wi-Fi / LAN Multiplayer Wiring
@@ -1228,7 +1229,7 @@ const lanClient = new LanClient({
       const row = document.createElement('div');
       row.className = 'room-item';
       row.innerHTML = `
-        <strong>${p.name} ${p.id === room.hostId ? '👑 (Host)' : ''} ${p.id === myPlayerId ? '(You)' : ''}</strong>
+        <strong>${p.name} ${p.id === room.hostId ? '👑 (Tuan rumah)' : ''} ${p.id === myPlayerId ? '(Kamu)' : ''}</strong>
         <span>${(DRIVERS.find((d) => d.id === p.driverId) || {}).name || p.driverId}</span>
       `;
       roomPlayersListEl.appendChild(row);
@@ -1279,8 +1280,8 @@ function renderLanPickers(room, myId) {
     fillSeg(document.getElementById('lan-laps'), [1, 3, 5].map((n) => ({ id: n, label: String(n) })), room.laps, (n) => lanClient.setOptions({ laps: n }));
   }
   const t = getTrackById(room.trackId);
-  document.getElementById('lan-room-info').textContent = `${t.name} (${Math.round(t.totalLength / 10) * 10} m) · ${DIFFICULTIES[room.difficulty] ? DIFFICULTIES[room.difficulty].name : 'Normal'} · ${room.laps} laps`;
-  document.getElementById('lan-wait-note').textContent = isHost ? 'Press Start when everybody has joined.' : 'Waiting for the host to start the race...';
+  document.getElementById('lan-room-info').textContent = `${t.name} (${Math.round(t.totalLength / 10) * 10} m) · ${DIFFICULTIES[room.difficulty] ? DIFFICULTIES[room.difficulty].name : 'Normal'} · ${room.laps} putaran`;
+  document.getElementById('lan-wait-note').textContent = isHost ? 'Tekan Mulai kalau semua sudah masuk.' : 'Menunggu tuan rumah memulai balapan...';
 }
 
 // The room list refreshes by itself while the Wi-Fi step is open, so nobody has to tap Refresh.
@@ -1300,7 +1301,7 @@ async function refreshLanLobby(ev) {
   }
   lanRoomsListEl.innerHTML = '';
   if (!info.rooms || info.rooms.length === 0) {
-    lanRoomsListEl.innerHTML = '<p class="muted-note">No rooms yet. Create one, or ask a friend to.</p>';
+    lanRoomsListEl.innerHTML = '<p class="muted-note">Belum ada ruang. Buat sendiri atau minta teman membuatnya.</p>';
     return;
   }
   for (const r of info.rooms.filter((q) => !q.status || q.status === 'lobby').slice(0, 8)) {
@@ -1308,10 +1309,10 @@ async function refreshLanLobby(ev) {
     item.className = 'room-item';
     item.innerHTML = `
       <div>
-        <strong>Room ${r.code}</strong> — ${getTrackById(r.trackId).name}
-        <br/><small>Host: ${r.hostName} (${r.playerCount}/4 players)</small>
+        <strong>Ruang ${r.code}</strong> — ${getTrackById(r.trackId).name}
+        <br/><small>Tuan rumah: ${r.hostName} (${r.playerCount}/4 pemain)</small>
       </div>
-      <button type="button" class="pip-mini-btn">Join</button>
+      <button type="button" class="pip-mini-btn">Gabung</button>
     `;
     item.querySelector('button').addEventListener('click', () => {
       const name = document.getElementById('lan-player-name').value || 'Guest';
@@ -1341,7 +1342,7 @@ document.getElementById('wz-wifi-host').addEventListener('click', () => {
 document.getElementById('btn-lan-join').addEventListener('click', () => {
   const code = document.getElementById('lan-room-code').value.trim().toUpperCase();
   if (code.length !== 4) {
-    showLanError('Enter a 4-letter room code.');
+    showLanError('Masukkan kode ruang 4 huruf.');
     return;
   }
   const name = document.getElementById('lan-player-name').value || 'Guest Racer';
@@ -1403,7 +1404,7 @@ function buildCombinedInput(playerIdx, motionInput) {
   const hop = Boolean(useMotion && motionInput.hop);
 
   let poseLabel = useMotion ? motionInput.poseLabel : (state.autoGas ? 'AUTO-GAS' : 'READY');
-  if (kbAttack) poseLabel = 'PUNCH! 💥';
+  if (kbAttack) poseLabel = 'TEMBAK! 💥';
   else if (kbTurbo) poseLabel = 'TURBO! 🚀';
   else if (kbBrake) poseLabel = 'BRAKE 🛑';
   else if (kbLeft || padSteer < -0.3) poseLabel = 'LEFT ⬅️';
@@ -1436,12 +1437,12 @@ function handleSimulationEvents(events, totalLaps = 3) {
     const isMine = mine.has(ev.kartId);
     if (ev.type === 'countdown') {
       sfx.countdown(ev.count);
-      if (ev.count === 0) showBanner('GO!', 'lap', 700);
-    } else if (ev.type === 'closing') showBanner(`Race ends in ${ev.secs} s`, 'bad', 1800);
-    else if (ev.type === 'reset' && isMine && solo) showBanner('Back on the road', 'good', 1100);
+      if (ev.count === 0) showBanner('JALAN!', 'lap', 700);
+    } else if (ev.type === 'closing') showBanner(`Balapan berakhir ${ev.secs} detik lagi`, 'bad', 1800);
+    else if (ev.type === 'reset' && isMine && solo) showBanner('Kembali ke jalan', 'good', 1100);
     else if (ev.type === 'crate_smash') {
       if (isMine || !solo) sfx.crateSmash();
-      if (isMine && solo && ev.item) showBanner(`${ITEM_LABELS[ev.item]} — ${useHint('p1')} to use`, 'item', 1500);
+      if (isMine && solo && ev.item) showBanner(`${ITEM_LABELS[ev.item]}: ${useHint('p1')}`, 'item', 1500);
       renderer.spawnBurst(ev.x, 1, ev.z, '#ffb84d', 0.9);
     } else if (ev.type === 'fruit_pickup') { if (isMine) sfx.fruitPickup(); }
     else if (ev.type === 'turbo' || ev.type === 'pad_boost') { if (isMine) sfx.turbo(); }
@@ -1450,22 +1451,22 @@ function handleSimulationEvents(events, totalLaps = 3) {
     else if (ev.type === 'explosion') {
       sfx.explosion();
       renderer.spawnBurst(ev.x, 1, ev.z, '#ff5d73', 1.6);
-      if (isMine && solo) showBanner('HIT! Spin-out', 'bad', 1100);
+      if (isMine && solo) showBanner('KENA! Berputar', 'bad', 1100);
     } else if (ev.type === 'shield_block') {
       sfx.shieldBlock();
       renderer.spawnBurst(ev.x, 1.2, ev.z, '#5ef0ff', 1.2);
-      if (isMine && solo) showBanner('Shield blocked it!', 'good', 1100);
+      if (isMine && solo) showBanner('Ditahan perisai!', 'good', 1100);
     } else if (ev.type === 'wall') {
       if (isMine) sfx.thud();
     } else if (ev.type === 'lap') {
       if (isMine) {
         sfx.lap();
-        if (solo && ev.lap <= totalLaps) showBanner(ev.lap === totalLaps ? 'FINAL LAP!' : `LAP ${ev.lap}/${totalLaps}`, 'lap', 1500);
+        if (solo && ev.lap <= totalLaps) showBanner(ev.lap === totalLaps ? 'PUTARAN TERAKHIR!' : `PUTARAN ${ev.lap}/${totalLaps}`, 'lap', 1500);
       }
     } else if (ev.type === 'finish') {
       if (isMine) {
         sfx.victory();
-        if (solo) showBanner('FINISH!', 'lap', 3000);
+        if (solo) showBanner('FINIS!', 'lap', 3000);
       }
     }
   }
@@ -1502,21 +1503,21 @@ function interpolateLanSnapshot(nowMs) {
 
 // What to press to fire the held item, for the input device actually in use.
 function useHint(prefix) {
-  if (prefix === 'p2') return 'Enter / punch';
-  if (document.body.classList.contains('touch')) return 'tap PUNCH';
-  return state.webcamEnabled ? 'punch / F' : 'press F';
+  if (prefix === 'p2') return 'Enter / pukul';
+  if (document.body.classList.contains('touch')) return 'ketuk TEMBAK';
+  return state.webcamEnabled ? 'pukul / F' : 'tekan F';
 }
 
 function updateHudCard(prefix, kart, totalLaps, poseLabel) {
   if (!kart) return;
   document.getElementById(`${prefix}-rank`).textContent = ordinal(kart.rank);
-  document.getElementById(`${prefix}-lap`).textContent = `LAP ${kart.lap}/${totalLaps}`;
+  document.getElementById(`${prefix}-lap`).textContent = `PUTARAN ${kart.lap}/${totalLaps}`;
   document.getElementById(`${prefix}-mango`).textContent = `🟠 ${kart.mango}/10`;
-  document.getElementById(`${prefix}-item`).textContent = kart.heldItem ? `${ITEM_LABELS[kart.heldItem]} (${useHint(prefix)})` : '📦 No Item';
+  document.getElementById(`${prefix}-item`).textContent = kart.heldItem ? `${ITEM_LABELS[kart.heldItem]} (${useHint(prefix)})` : '📦 Kosong';
   document.getElementById(`${prefix}-speed`).textContent = Math.max(0, Math.round(kart.speed * 3.2));
   document.getElementById(`${prefix}-turbo-pct`).textContent = `${kart.turboCharge}%`;
   document.getElementById(`${prefix}-turbo-fill`).style.width = `${kart.turboCharge}%`;
-  document.getElementById(`${prefix}-pose-pill`).textContent = poseLabel || 'DRIVE';
+  document.getElementById(`${prefix}-pose-pill`).textContent = tr(poseLabel || 'DRIVE');
   setHudWheel(prefix, kart.steerAngle || 0);
 }
 
@@ -1529,16 +1530,16 @@ function showFinishModal(snapshot) {
   for (const k of sorted) {
     const row = document.createElement('div');
     row.className = `standing-row${mine.has(k.id) ? ' me' : ''}`;
-    const t = k.finishTimeSec ? `${k.finishTimeSec.toFixed(1)}s` : 'did not finish';
-    row.innerHTML = `<strong>${ordinal(k.rank)} — ${k.name}${mine.has(k.id) ? ' (you)' : ''}</strong><span>${t}</span>`;
+    const t = k.finishTimeSec ? `${k.finishTimeSec.toFixed(1)}s` : 'belum finis';
+    row.innerHTML = `<strong>${ordinal(k.rank)}: ${k.name}${mine.has(k.id) ? ' (kamu)' : ''}</strong><span>${t}</span>`;
     listEl.appendChild(row);
   }
   const me = snapshot.karts.find((k) => mine.has(k.id)) || snapshot.karts[0];
   const title = document.getElementById('finish-title');
-  if (title && me) title.textContent = me.rank === 1 ? '🏆 You Win!' : me.rank <= 3 ? `🏅 ${ordinal(me.rank)} Place!` : `🏁 ${ordinal(me.rank)} Place`;
+  if (title && me) title.textContent = me.rank === 1 ? '🏆 Kamu menang!' : me.rank <= 3 ? `🏅 Juara ${me.rank}!` : `🏁 Posisi ${ordinal(me.rank)}`;
   const st = me?.statsSummary || { cratesSmashed: 0, turbosUsed: 0, attacksFired: 0, hitsLanded: 0 };
   document.getElementById('finish-activity').textContent =
-    `Crates: ${st.cratesSmashed} · Turbos: ${st.turbosUsed} · Items fired: ${st.attacksFired} · Direct hits: ${st.hitsLanded}`;
+    `Peti: ${st.cratesSmashed} · Turbo: ${st.turbosUsed} · Tembakan: ${st.attacksFired} · Kena sasaran: ${st.hitsLanded}`;
 }
 
 document.getElementById('btn-race-again').addEventListener('click', () => {

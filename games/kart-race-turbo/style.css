@@ -1420,3 +1420,9 @@ body[data-mode="2p"][data-screen="racing"] .pill-btn { padding: 6px 8px; }
   #calib-modal:has(#calib-error:not(.hidden)) .modal-actions { grid-column: 1 / -1; grid-row: auto; flex-direction: row; }
   #calib-modal:has(#calib-error:not(.hidden)) .modal-actions > * { flex: 1; }
 }
+
+/* layar pendek: tombol atas cukup ikon, supaya tidak menutup langkah dan judul menu */
+@media (max-height: 560px) {
+  body[data-screen="menu"] #top-bar .lbl { display: none; }
+  .wz-step[data-step="circuit"] .wz-title { display: none; }
+}
