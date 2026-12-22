@@ -76,6 +76,24 @@ if (fs.existsSync(path.join(pemadamDir, 'test'))) {
   console.log(res.status === 0 ? '✅ [pemadam-api] Semua tes LULUS\n' : '❌ [pemadam-api] Ada tes GAGAL\n');
 }
 
+// 1c. layang-layang: node --test test/*.test.js
+const layangDir = path.join(ROOT_DIR, 'games', 'layang-layang');
+if (fs.existsSync(path.join(layangDir, 'test'))) {
+  console.log('▶️ [layang-layang] Menjalankan test unit: node --test test/*.test.js ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.js'], { cwd: layangDir, stdio: 'inherit', shell: true });
+  results.push({ name: 'layang-layang', command: 'node --test test/*.test.js', exitCode: res.status, passed: res.status === 0 });
+  console.log(res.status === 0 ? '✅ [layang-layang] Semua tes LULUS\n' : '❌ [layang-layang] Ada tes GAGAL\n');
+}
+
+// 1c. papan-selancar: node --test test/*.test.js
+const selancarDir = path.join(ROOT_DIR, 'games', 'papan-selancar');
+if (fs.existsSync(path.join(selancarDir, 'test'))) {
+  console.log('▶️ [papan-selancar] Menjalankan test unit: node --test test/*.test.js ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.js'], { cwd: selancarDir, stdio: 'inherit', shell: true });
+  results.push({ name: 'papan-selancar', command: 'node --test test/*.test.js', exitCode: res.status, passed: res.status === 0 });
+  console.log(res.status === 0 ? '✅ [papan-selancar] Semua tes LULUS\n' : '❌ [papan-selancar] Ada tes GAGAL\n');
+}
+
 // 1c. penyihir-tangan: node --test test/*.test.mjs
 const wizDir = path.join(ROOT_DIR, 'games', 'penyihir-tangan');
 if (fs.existsSync(path.join(wizDir, 'test'))) {

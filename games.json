@@ -162,5 +162,31 @@
       "tangan",
       "berdua"
     ]
+  },
+  {
+    "name": "layang-layang",
+    "title": "Aduan Layangan",
+    "description": "Silangkan benang, gesek cepat, dan putuskan layangan lawan.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./layang-layang/",
+    "move": "Layangan mengikuti tanganmu",
+    "tags": [
+      "tangan",
+      "berdua"
+    ]
+  },
+  {
+    "name": "papan-selancar",
+    "title": "Papan Selancar",
+    "description": "Meluncur di dekat buih, lompati pelampung, dan tembus tabung ombak.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./papan-selancar/",
+    "move": "Geser badan, angkat tangan, jongkok",
+    "tags": [
+      "badan",
+      "berdua"
+    ]
   }
 ]

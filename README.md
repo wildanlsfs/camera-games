@@ -96,6 +96,8 @@ Perintah ini akan menjalankan server HTTP lokal pada port **8840**:
 - Hindari X!   : `http://localhost:8840/dodge-x/`
 - Panjat Tebing: `http://localhost:8840/panjat-tebing/`
 - Arung Jeram: `http://localhost:8840/arung-jeram/`
+- Papan Selancar: `http://localhost:8840/papan-selancar/`
+- Aduan Layangan: `http://localhost:8840/layang-layang/`
 - Pemadam Api: `http://localhost:8840/pemadam-api/`
 - Matras Terbang: `http://localhost:8840/matras-terbang/`
 
@@ -108,6 +110,8 @@ Perintah ini akan menjalankan seluruh rangkaian pengujian dari masing-masing gam
 - `dodge-x`: `node --test test/*.test.js`
 - `panjat-tebing`: `node --test test/*.test.js`
 - `arung-jeram`: `node --test test/*.test.js`
+- `papan-selancar`: `node --test test/*.test.js`
+- `layang-layang`: `node --test test/*.test.js`
 - `pemadam-api`: `node --test test/*.test.js`
 - `matras-terbang`: `node --test test/*.test.js`
 - `kart-race-turbo`: `node --test tests/*.test.mjs` *(catatan: 2 tes balance diketahui merah dari kode asal dan tidak diubah/dilonggarkan)*.
