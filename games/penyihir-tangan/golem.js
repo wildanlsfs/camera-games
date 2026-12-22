@@ -5,11 +5,16 @@ import * as THREE from 'three';
 
 const ico = new THREE.IcosahedronGeometry(1, 0), box = new THREE.BoxGeometry(1, 1, 1), oct = new THREE.OctahedronGeometry(1, 0), cone = new THREE.ConeGeometry(1, 1, 5);
 
-export function buildGolem({ big = false } = {}) {
-  const stone = big ? '#9a80b8' : '#aab0c0', dark = big ? '#74589a' : '#7d8398', glowCol = big ? '#ff4d8a' : '#ff7a3a';
+// Palet per jenis: siluet sama, warna & cahaya inti berbeda supaya ancaman terbaca dari jauh.
+const PAL = {
+  golem: ['#aab0c0', '#7d8398', '#929aaa', '#ff7a3a'], runner: ['#d3b083', '#96734e', '#b8935f', '#ffd23a'], thrower: ['#8fae84', '#5a7a58', '#74966b', '#b6ff4a'],
+  big: ['#9a80b8', '#74589a', '#8468a8', '#ff4d8a'], boss: ['#5d5a78', '#38354f', '#4a4766', '#ff3b2f'],
+};
+export function buildGolem({ big = false, kind = big ? 'big' : 'golem' } = {}) {
+  const [stone, dark, midCol, glowCol] = PAL[kind]; big = kind === 'big' || kind === 'boss';
   const mats = [];
   const lam = (c) => { const m = new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: '#000000' }); mats.push(m); return m; };
-  const mStone = lam(stone), mDark = lam(dark), mMid = lam(big ? '#8468a8' : '#929aaa');
+  const mStone = lam(stone), mDark = lam(dark), mMid = lam(midCol);
   const coreMat = new THREE.MeshBasicMaterial({ color: glowCol }), crystalMat = new THREE.MeshBasicMaterial({ color: glowCol });
   const part = (geo, mat, parent, x, y, z, sx, sy, sz, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry; parent.add(m); return m; };
   const pivot = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };

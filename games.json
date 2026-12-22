@@ -66,7 +66,7 @@
   {
     "name": "penyihir-tangan",
     "title": "Penyihir Tangan",
-    "description": "Dunia fantasi 3D: tangan kiri untuk bergerak, tangan kanan membentuk pola sihir (api, es, petir, perisai).",
+    "description": "Tanganmu adalah tongkat sihir: bentuk pose untuk melepas angin, petir, es, dan bola elemen. Tahan padang dari golem selama 10 gelombang.",
     "players": "1 Pemain",
     "camera": "Ya (Webcam, tangan)",
     "path": "./penyihir-tangan/"

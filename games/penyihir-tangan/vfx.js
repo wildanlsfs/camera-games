@@ -93,10 +93,8 @@ export function createVfx(scene, camera, { lite = false, renderer = null } = {})
     const tipG = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 5), mb('#ffe45e', { opacity: 0.35 })); tipG.rotation.x = Math.PI / 2; tipG.position.z = 1.25; g.add(tipG);
     const rings = []; for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.2 + i * 0.07, 0.012, 3, 12), mb('#fff6b0', { opacity: 0.7 })); r.position.z = -0.4 + i * 0.5; g.add(r); rings.push(r); }
     const bolts = []; for (let i = 0; i < 4; i++) { const pts = new Float32Array(7 * 3), bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pts, 3)); const l = new THREE.Line(bg, new THREE.LineBasicMaterial({ color: '#fff6b0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); l.frustumCulled = false; g.add(l); bolts.push({ l, pts }); }
-    const light = new THREE.PointLight('#ffe45e', 3.2, 9); g.add(light);
     return { g, update(t) { rings.forEach((r, i) => { r.rotation.z = t * (6 + i * 2); r.scale.setScalar(1 + 0.12 * Math.sin(t * 18 + i)); });
-      bolts.forEach((b, k) => { const on = Math.random() < 0.6; b.l.visible = on; if (!on) return; const a0 = Math.random() * 6.28, z0 = rnd(-0.9, 0.9), r0 = rnd(0.12, 0.25); for (let j = 0; j < 7; j++) { const f = j / 6, aa = a0 + f * rnd(-1.2, 1.2); b.pts[j * 3] = Math.cos(aa) * (r0 + f * rnd(0.15, 0.5)); b.pts[j * 3 + 1] = Math.sin(aa) * (r0 + f * rnd(0.15, 0.5)); b.pts[j * 3 + 2] = z0 + f * rnd(-0.5, 0.5); } b.l.geometry.attributes.position.needsUpdate = true; });
-      light.intensity = 2.6 + Math.random() * 1.4; } };
+      bolts.forEach((b, k) => { const on = Math.random() < 0.6; b.l.visible = on; if (!on) return; const a0 = Math.random() * 6.28, z0 = rnd(-0.9, 0.9), r0 = rnd(0.12, 0.25); for (let j = 0; j < 7; j++) { const f = j / 6, aa = a0 + f * rnd(-1.2, 1.2); b.pts[j * 3] = Math.cos(aa) * (r0 + f * rnd(0.15, 0.5)); b.pts[j * 3 + 1] = Math.sin(aa) * (r0 + f * rnd(0.15, 0.5)); b.pts[j * 3 + 2] = z0 + f * rnd(-0.5, 0.5); } b.l.geometry.attributes.position.needsUpdate = true; }); } };
   }
   /** Bola elemen (api / petir / air): inti terang + lapisan + bagian khas tiap elemen. Radius ≈ 1.1; skala diatur dari luar. */
   function makeElementBall(kind) {
@@ -142,8 +140,7 @@ export function createVfx(scene, camera, { lite = false, renderer = null } = {})
     const col = (r, c, o) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.25, 46, 10, 1, true), mb(c, { opacity: 0, side: THREE.FrontSide })); m.position.y = 23; g.add(m); mats.push([m.material, o]); return m; };
     col(radius * 0.32, '#ffffff', 1); col(radius * 0.7, '#ffd35a', 0.7); col(radius, '#ff8a1a', 0.4);
     const base = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.5, 18), mb('#ffb02e', { opacity: 0 })); base.rotation.x = -Math.PI / 2; base.position.y = 0.05; g.add(base); mats.push([base.material, 0.6]);
-    const light = new THREE.PointLight('#ffb02e', 0, 18); light.position.y = 3; g.add(light);
-    return { g, set(k) { mats.forEach(([m, o]) => { m.opacity = k * o; }); light.intensity = k * 9; } };
+    return { g, set(k) { mats.forEach(([m, o]) => { m.opacity = k * o; }); } };
   }
   /** Penanda bidikan Sunstrike di tanah: cincin ganda berputar berlawanan + rune bintang + titik pusat. */
   function makeSunMarker() {

@@ -1,33 +1,30 @@
 # Penyihir Tangan
 
-Arena fantasi 3D (pulau melayang, jamur bercahaya, kristal). Lindungi kristal dari monster bayangan. Vanilla JS + Three.js (CDN), MediaPipe Hand Landmarker (2 tangan), tanpa musik, karakter tanpa wajah.
+Game penyihir orang pertama, low poly. Tahan padang dari golem selama 10 gelombang (Raja Golem di gelombang terakhir), lalu boleh lanjut tanpa akhir. Vanilla JS + Three.js (CDN), MediaPipe Hand + Face Landmarker, tanpa musik, karakter tanpa wajah.
 
-## Kontrol (orang pertama)
-- **Tangan 3D low poly menirukan tangan pemain**: 21 sendi dari MediaPipe Hand Landmarker (`handrig.js`); posisi dari frame, kedalaman dari ukuran tangan, bentuk jari dari landmark dunia.
-- **Tangan kiri = gerak**: telapak terbuka menghadap kamera = maju, punggung tangan menghadap kamera = mundur (lebih pelan), kepal/menyamping = berhenti (`leftMove`).
-- **Kepala = arah pandang** (Face Landmarker, `look.js`): menoleh sedikit = berputar dengan kecepatan sebanding (joystick kepala, tidak perlu berpaling jauh), dongak/tunduk = lihat atas/bawah (dibatasi). Kalibrasi 2 detik menghadap lurus.
-- **Tangan kanan = sihir, bukan auto attack**: tahan pose = menyiapkan (efek muncul di tangan), **lepas pose = melepaskan ke arah tangan**:
-  - 👌 jempol+telunjuk → 🌀 Wind Cutter (bilah angin melesat)
-  - 🤟 jempol+jari tengah & manis → ☀️ Sunstrike (lingkaran penanda di titik yang ditunjuk; tiang cahaya jatuh saat pose dilepas)
-  - 🤙 jempol+kelingking → ❄️ Frost Nova (ledakan es di sekeliling, memperlambat)
-  - ✊ menggenggam → ⚡ Tombak Petir (lepas pose atau hentakkan tangan untuk melempar)
-- Kiri/kanan ditentukan posisi tangan di layar (kamera dicermin), bukan label handedness MediaPipe.
-- Tanpa kamera: W/S maju/mundur, mouse menoleh, tahan 1–4 = pose sihir.
+## Alur main
+Menu → kalibrasi (kamera) → pelajaran singkat untuk sihir yang baru terbuka → siap → bertarung → gelombang selesai → pilih 1 dari 3 berkah → gelombang berikutnya. Sihir terbuka bertahap di gelombang 1–6 (`waves.js`: `MOVES_INFO`).
+- **Musuh**: golem, Kerikil (kecil, cepat), Pelontar (batu lemparannya bisa ditembak), Golem Kristal (besar), Raja Golem. Lingkaran merah = tempat bantingan; mundur untuk menghindar.
+- **Reaksi**: basah + petir = KONDUKSI (×1,6); beku/lambat + tombak/pukulan/tebasan = PECAH (×1,5).
+- **Skor**: beruntun sampai ×5, nilai akhir S–D dari ketepatan, luka, dan waktu.
+- **Mode kamera sedikit lebih sabar**: musuh 15% lebih pelan, luka 20% lebih kecil, jeda muncul 30% lebih panjang.
+- Jeda otomatis bila tab disembunyikan atau pemain keluar dari pandangan kamera lebih dari 3 detik.
+
+## Kontrol kamera
+- **Kiri**: telapak ke kamera = maju, punggung tangan = mundur, kepal = berhenti. **Kepala** menoleh = berputar.
+- **Kanan**: 👌 Wind Cutter · ✊ tahan lalu buka = Tombak Petir · ✊ ayun ke depan = pukulan · telapak ke atas = Bola Elemen (goyang = ganti, kepal = kunci, ayun ke depan = lempar) · jempol+kelingking = Frost Nova · jempol+tengah+manis = Sunstrike · telunjuk ke atas = Cleave.
+- **Menu**: gerakkan tangan kanan, tahan di tombol. Kursor menempel ke tombol terdekat.
+
+## Tanpa kamera
+WASD + mouse, klik/tahan 1–6 = sihir, Spasi = pukul, Q = ganti elemen, Enter = lewati pelajaran, Esc/P = jeda. Di HP: tongkat kiri, geser kanan untuk menoleh, ketuk slot sihir.
 
 ## Berkas
-- Murni & dites: `poses.js` (pose jari), `handrig.js` (sendi 3D, arah bidik), `look.js` (kepala), `spells.js` (mesin sihir: tahan/lepas, histeresis, mana, jeda), `synth.js` (tangan sintetis untuk tes/demo).
-- `main.js`: scene, musuh, proyektil, HUD. `?debug` → `window.__game`. `?lite=1` / TV otomatis: render ringan.
-- Tes: `node --test test/*.test.mjs`
+- Murni & dites: `poses.js`, `handrig.js`, `look.js`, `spells.js`, `moves.js`, `cleave.js`, `waves.js`, `golem-anim.js`, `vfx-core.js`, `synth.js` (tangan sintetis).
+- `main.js` (alur, musuh, sihir), `world.js` (padang, langit, waktu hari), `hud.js`, `audio.js` (efek suara sintetis), `golem.js`, `vfx.js`.
+- `?debug` → `window.__game` (termasuk `bot(true)` dan `step(now)` untuk simulasi tanpa menggambar). Tes: `node --test test/*.test.mjs`
 
 ## Status
-Prototipe. Belum diuji dengan tangan/wajah sungguhan: ambang sentuhan jempol, arah telapak (maju/mundur), kepekaan kepala (`LOOK.dead/full/maxRate`, bisa dibalik dengan `yawFlip`/`pitchFlip`), dan penskalaan tangan 3D (`RIG` di handrig.js) masih tebakan.
-
-## Pembaruan
-- **Tempat latihan**: tombol di menu. Sasaran golem diam (tidak menyerang), mana tak habis, nyawa tak berkurang, panel menyorot pose yang sedang terbaca.
-- **Tangan kiri tidak terlihat → berhenti** (tidak meluncur terus).
-- **Bidikan** diambil dari tangan 3D yang tampil (sumbu telapak + garis pandang mata), jadi cocok dengan apa yang terlihat.
-- **Sunstrike** mengikuti arah tangan sebelum dilepas: tangan lebih rendah = titik lebih dekat, lebih tinggi = lebih jauh (maks 30 m); lingkaran di tanah menunjukkan titiknya.
-- Satu tangan di dekat tengah layar tidak lagi tertukar kiri/kanan.
+Jalur kamera diuji dengan tangan sintetis bergetar, belum dengan tangan sungguhan sejak perombakan ini. Yang paling mungkin perlu disetel: `MOVES.punchSpeed`/`throwSpeed`, `createShake`, `LOOK`.
 
 ## Golem berkerangka
 `golem.js` (model + rig: pinggul, pinggang, leher, bahu, siku, paha, lutut) dan `golem-anim.js` (pose sebagai fungsi murni dari waktu, dites di `test/golem.test.mjs`).
@@ -43,7 +40,8 @@ Objek: Wind Cutter = bilah sabit tiga lapis + tiga pita; Tombak Petir = batang i
 - **Instancing per sektor**: pohon/batu/kristal dibagi 12 irisan sudut; tiap jenis benda di sektor = 1 draw call, dan sektor di luar pandangan dilewati *frustum culling*. Awan, tulang & sendi tangan juga di-instance.
 - **Culling golem**: golem di luar pandangan tidak digambar dan rig-nya tidak dianimasikan (logika gerak tetap jalan).
 - **Tanpa lampu dinamis**: cahaya inti golem = sprite aditif, bukan `PointLight` (tiap lampu menambah biaya shading ke semua objek).
-- **Shading**: langit bergradasi + kabut sewarna cakrawala, matahari hangat + isi dingin dari sisi lawan, tanah berwarna per-vertex (variasi rumput), bayangan kontak lembut (satu InstancedMesh) menggantikan bayangan real-time yang mahal.
+- **Shading**: kubah langit bergradasi + kabut sewarna cakrawala, empat waktu hari, tanah berwarna per-vertex, bayangan kontak lembut.
+- **Resolusi adaptif**: rasio piksel turun sendiri bila FPS rendah.
 - Ukur: `?debug` lalu `__game.renderer.info.render.calls`.
 
 ## Pukulan, Bola Elemen, dan Cleave
@@ -51,7 +49,6 @@ Objek: Wind Cutter = bilah sabit tiga lapis + tiga pita; Tombak Petir = batang i
 - **Bola Elemen:** telapak kanan terbuka menghadap ATAS memunculkan bola (mulai dari api). Goyangkan tangan = ganti api → petir → air. Kepal = kunci. Ayunkan seperti melempar = bola terbang ke arah bidikan. Mana dipakai saat dilempar, jadi membatalkan tidak rugi.
   - 🔥 api: ledakan area + terbakar 3 dtk · 🌩️ petir: kena satu musuh lalu melompat ke hingga 3 musuh terdekat · 💧 air: dorong, memperlambat, memadamkan api.
 - **Cleave:** telunjuk ke atas membekukan dunia (jam dunia `G.wt` berhenti, `G.t` jalan terus untuk input dan UI). Selama beku hanya Cleave yang dibaca. Pinch jempol+telunjuk menaruh pangkal garis, geser menentukan panjang (maks 2,2 satuan layar), lepas pinch = tebasan. Bidang potong = bidang dari mata lewat garis di layar. Golem kecil terbelah dua (belahan dipotong bidang dengan clipping), golem besar kena damage 10. Batal bila: 4 dtk habis, tangan hilang 0,6 dtk, atau dikepal 0,5 dtk. Mana 20 ditarik saat tebasan jadi.
-- Mode tanpa kamera: tombol 5 = telunjuk (Cleave; mouse = titik pinch, klik = pinch), 6 = telapak ke atas, F = kepal, Space = ayun.
 - Murni & tertes: `moves.js` (pukulan, goyangan, mesin bola), `cleave.js` (mesin Cleave + geometri garis), `poses.js` (`point`, `isPinch`, `isPalmUp`).
 - Ambang yang perlu dituning dengan kamera asli: `MOVES.punchSpeed` / `throwSpeed` (kecepatan ayun), `createShake({amp})`, ambang telapak-ke-atas di `isPalmUp` (0,6 masuk / 0,45 tahan).
 - Perbaikan sampingan: cap waktu input tangan memakai satu jam (`G.t`); sebelumnya `performance.now` dibanding `G.t` sehingga tangan hilang tidak dianggap hilang.

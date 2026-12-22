@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Penyihir Tangan</title>
-  <meta name="description" content="Game sihir 3D: kendalikan sihir dengan gerakan tangan di depan kamera.">
+  <meta name="description" content="Game sihir 3D orang pertama. Tanganmu di depan kamera menjadi tongkat sihir.">
+  <meta name="theme-color" content="#14231c">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2728%27%3E%F0%9F%94%AE%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@500;700;800&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -14,63 +17,80 @@
 <body>
   <canvas id="game"></canvas>
   <video id="cam" playsinline muted hidden></video>
+  <canvas id="cut"></canvas>
+  <div id="vig"></div>
+  <div id="low"></div>
 
   <div id="hud" hidden>
-    <div class="bar"><span>❤️</span><div class="meter"><i id="hp"></i></div></div>
-    <div class="bar"><span>✨</span><div class="meter mana"><i id="mana"></i></div></div>
-    <div class="score">Skor <b id="score">0</b> · Gelombang <b id="wave">1</b></div>
-    <div id="cross" class="cross"></div>
-    <div id="spell" class="spell">—</div>
-    <canvas id="pip" width="200" height="150"></canvas>
-    <div id="guide" class="guide" hidden>
-      <div class="ghead"><b>🎯 Tempat latihan</b><button id="guide-toggle" class="mini" aria-expanded="true">Sembunyikan</button></div>
-      <div class="gbody">
-      <div data-p="wind">👌 jempol + telunjuk → 🌀 Wind Cutter</div>
-      <div data-p="sun">🤟 jempol + tengah &amp; manis → ☀️ Sunstrike</div>
-      <div data-p="frost">🤙 jempol + kelingking → ❄️ Frost Nova</div>
-      <div data-p="spear">✊ genggam → ⚡ Tombak Petir (hentakkan = lempar) · 👊 ayun kepalan ke golem dekat = pukul</div>
-      <div data-p="ballup">🖐️ telapak ke atas → 🔥🌩️💧 bola elemen (goyang = ganti, kepal = kunci, ayun = lempar)</div>
-      <div data-p="point">☝️ telunjuk ke atas → 🗡️ Cleave (waktu berhenti; pinch + geser, lepas = tebas)</div>
-      <pre id="diag" class="diag"></pre>
-      <small>Mana tak habis · sasaran muncul lagi · lepas pose = lepaskan</small>
-      <button id="exit-practice" class="ghost">Keluar latihan</button>
-      </div>
+    <div class="vitals">
+      <div class="meter hp" role="img" aria-label="Nyawa"><i id="hpLag" class="lag"></i><i id="hp"></i><b id="hpNum">100</b></div>
+      <div class="meter mana" id="manaBox" role="img" aria-label="Mana"><i id="mana"></i></div>
     </div>
+    <div class="waveBox"><b id="waveName"></b><span id="left"></span>
+      <div id="bossBox" hidden><div class="meter boss"><i id="bossLag" class="lag"></i><i id="boss"></i></div></div>
+    </div>
+    <div class="right">
+      <button id="btn-pause" type="button" aria-label="Jeda"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <div class="scoreBox"><b id="score">0</b><div id="comboBox" hidden><span id="combo"></span><i id="comboBar"></i></div></div>
+    </div>
+    <div id="arrows"></div><div id="nums"></div><div id="hurt"></div>
+    <div id="cross"><i></i></div>
+    <div id="lesson" hidden>
+      <canvas id="lessonHand" width="220" height="220"></canvas>
+      <div><b id="lessonName"></b><p id="lessonHow"></p><small id="lessonTip"></small>
+        <div class="lrow"><span id="lessonDots"></span><button id="lesson-skip" type="button">Lewati</button></div></div>
+    </div>
+    <pre id="diag" hidden></pre>
+    <div id="spell" role="status" hidden></div>
+    <div id="slots"></div>
+    <div id="pipBox"><canvas id="pip" width="200" height="150"></canvas><span id="camWarn" hidden></span></div>
+    <div id="stick" hidden><i></i></div>
   </div>
-  <canvas id="cut" class="cut"></canvas>
-  <div id="vig" class="vig"></div>
-  <div id="toast"></div>
+  <div id="toast"><b></b><span id="toastSub"></span></div>
 
   <section id="menu" class="screen">
-    <div class="card">
-      <h1>🔮 Penyihir Tangan</h1>
-      <p>Orang pertama: kamu penyihir. Bertahan dari golem batu dengan sihir dari tanganmu.</p>
-      <ul class="moves">
-        <li><b>🖐 Tangan KIRI</b>: telapak menghadap ke depan (ke kamera) = <b>maju</b>; punggung tangan menghadap kamera = <b>mundur</b>; kepal = berhenti.</li>
-        <li><b>🙂 Kepala</b>: menoleh sedikit = berputar (tahan = terus berputar), dongak/tunduk = lihat atas/bawah. Tidak perlu berpaling jauh dari layar.</li>
-        <li><b>🤏 Tangan KANAN</b> (tahan pose = menyiapkan, <b>lepas pose = lepaskan</b> ke arah tangan):</li>
-        <li class="sub">👌 jempol + telunjuk = 🌀 Wind Cutter</li>
-        <li class="sub">🤟 jempol + jari tengah &amp; manis = ☀️ Sunstrike (tiang cahaya di titik yang kamu tunjuk)</li>
-        <li class="sub">🤙 jempol + kelingking = ❄️ Frost Nova (ledakan es di sekelilingmu)</li>
-        <li class="sub">✊ menggenggam = ⚡ Tombak Petir (hentakkan tangan untuk melempar)</li>
-        <li class="sub">🖐️ telapak terbuka menghadap atas = bola elemen 🔥🌩️💧 (goyangkan tangan = ganti elemen, kepal = kunci, ayunkan seperti melempar)</li>
-        <li class="sub">☝️ telunjuk ke atas = 🗡️ Cleave: waktu berhenti, pinch jempol+telunjuk lalu geser untuk menarik garis, lepas pinch = tebasan</li>
-        <li class="sub">👊 kepalan diayun cepat ke golem yang dekat = pukulan (tanpa mana)</li>
-      </ul>
-      <button id="go-cam" class="big">📷 Main dengan tangan</button>
-      <button id="go-practice" class="big alt">🎯 Tempat latihan (tanpa musuh menyerang)</button>
-      <button id="go-demo" class="ghost">Coba tanpa kamera (mouse/keyboard)</button>
-      <p class="fine">Tanpa kamera: W/S maju/mundur, mouse menoleh, tahan tombol 1–6 = pose sihir (5 = Cleave, 6 = bola elemen) (lepas = lepaskan). Kamera hanya dibaca di perangkatmu.</p>
+    <div class="col">
+      <a class="back" href="../">Semua game</a>
+      <h1>Penyihir Tangan</h1>
+      <p class="lead">Tanganmu adalah tongkat sihirnya. Tahan padang ini dari golem selama sepuluh gelombang.</p>
+      <div class="acts">
+        <button id="go-cam" class="go">Main dengan kamera</button>
+        <button id="go-demo">Main tanpa kamera</button>
+        <button id="go-practice">Ruang latihan</button>
+        <button id="open-set" class="plain">Pengaturan</button>
+      </div>
+      <p class="best" id="bestLine"></p>
+      <p class="fine">Duduk atau berdiri sekitar satu lengan dari kamera, kedua tangan terlihat. Gambar kamera hanya dibaca di perangkatmu.</p>
     </div>
   </section>
-  <section id="over" class="screen" hidden>
-    <div class="card">
-      <h1 id="over-title">Kristal hancur!</h1>
-      <p>Skor <b id="final">0</b> · Rekor <b id="best">0</b></p>
-      <button id="again" class="big">Main lagi</button>
-      <button id="to-menu" class="ghost">Menu</button>
+
+  <section id="boon" class="screen dim" hidden>
+    <div class="mid"><h2 id="boonTitle">Pilih satu berkah</h2><p id="boonHint"></p><div id="boonCards"></div></div>
+  </section>
+
+  <section id="pause" class="screen dim" hidden>
+    <div class="panel"><h2 id="pauseTitle">Jeda</h2><p id="pauseWhy"></p>
+      <div class="acts"><button id="resume" class="go">Lanjut</button><button id="recal">Atur ulang arah lurus</button><button id="pause-set">Pengaturan</button><button id="quit">Keluar ke menu</button></div>
     </div>
   </section>
+
+  <section id="settings" class="screen dim" hidden>
+    <div class="panel"><h2>Pengaturan</h2>
+      <label>Suara <input id="set-vol" type="range" min="0" max="1" step="0.05"></label>
+      <label>Kecepatan menoleh <input id="set-sens" type="range" min="0.5" max="1.8" step="0.1"></label>
+      <label class="chk"><input id="set-shake" type="checkbox"> Guncangan layar</label>
+      <label class="chk"><input id="set-tut" type="checkbox"> Tampilkan pelajaran lagi</label>
+      <button id="set-close" class="go">Selesai</button>
+    </div>
+  </section>
+
+  <section id="over" class="screen dim" hidden>
+    <div class="panel"><div class="gradeRow"><span id="grade">B</span><div><h2 id="over-title"></h2><p id="over-sub"></p></div></div>
+      <dl><div><dt>Skor</dt><dd id="final">0</dd></div><div><dt>Rekor</dt><dd id="best">0</dd></div><div><dt>Golem kalah</dt><dd id="st-kill">0</dd></div><div><dt>Beruntun terbaik</dt><dd id="st-combo">0</dd></div><div><dt>Ketepatan</dt><dd id="st-acc">0%</dd></div><div><dt>Waktu</dt><dd id="st-time">0:00</dd></div></dl>
+      <div class="acts"><button id="endless" class="go" hidden>Lanjut tanpa akhir</button><button id="again" class="go">Main lagi</button><button id="to-menu">Menu</button></div>
+    </div>
+  </section>
+  <div id="cursor" hidden><i></i></div>
   <script type="module" src="main.js"></script>
 </body>
 </html>
