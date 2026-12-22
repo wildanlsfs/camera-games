@@ -333,6 +333,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; lastNow = now;
   if (camLike()) readPose(now);
   updateFx(dt);
+  if (held) { draw(); requestAnimationFrame(frame); return; }
   if (state.mode === 'calib') updateCalib(dt, now);
   else if (state.mode === 'ready') updateReady(now);
   else if (state.mode === 'ending' && now > endAt) endRound();
@@ -360,6 +361,7 @@ function updatePlay(dt, now) {
   state.paused = false;
   if (n === 2 && camLike() && tracker.count(now) < 2) { state.paused = true; hint = 'Butuh 2 orang: berdiri berdampingan'; }
   else if (n === 1 && camLike() && !tracker.visible(0, now)) hint = 'Aku belum melihat badanmu. Mundur sedikit ya.';
+  if (!hint && !camLike()) hint = 'Tekan Spasi atau ketuk layar tepat saat dinding sampai';
   if (!hint) hint = lightHint();
   if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
   if (state.paused) { state.pmatching = [false, false]; return; }
@@ -401,6 +403,17 @@ async function begin(variant, wantCam, n = 1) {
   if (state.source === 'pose') { state.mode = 'calib'; calibHold = 0; ui.calibTitle.textContent = n === 2 ? 'Berdiri berdampingan di depan kamera' : 'Berdiri di depan kamera'; showScreen('calib'); }
   else newGame(1);
 }
+// jeda: tombol, Esc/P, atau tab disembunyikan
+let held = false, heldAt = 0;
+function setPause(on, note = '') {
+  if (on === held || (on && !['ready', 'play'].includes(state.mode))) return;
+  held = on; $('pause').hidden = !on; $('pause-note').textContent = note;
+  if (on) { heldAt = performance.now(); $('pause-go').focus(); } else readyAt += performance.now() - heldAt;
+}
+$('btn-pause').onclick = () => { sfx.tap(); setPause(true); }; $('pause-go').onclick = () => setPause(false);
+$('pause-again').onclick = () => { setPause(false); newGame(1); }; $('pause-menu').onclick = () => { setPause(false); $('sum-menu').onclick(); };
+addEventListener('keydown', (e) => { if (!e.repeat && (e.key === 'Escape' || e.key.toLowerCase() === 'p')) setPause(!held); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true, 'Game berhenti saat tab ditinggalkan.'); });
 $('go-1p').onclick = () => { sfx.tap(); begin('klasik', true, 1); };
 $('go-2p').onclick = () => { sfx.tap(); begin('klasik', true, 2); };
 $('go-senam').onclick = () => { sfx.tap(); begin('senam', true, 1); };

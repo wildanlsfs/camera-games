@@ -13,7 +13,7 @@ const SHOW_SKELETON = new URLSearchParams(location.search).has('skeleton'); // ?
 const COL = { bg: '#0f1226', x: '#ff3b5c', ok: '#3ddc84', gold: '#ffd23f', p: ['#3aa0ff', '#ff8a3a'] };
 const FONT = "'Fredoka','Baloo 2','Trebuchet MS',system-ui,sans-serif";
 const stage = $('stage'), g = stage.getContext('2d'), video = $('video');
-const ui = { menu: $('menu'), calib: $('calib'), summary: $('summary'), hint: $('calib-hint'), light: $('calib-light'), title: $('calib-title'), mute: $('btn-mute') };
+const ui = { menu: $('menu'), calib: $('calib'), summary: $('summary'), pause: $('btn-pause'), hint: $('calib-hint'), light: $('calib-light'), title: $('calib-title'), mute: $('btn-mute') };
 
 const S = { mode: 'menu', n: 1, source: 'demo', camOn: false, players: [], xs: [[], []], res: [null, null], snapLm: [null, null], clock: 0, flash: 0, parts: [], floats: [], resultApplied: false, lastSec: -1 };
 let m = new Machine(1), landmarker = null, meter = null, injected = null, lastVideoTime = -1, lastTs = 0, calibHold = 0;
@@ -96,7 +96,7 @@ function readPose(now) {
 window.__injectPose = (x) => { injected = !x ? null : Array.isArray(x[0]) ? x : [x]; if (!x) tracker.reset(); };
 
 // ------------------------------------------------------------------ alur game
-function show(name) { for (const k of ['menu', 'calib', 'summary']) ui[k].hidden = k !== name; ui.mute.hidden = name !== 'play'; $('rotate-hint').hidden = !(name === 'calib' || name === 'play'); }
+function show(name) { for (const k of ['menu', 'calib', 'summary']) ui[k].hidden = k !== name; ui.mute.hidden = ui.pause.hidden = name !== 'play'; $('rotate-hint').hidden = !(name === 'calib' || name === 'play'); }
 function begin(n, camera) {
   S.n = n; S.source = camera ? 'pose' : 'demo'; tracker.setPlayers(n); m = new Machine(n);
   pup[0].cx = ASPECT * (n === 2 ? 0.25 : 0.5); pup[1].cx = ASPECT * 0.75;
@@ -162,6 +162,13 @@ $('go-demo').onclick = () => { sfx.tap(); begin(1, false); };
 $('calib-skip').onclick = () => startGame();
 $('sum-again').onclick = () => (S.source === 'pose' ? (S.mode = 'calib', calibHold = 0, show('calib')) : startGame());
 $('sum-menu').onclick = () => { S.mode = 'menu'; show('menu'); };
+// jeda: tombol, Esc/P, atau tab disembunyikan
+S.paused = false;
+function setPause(on, note = '') { if (on && S.mode !== 'play') return; S.paused = on; $('pause').hidden = !on; $('pause-note').textContent = note; if (on) $('pause-go').focus(); }
+ui.pause.onclick = () => { sfx.tap(); setPause(true); }; $('pause-go').onclick = () => setPause(false);
+$('pause-again').onclick = () => { setPause(false); startGame(); }; $('pause-menu').onclick = () => { setPause(false); S.mode = 'menu'; show('menu'); };
+addEventListener('keydown', (e) => { if (!e.repeat && (e.key === 'Escape' || e.key.toLowerCase() === 'p')) setPause(!S.paused); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true, 'Game berhenti saat tab ditinggalkan.'); });
 const ON = '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Z"/></svg>', OFF = '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Zm12.6 1.4 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2-2-2Z"/></svg>';
 const paintMute = () => (ui.mute.innerHTML = isMuted() ? OFF : ON);
 ui.mute.onclick = () => { setMuted(!isMuted()); paintMute(); }; paintMute(); $('best').textContent = best();
@@ -261,7 +268,7 @@ function render() {
   const lms = frozen ? S.snapLm : tracker.lm.slice(0, S.n);
   // Skeleton sengaja tidak digambar: pemain cukup melihat dirinya di kamera. (Pelacakan & uji sentuh tetap memakai landmark.)
   if (S.n === 2) for (let i = 0; i < 2; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; drawTag(g, lms[i], i); }
-  if (SHOW_SKELETON) for (let i = 0; i < S.n; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; drawSkeleton(g, lms[i], COL.p[i], false); }
+  if (SHOW_SKELETON || S.source === 'demo') for (let i = 0; i < S.n; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; drawSkeleton(g, lms[i], COL.p[i], false); }
   if (S.mode === 'calib') { g.restore(); return; }
   for (let i = 0; i < S.n; i++) S.xs[i].forEach((x, k) => drawX(g, x, k, 0, S.n === 2 ? i : -1));
   // titik yang kena + label bagian tubuh (label tidak tumpang-tindih dan tetap di dalam zona pemain)
@@ -281,7 +288,7 @@ function render() {
   // angka besar 3 detik terakhir
   if (m.phase === 'count' && m.left <= 3) { const n = Math.ceil(m.left), f = 1 - (m.left % 1 || 1); g.globalAlpha = 0.3 * (1 - f * 0.6); g.font = `700 ${0.55 - f * 0.1}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(n, ASPECT / 2, 0.55); g.globalAlpha = 1; chip(g, 'Cepat cari posisi aman!', ASPECT / 2, 0.962, 0.03, COL.x, 'rgba(15,18,38,.85)', COL.x); }
   if (m.phase === 'intro') chip(g, `Babak ${m.round}: hindari ${S.xs.reduce((a, b) => a + b.length, 0) / S.n} X!`, ASPECT / 2, 0.962, 0.034, '#fff', 'rgba(15,18,38,.85)', COL.gold);
-  if (m.phase === 'count' && m.left > 3) chip(g, 'Cari posisi aman!', ASPECT / 2, 0.962, 0.028, COL.gold);
+  if (m.phase === 'count' && m.left > 3) chip(g, S.source === 'demo' ? 'Geser mouse/jari atau panah: kiri-kanan, atas = angkat tangan, bawah = jongkok' : 'Cari posisi aman!', ASPECT / 2, 0.962, 0.028, COL.gold);
   if (m.phase === 'freeze') { const y = clamp(m.t / m.duration); g.fillStyle = 'rgba(61,220,132,.2)'; g.fillRect(0, 0, ASPECT, y); g.fillStyle = '#fff'; g.shadowColor = COL.ok; g.shadowBlur = 20; g.fillRect(0, y - 0.004, ASPECT, 0.008); g.shadowBlur = 0; chip(g, 'SCAN!', ASPECT / 2, 0.962, 0.036, COL.ok); }
   if (m.phase === 'result') { // banner hasil
     const tot = S.res.reduce((a, r) => a + (r ? r.touched : 0), 0), ok = S.res.every((r) => !r || r.touched === 0 && r.visible);
@@ -306,7 +313,7 @@ function frame(now) {
     ui.hint.textContent = res.hint; const lh = meter ? (meter.level === 'dark' ? DARK_HINT_ID : meter.level === 'dim' ? DIM_HINT_ID : '') : ''; ui.light.textContent = lh;
     calibHold = res.ok ? calibHold + dt : 0; if (calibHold > 1.2) startGame();
   }
-  if (S.mode === 'play') {
+  if (S.mode === 'play' && !S.paused) {
     S.phaseT = m.t;
     const ev = m.tick(dt);
     if (ev === 'intro') { setupRound(); S.xs.forEach((a) => a.forEach((_, k) => k < 9 && sfx.pop(k))); }

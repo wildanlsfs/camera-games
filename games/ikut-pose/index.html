@@ -23,6 +23,7 @@
       <div id="lives" aria-label="Nyawa"></div>
       <div class="btnrow">
         <button id="btn-mute" class="round" aria-label="Bisukan suara"></button>
+        <button id="btn-pause" class="round" aria-label="Jeda (Esc)"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
         <button id="btn-skip" class="round wide" aria-label="Simulasi cocok">Cocok!</button>
       </div>
     </div>
@@ -46,6 +47,7 @@
   </div>
   <p class="best">Rekor <b id="best">0</b> &middot; berdua <b id="best2">0</b></p>
   <p class="small" id="menu-msg"></p>
+  <a class="home-link" href="../">Semua game</a>
 </section>
 
 <section id="calib" class="screen clear" hidden>
@@ -77,6 +79,14 @@
     <button id="sum-next" class="big">Level berikutnya</button>
     <button id="sum-again" class="big alt">Main lagi</button>
     <button id="sum-menu" class="big ghost">Menu</button>
+  </div>
+</section>
+
+<section id="pause" class="screen clear" hidden>
+  <div class="card">
+    <h2>Jeda</h2>
+    <p class="sub" id="pause-note"></p>
+    <div class="btns"><button id="pause-go" class="big">Lanjut</button><button id="pause-again" class="big alt">Ulang dari awal</button><button id="pause-menu" class="big ghost">Menu</button></div>
   </div>
 </section>
 

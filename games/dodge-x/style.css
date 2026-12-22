@@ -38,3 +38,9 @@ button { font:inherit; color:#fff; cursor:pointer; touch-action:manipulation; }
   #calib .card { padding:8px 16px; gap:6px; } #calib .big { min-width:0; padding:6px 20px; }
   .best { font-size:15px; } .small { font-size:13px; }
 }
+
+/* jeda + tautan portal */
+.home-link { color:#fff; font-size:16px; font-weight:600; padding:12px; text-underline-offset:4px; }
+#pause { z-index:8; justify-content:center; background:rgba(15,12,50,.72); } #pause .card { margin:auto; }
+#btn-pause { right:calc(max(10px,env(safe-area-inset-right)) + 58px); }
+@media (orientation:landscape) and (max-height:520px) { #menu h1 { margin-top:auto; } }

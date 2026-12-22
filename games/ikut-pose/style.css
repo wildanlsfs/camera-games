@@ -108,3 +108,9 @@ button.alt { background:#1fb868; } button.ghost { background:rgba(255,255,255,.9
 
 @media (max-width:760px){ #toast { top:13%; font-size:clamp(26px,8vw,40px); -webkit-text-stroke-width:1.5px; text-shadow:0 3px 0 rgba(29,27,74,.85); } }
 @media (orientation:landscape) and (max-height:520px){ #toast { top:12%; font-size:clamp(24px,9dvh,40px); } }
+
+/* jeda + tautan portal */
+.home-link { color:#fff; font-size:16px; font-weight:600; padding:12px; text-underline-offset:4px; }
+#pause { z-index:8; justify-content:center; background:rgba(15,12,50,.72); } #pause .card { margin:auto; }
+/* hasil tidak menimpa nama pose */
+#toast { top:40%; } @media (max-width:760px) { #toast { top:38%; } } @media (orientation:landscape) and (max-height:520px) { #toast { top:36%; } }

@@ -12,6 +12,7 @@
 <video id="video" playsinline webkit-playsinline muted autoplay></video>
 <canvas id="stage"></canvas>
 <button id="btn-mute" class="round" aria-label="Bisukan suara" hidden></button>
+<button id="btn-pause" class="round" aria-label="Jeda (Esc)" hidden><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
 
 <div id="rotate-hint" hidden>Miringkan HP ke samping (lanskap) supaya seluruh badanmu muat</div>
 <section id="menu" class="screen">
@@ -25,6 +26,7 @@
   </div>
   <p class="best">Rekor <b id="best">0</b></p>
   <p class="small" id="menu-msg"></p>
+  <a class="home-link" href="../">Semua game</a>
 </section>
 
 <section id="calib" class="screen clear" hidden>
@@ -43,6 +45,14 @@
   <div class="btns row">
     <button id="sum-again" class="big">Main lagi</button>
     <button id="sum-menu" class="big ghost">Menu</button>
+  </div>
+</section>
+
+<section id="pause" class="screen clear" hidden>
+  <div class="card">
+    <h2>Jeda</h2>
+    <p class="sub" id="pause-note"></p>
+    <div class="btns"><button id="pause-go" class="big">Lanjut</button><button id="pause-again" class="big alt">Ulang dari awal</button><button id="pause-menu" class="big ghost">Menu</button></div>
   </div>
 </section>
 
