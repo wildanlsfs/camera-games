@@ -76,6 +76,9 @@ if (fs.existsSync(path.join(PORTAL_DIR, 'covers'))) {
   fs.cpSync(path.join(PORTAL_DIR, 'covers'), path.join(DIST_DIR, 'covers'), { recursive: true });
 }
 
+// Halaman diagnosa kamera (untuk TV)
+fs.cpSync(path.join(PORTAL_DIR, 'cek-kamera'), path.join(DIST_DIR, 'cek-kamera'), { recursive: true });
+
 // Salin games.json ke dist/ agar bisa di-fetch oleh portal
 fs.copyFileSync(GAMES_JSON_PATH, path.join(DIST_DIR, 'games.json'));
 

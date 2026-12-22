@@ -46,10 +46,11 @@ async function loadModel(n) {
     const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
     const vision = await import(V);
     const files = await vision.FilesetResolver.forVisionTasks(V + '/wasm');
-    landmarker = await vision.PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+    const mk = (delegate) => vision.PoseLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate },
       runningMode: 'VIDEO', numPoses: n,
     });
+    try { landmarker = await mk('GPU'); } catch (_) { landmarker = await mk('CPU'); } // GPU TV sering tidak didukung
   } else { try { await landmarker.setOptions({ numPoses: n }); } catch (_) {} }
 }
 function poseFrame() {

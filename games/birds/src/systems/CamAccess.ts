@@ -146,9 +146,9 @@ export function mapCameraError(err: unknown, env: CamEnv = {}): CamErrorInfo {
   if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
     return {
       kind: 'busy', canRetry: true,
-      title: 'Kamera sedang dipakai aplikasi lain',
-      message: 'Kamera tidak bisa dibuka karena dipakai aplikasi atau tab lain.',
-      steps: ['Tutup aplikasi kamera / video call / tab lain yang memakai kamera.', 'Lalu ketuk "Coba lagi".'],
+      title: 'Kamera tidak bisa dibuka',
+      message: 'Kamera dipakai aplikasi lain, atau aplikasi browsernya belum diberi izin kamera oleh sistem.',
+      steps: ['Tutup aplikasi kamera / video call / tab lain yang memakai kamera.', 'Di TV: buka Pengaturan > Aplikasi > (browser yang dipakai) > Izin > Kamera > Izinkan. Izin di halaman web saja belum cukup.', 'Cabut webcam, colok lagi, lalu buka ulang browser.'],
     };
   }
   if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
@@ -194,12 +194,25 @@ export function isMobileUA(ua: string, maxTouchPoints = 0): boolean {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(ua || '') || (/Macintosh/i.test(ua || '') && maxTouchPoints > 1);
 }
 
-interface MediaDevicesLike { getUserMedia(c: MediaStreamConstraints): Promise<MediaStream> }
+interface MediaDevicesLike { getUserMedia(c: MediaStreamConstraints): Promise<MediaStream>; enumerateDevices?: () => Promise<MediaDeviceInfo[]> }
 
 /** Coba tiap constraint; hanya OverconstrainedError yang lanjut ke anak tangga berikutnya. */
-export async function acquireCamera(md: MediaDevicesLike, ladder: MediaStreamConstraints[], timeoutMs = 60000): Promise<MediaStream> {
+export async function acquireCamera(md: MediaDevicesLike, ladder: MediaStreamConstraints[], timeoutMs = 0): Promise<MediaStream> {
   let lastErr: unknown = null;
-  for (const c of ladder) {
+  if (!timeoutMs) { // sudah diizinkan = tidak ada pertanyaan untuk dijawab, cukup tunggu sebentar
+    timeoutMs = 60000;
+    try { if ((await navigator.permissions.query({ name: 'camera' as PermissionName })).state === 'granted') timeoutMs = 12000; } catch (_) { /* tidak didukung */ }
+  }
+  const list = ladder.slice(); let devs = false;
+  for (let i = 0; ; i++) {
+    // Webcam USB di TV sering hanya terbuka bila diminta lewat deviceId-nya: coba satu per satu di akhir.
+    if (i >= list.length) {
+      if (devs || !md.enumerateDevices) break;
+      devs = true;
+      try { for (const d of await md.enumerateDevices()) if (d.kind === 'videoinput' && d.deviceId) list.push({ video: { deviceId: { exact: d.deviceId } }, audio: false }); } catch (_) { /* tanpa daftar perangkat */ }
+      if (i >= list.length) break;
+    }
+    const c = list[i];
     try {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let timedOut = false;
@@ -217,6 +230,7 @@ export async function acquireCamera(md: MediaDevicesLike, ladder: MediaStreamCon
       lastErr = e;
       const n = errName(e);
       if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') { await new Promise((r) => setTimeout(r, 600)); continue; }
+      if (n === 'CameraTimeout' && timeoutMs <= 12000) continue;
       if (n !== 'OverconstrainedError' && n !== 'ConstraintNotSatisfiedError') throw e;
     }
   }

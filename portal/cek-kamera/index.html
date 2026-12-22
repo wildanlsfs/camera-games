@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cek Kamera</title>
+<style>
+body{margin:0;padding:24px;background:#1d1720;color:#fff;font:20px/1.4 system-ui,Roboto,sans-serif}
+h1{margin:0 0 4px;font-size:34px;color:#ffc629} p{margin:0 0 14px}
+#wrap{display:flex;flex-wrap:wrap} #left{flex:1 1 520px;margin-right:24px} #right{flex:0 1 340px}
+button{font:700 24px system-ui,Roboto,sans-serif;padding:14px 28px;border:4px solid #1d1720;border-radius:14px;background:#ffc629;color:#1d1720}
+button:focus{outline:4px solid #fff}
+video{display:block;width:100%;background:#000;border-radius:12px}
+#out div{padding:3px 0;border-bottom:1px solid #453b4b;word-break:break-word} .ok{color:#7be495}.bad{color:#ff8a9a}.warn{color:#ffd76a}
+#verdict{margin:14px 0;padding:14px;border-radius:12px;background:#3a2f42;font-size:23px;font-weight:700} a{color:#ffc629}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="left">
+<h1>Cek Kamera</h1>
+<p>Tekan tombol, tunggu sampai selesai, lalu foto layar ini. Tidak ada yang dikirim ke mana pun.</p>
+<button id="go" autofocus>Mulai cek</button>
+<div id="verdict" hidden></div>
+<div id="out"></div>
+</div>
+<div id="right"><video id="v" muted autoplay playsinline></video><p><a href="../">Semua game</a></p></div>
+</div>
+<!-- Sengaja gaya JavaScript lama: halaman ini harus tetap jalan di browser TV yang tua. -->
+<script>
+(function () {
+  var out = document.getElementById('out'), v = document.getElementById('v'), go = document.getElementById('go'), ver = document.getElementById('verdict');
+  var ua = navigator.userAgent, chrome = +((/Chrome\/(\d+)/.exec(ua) || [])[1] || 0), md = navigator.mediaDevices, R;
+  function log(t, c) { var d = document.createElement('div'); d.className = c || ''; d.appendChild(document.createTextNode(t)); out.appendChild(d); }
+  function verdict(t) { ver.hidden = false; ver.textContent = t; }
+  function limit(p, ms, name) { return new Promise(function (ok, no) { var t = setTimeout(function () { var e = new Error('tidak menjawab ' + ms / 1000 + ' dtk'); e.name = name; no(e); }, ms); p.then(function (x) { clearTimeout(t); ok(x); }, function (e) { clearTimeout(t); no(e); }); }); }
+  function stop(s) { if (s) s.getTracks().forEach(function (t) { t.stop(); }); v.srcObject = null; }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function simd() { try { return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11])); } catch (e) { return false; } }
+  function gl2() { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } }
+  function bright() { try { var c = document.createElement('canvas'); c.width = 32; c.height = 24; var x = c.getContext('2d'); x.drawImage(v, 0, 0, 32, 24); var d = x.getImageData(0, 0, 32, 24).data, s = 0; for (var i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4 * 3); } catch (e) { return -1; } }
+  function frames() { // gambar benar-benar masuk?
+    var p; try { p = v.play(); } catch (e) {} if (p && p.catch) p.catch(function () {});
+    var t0 = Date.now();
+    return new Promise(function (ok) { (function f() { if (v.videoWidth > 0 && v.readyState >= 2) return wait(700).then(function () { ok(true); }); if (Date.now() - t0 > 8000) return ok(false); setTimeout(f, 200); })(); });
+  }
+  function tryCam(label, c) {
+    return limit(md.getUserMedia({ video: c, audio: false }), 25000, 'TidakMenjawab').then(function (s) {
+      v.srcObject = s;
+      return frames().then(function (ok) {
+        var b = ok ? bright() : 0; R.opened = true;
+        log(label + ': terbuka, ' + (ok ? v.videoWidth + 'x' + v.videoHeight + ', terang ' + Math.round(b) : 'TANPA GAMBAR'), ok && b > 1.5 ? 'ok' : 'warn');
+        if (ok && b > 1.5) { R.good = label; return s; } if (ok) R.black = true;
+        stop(s); return wait(600).then(function () { return null; });
+      });
+    }, function (e) { R.errs.push(e.name); log(label + ': ' + e.name + ' (' + e.message + ')', 'bad'); return wait(600).then(function () { return null; }); });
+  }
+  function model(kind) {
+    var V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', t = Date.now();
+    var imp; try { imp = new Function('u', 'return import(u)'); } catch (e) { return Promise.reject(e); }
+    return limit(imp(V).then(function (m) { return m.FilesetResolver.forVisionTasks(V + '/wasm').then(function (f) { return m.HandLandmarker.createFromOptions(f, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: kind }, runningMode: 'VIDEO', numHands: 1 }); }); }), 60000, 'TidakMenjawab').then(function (h) {
+      var a = Date.now(); h.detectForVideo(v, performance.now()); a = Date.now() - a; var b = Date.now(); for (var i = 1; i < 6; i++) h.detectForVideo(v, performance.now() + i); b = (Date.now() - b) / 5; h.close();
+      R.model = kind; log('Pembaca gerak ' + kind + ': jalan, siap ' + Math.round((Date.now() - t) / 100) / 10 + ' dtk, ' + Math.round(b) + ' ms per gambar', b < 90 ? 'ok' : 'warn'); R.ms = b;
+    }, function (e) { log('Pembaca gerak ' + kind + ': gagal, ' + e.name + ' ' + String(e.message).slice(0, 110), 'bad'); });
+  }
+  function conclude() {
+    var e = R.errs.join(' ');
+    if (!window.isSecureContext) return 'Alamatnya bukan https, jadi kamera diblokir. Buka lewat https://wildanlsfs.github.io/camera-games/';
+    if (!md || !md.getUserMedia) return 'Browser ini tidak punya fitur kamera sama sekali. Perlu browser lain.';
+    if (R.good && R.model && chrome && chrome < 89) return 'Kamera dan pembaca gerak jalan, tetapi browsernya (versi ' + chrome + ') terlalu tua untuk membuka sebagian game. Perbarui "Android System WebView" atau browsernya.';
+    if (R.good && R.model) return 'Kamera dan pembaca gerak jalan' + (R.ms > 90 ? ', tetapi TV ini lambat: gerakan akan terasa tertunda.' : '. Game seharusnya bisa dimainkan.');
+    if (R.good) return 'Kameranya jalan. Yang gagal adalah pembaca gerak: browser terlalu tua, GPU tidak didukung, atau internet terputus.';
+    if (R.black) return 'Kamera terbuka tetapi gambarnya hitam. Periksa penutup lensa, atau coba port USB dan webcam lain.';
+    if (R.opened) return 'Kamera terbuka tetapi browser tidak menerima gambarnya. Kemungkinan format webcam tidak cocok dengan TV ini.';
+    if (/NotAllowed|PermissionDenied/.test(e)) return 'Browser menolak kamera. Buka Pengaturan TV > Aplikasi > browser ini > Izin > Kamera, lalu izinkan.';
+    if (R.cams === 0 || /NotFound/.test(e)) return 'Browser tidak melihat webcam sama sekali. TV ini kemungkinan tidak meneruskan webcam USB ke aplikasi.';
+    if (/NotReadable|TrackStart|Abort/.test(e)) return 'Webcam terlihat tetapi gagal dibuka. Periksa izin Kamera untuk aplikasi browser di Pengaturan TV, lalu tutup aplikasi lain yang memakai kamera.';
+    return 'Browser tidak menjawab permintaan kamera. Kemungkinan aplikasi browsernya tidak mendukung kamera.';
+  }
+  go.onclick = function () {
+    go.disabled = true; out.innerHTML = ''; ver.hidden = true; R = { errs: [], cams: -1 };
+    log('Browser: Chrome ' + (chrome || '?') + (/; wv\)/.test(ua) ? ' (WebView)' : '')); log(ua);
+    log('Alamat aman: ' + (window.isSecureContext ? 'ya' : 'TIDAK'), window.isSecureContext ? 'ok' : 'bad');
+    log('Fitur kamera: ' + (md && md.getUserMedia ? 'ada' : 'TIDAK ADA'), md && md.getUserMedia ? 'ok' : 'bad');
+    var im = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap')) || chrome >= 89;
+    log('WebGL2: ' + (gl2() ? 'ada' : 'TIDAK') + ' | SIMD: ' + (simd() ? 'ada' : 'tidak') + ' | import map: ' + (im ? 'ada' : 'TIDAK'), gl2() && im ? 'ok' : 'bad');
+    var p = Promise.resolve();
+    if (md && md.getUserMedia) {
+      p = (navigator.permissions && navigator.permissions.query ? navigator.permissions.query({ name: 'camera' }).then(function (s) { log('Izin di halaman web: ' + s.state); }, function () {}) : p)
+        .then(function () { return tryCam('640x480', { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }); })
+        .then(function (s) { return s || tryCam('bebas', true); })
+        .then(function (s) { return md.enumerateDevices().then(function (l) {
+          var c = l.filter(function (d) { return d.kind === 'videoinput'; }); R.cams = c.length; log('Kamera terlihat: ' + c.length + (c.length ? ' (' + c.map(function (d) { return d.label || 'tanpa nama'; }).join(', ') + ')' : ''), c.length ? 'ok' : 'bad');
+          return c.reduce(function (q, d, i) { return q.then(function (x) { return x || !d.deviceId ? x : tryCam('perangkat ' + (i + 1), { deviceId: { exact: d.deviceId } }); }); }, Promise.resolve(s));
+        }, function () { return s; }); })
+        .then(function (s) { if (!s) return; log('Memuat pembaca gerak…'); return model('GPU').then(function () { return R.model ? 0 : model('CPU'); }); });
+    }
+    p.then(null, function (e) { log('Berhenti: ' + e.name + ' ' + e.message, 'bad'); }).then(function () { verdict(conclude()); go.disabled = false; go.textContent = 'Cek lagi'; go.focus(); });
+  };
+})();
+</script>
+</body>
+</html>

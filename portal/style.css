@@ -37,6 +37,7 @@ h3 { font-size:clamp(17px,1.6vw,22px); }
 
 .tips { display:grid; grid-template-columns:repeat(3,1fr); gap:20px 40px; margin-top:clamp(32px,4vw,56px); }
 .tips b { display:block; font-size:18px; font-weight:800; }
+footer a { color:inherit; font-weight:800; white-space:nowrap; }
 footer { padding:20px var(--pad) max(28px,env(safe-area-inset-bottom)); text-align:center; font-size:14px; }
 
 @media (max-width:900px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }

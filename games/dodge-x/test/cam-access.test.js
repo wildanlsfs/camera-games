@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyCamError, constraintLadder, detectEnv, CameraSession } from '../cam-access.js';
+import { classifyCamError, constraintLadder, detectEnv, CameraSession, gumTimed } from '../cam-access.js';
 
 const E = (name) => Object.assign(new Error(name), { name });
 const base = { ios: false, android: true, inApp: false, secure: true, hasMedia: true };
@@ -75,4 +75,26 @@ test('NotReadable pada percobaan pertama → coba constraint lebih longgar (webc
   const s = new CameraSession(video, { nav });
   await s.open();
   assert.equal(calls.length, 2); assert.equal(s.state, 'live');
+});
+
+const okStream = () => ({ getTracks: () => [{ stop() {} }], getVideoTracks: () => [{ addEventListener() {} }] });
+test('webcam USB di TV: semua pengaturan umum gagal -> dibuka lewat deviceId', async () => {
+  const calls = [];
+  const md = { enumerateDevices: async () => [{ kind: 'audioinput', deviceId: 'a' }, { kind: 'videoinput', deviceId: 'usb1' }],
+    getUserMedia: async (c) => { calls.push(c.video); if (!c.video.deviceId) throw E('NotReadableError'); return okStream(); } };
+  const s = new CameraSession({ setAttribute() {}, play: async () => {}, videoWidth: 640 }, { nav: { userAgent: 'x', mediaDevices: md } });
+  await s.open(); assert.equal(s.live, true); assert.equal(calls.at(-1).deviceId.exact, 'usb1');
+});
+test('terbuka tapi tanpa gambar -> percobaan berikutnya memakai pengaturan lain', async () => {
+  const calls = []; let good = false;
+  const md = { getUserMedia: async (c) => { calls.push(c.video); good = c.video === true; return okStream(); } };
+  const video = { setAttribute() {}, play: () => (good ? Promise.resolve() : new Promise(() => {})), videoWidth: 0 };
+  const s = new CameraSession(video, { nav: { userAgent: 'x', mediaDevices: md }, playTimeoutMs: 20 });
+  await assert.rejects(s.open(), (e) => e.noFrames === true); await s.open();
+  assert.equal(calls.at(-1), true); assert.equal(s.live, true);
+});
+test('izin ditolak tidak dicoba berulang; getUserMedia yang diam diberi batas waktu', async () => {
+  let n = 0; const s = new CameraSession({}, { nav: { userAgent: 'x', mediaDevices: { getUserMedia: async () => { n++; throw E('NotAllowedError'); } } } });
+  await assert.rejects(s.open(), { name: 'NotAllowedError' }); assert.equal(n, 1);
+  await assert.rejects(gumTimed({ getUserMedia: () => new Promise(() => {}) }, {}, 20), { name: 'CameraTimeout' });
 });

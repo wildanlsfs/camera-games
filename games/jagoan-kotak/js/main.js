@@ -163,10 +163,11 @@ function loadModel() {
       poseWorker = null;
       const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
       const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-      landmarker = await vision.PoseLandmarker.createFromOptions(files, {
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+      const mk = (delegate) => vision.PoseLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate },
         runningMode: 'VIDEO', numPoses: 2,
       });
+      try { landmarker = await mk('GPU'); } catch (_) { landmarker = await mk('CPU'); } // GPU TV sering tidak didukung
     }
   })().catch((e) => { modelPromise = null; landmarker = null; throw Object.assign(e, { name: 'PoseLoadError' }); }));
 }

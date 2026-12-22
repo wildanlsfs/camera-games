@@ -40,7 +40,7 @@ export function classifyCamError(err, env = {}) {
     case 'NotFoundError': case 'DevicesNotFoundError':
       return { kind: 'nodevice', title: 'Kamera tidak ditemukan', text: 'Perangkat ini tidak punya kamera depan yang bisa dipakai.', steps: ['Pastikan kamera tidak dilepas atau dinonaktifkan.', 'Atau main tanpa kamera.'] };
     case 'NotReadableError': case 'TrackStartError': case 'AbortError':
-      return { kind: 'busy', title: 'Kamera sedang dipakai', text: 'Kamera dipakai aplikasi atau tab lain.', steps: ['Tutup aplikasi lain yang memakai kamera (video call, kamera, dll.).', 'Ketuk Coba lagi.'] };
+      return { kind: 'busy', title: 'Kamera tidak bisa dibuka', text: 'Kamera dipakai aplikasi lain, atau aplikasi browsernya belum diberi izin kamera oleh sistem.', steps: ['Tutup aplikasi lain yang memakai kamera (video call, kamera, dll.).', 'Di TV: buka Pengaturan > Aplikasi > (browser yang dipakai) > Izin > Kamera > Izinkan. Izin di halaman web saja belum cukup.', 'Cabut webcam, colok lagi, lalu buka ulang browser.'] };
     case 'OverconstrainedError': case 'ConstraintNotSatisfiedError':
       return { kind: 'overconstrained', title: 'Kamera tidak cocok', text: 'Pengaturan kamera yang diminta tidak didukung perangkat ini.', steps: ['Ketuk Coba lagi.'] };
     case 'SecurityError':
@@ -59,13 +59,30 @@ export function constraintLadder(env = {}) {
   ];
 }
 
+/** getUserMedia dengan batas waktu: browser TV kadang tidak pernah menjawab walau izin sudah diberikan. Stream yang datang terlambat dilepas. */
+export function gumTimed(md, constraints, ms) {
+  let timer = 0, late = false;
+  const pending = md.getUserMedia(constraints);
+  pending.then((s) => { if (late) s.getTracks().forEach((t) => t.stop()); }, () => {});
+  return Promise.race([pending, new Promise((_, rej) => { timer = setTimeout(() => { late = true; rej(Object.assign(new Error('getUserMedia tidak menjawab'), { name: 'CameraTimeout' })); }, ms); })]).finally(() => clearTimeout(timer));
+}
+/** Webcam USB di TV sering hanya terbuka bila diminta lewat deviceId-nya. */
+export async function deviceConstraints(md) {
+  try { return (await md.enumerateDevices()).filter((d) => d.kind === 'videoinput' && d.deviceId).map((d) => ({ deviceId: { exact: d.deviceId } })); } catch (_) { return []; }
+}
+/** Sudah diizinkan = tidak ada pertanyaan yang harus dijawab pemain, jadi cukup tunggu sebentar. */
+export async function gumWait(nav) {
+  try { if ((await nav.permissions.query({ name: 'camera' })).state === 'granted') return 12000; } catch (_) {}
+  return 60000;
+}
+
 const stopStream = (s) => { if (s) for (const t of s.getTracks()) { try { t.stop(); } catch (_) {} } };
 
 export class CameraSession {
   constructor(video, { nav = globalThis.navigator, onLost = null, playTimeoutMs = 7000 } = {}) {
     this.playTimeoutMs = playTimeoutMs; this.stage = 'idle';
     this.video = video; this.nav = nav; this.stream = null; this.state = 'idle'; this.wantLive = false; this.onLost = onLost; this.env = detectEnv(nav);
-    this._opening = null; this._life = false;
+    this._opening = null; this._life = false; this._skip = 0;
   }
   get live() { return this.state === 'live'; }
   /** Harus dipanggil dari gestur pengguna saat pertama kali. Selalu menghentikan stream lama dulu. */
@@ -79,9 +96,14 @@ export class CameraSession {
     const md = this.nav && this.nav.mediaDevices;
     if (!md || !md.getUserMedia) { this.state = 'error'; throw Object.assign(new Error('no mediaDevices'), { name: 'TypeError' }); }
     let stream = null, lastErr = null;
-    for (const c of constraintLadder(this.env)) {
-      try { stream = await md.getUserMedia(c); break; }
-      catch (e) { lastErr = e; if (!(e && /Overconstrained|ConstraintNotSatisfied|NotReadable|TrackStart|Abort/.test(e.name || '')) && e && e.name !== 'TypeError') break; if (e && /NotReadable|TrackStart|Abort/.test(e.name || '')) await new Promise((r) => setTimeout(r, 600)); }
+    const wait = await gumWait(this.nav), ladder = constraintLadder(this.env).map((c) => c.video);
+    // Percobaan sebelumnya terbuka tapi tanpa gambar: mulai dari pengaturan berikutnya, bukan mengulang yang sama.
+    const list = ladder.slice(this._skip % ladder.length); let i = 0, devs = false, used = null;
+    for (;;) {
+      if (i >= list.length) { if (devs || !/NotReadable|TrackStart|Abort|Overconstrained|ConstraintNotSatisfied|CameraTimeout/.test((lastErr && lastErr.name) || '')) break; devs = true; list.push(...await deviceConstraints(md)); if (i >= list.length) break; }
+      const c = { video: list[i++], audio: false };
+      try { stream = await gumTimed(md, c, wait); used = i; break; }
+      catch (e) { lastErr = e; if (!(e && /Overconstrained|ConstraintNotSatisfied|NotReadable|TrackStart|Abort|CameraTimeout/.test(e.name || '')) && e && e.name !== 'TypeError') break; if (e && /NotReadable|TrackStart|Abort/.test(e.name || '')) await new Promise((r) => setTimeout(r, 600)); }
     }
     if (!stream) { this.state = 'error'; throw lastErr; }
     const v = this.video; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.muted = true; v.autoplay = true; v.playsInline = true;
@@ -91,7 +113,7 @@ export class CameraSession {
     let timer = 0;
     try {
       const res = await Promise.race([v.play().then(() => 'ok'), new Promise((r) => { timer = setTimeout(() => r('timeout'), this.playTimeoutMs); })]);
-      if (res === 'timeout' && !(v.videoWidth > 0)) throw Object.assign(new Error('play timeout'), { name: 'CameraTimeout' });
+      if (res === 'timeout' && !(v.videoWidth > 0)) { this._skip += used || 1; throw Object.assign(new Error('play timeout'), { name: 'CameraTimeout', noFrames: true }); }
     } catch (e) { if (!e || e.name !== 'AbortError') { stopStream(stream); this.stream = null; this.state = 'error'; throw e; } } finally { clearTimeout(timer); }
     this.stage = 'gambar masuk';
     const tr = stream.getVideoTracks()[0];
@@ -165,7 +187,7 @@ export function askCamera({ session, afterOpen = null, env = session.env, doc = 
     const wait = (msg) => view(`<h2 data-s="wait">${esc(msg)}</h2><p>Jika muncul pertanyaan dari browser, ketuk Izinkan.</p>`, [{ a: 'skip', t: 'Coba tanpa kamera', cls: 'ghost' }]);
     const fail = (err) => {
       const c = classifyCamError(err, env);
-      view(`<h2 data-s="err-${c.kind}">${esc(c.title)}</h2><p>${esc(c.text)}</p>${c.steps.length ? `<ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}`, [{ a: 'allow', t: c.kind === 'inapp' ? 'Coba lagi' : 'Coba lagi' }, { a: 'skip', t: 'Coba tanpa kamera', cls: 'ghost' }]);
+      view(`<h2 data-s="err-${c.kind}">${esc(c.title)}</h2><p>${esc(c.text)}</p><p style="opacity:.7;font-size:.8em">Kode: ${esc((err && err.name) || '-')} · <a href="../cek-kamera/" style="color:#ffd23f">Cek kamera</a></p>${c.steps.length ? `<ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}`, [{ a: 'allow', t: c.kind === 'inapp' ? 'Coba lagi' : 'Coba lagi' }, { a: 'skip', t: 'Coba tanpa kamera', cls: 'ghost' }]);
     };
     async function act(a) {
       if (a === 'skip') { session.stop(); return finish('skip'); }
@@ -173,7 +195,10 @@ export function askCamera({ session, afterOpen = null, env = session.env, doc = 
       busy = true; wait('Meminta izin kamera...');
       const hint = setInterval(() => { const el = root.querySelector('.cg-body'); if (el && root.querySelector('[data-s="wait"]') && !el.querySelector('.cg-stage')) { const t = doc.createElement('p'); t.className = 'cg-stage'; t.style.opacity = '.7'; t.style.fontSize = '.8em'; el.appendChild(t); } const t = root.querySelector('.cg-stage'); if (t) t.textContent = 'Tahap: ' + (session.stage || '-'); }, 1000);
       try {
-        await session.open(); // dipanggil langsung dari tap
+        for (let n = 0; ; n++) { // dipanggil langsung dari tap; terbuka tanpa gambar = coba pengaturan lain otomatis
+          try { await session.open(); break; } catch (e) { if (done || !e.noFrames || n >= 1) throw e; }
+        }
+        if (done) { session.stop(); return; }
         if (afterOpen) { wait('Memuat pembaca gerakan...'); try { await afterOpen(); } catch (e) { throw Object.assign(new Error('model'), { name: 'ModelLoadError', cause: e }); } }
         busy = false; return finish('ok');
       } catch (e) { busy = false; if (done) return; fail(e); } finally { clearInterval(hint); }

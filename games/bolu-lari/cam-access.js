@@ -41,7 +41,7 @@ export function camErrorInfo(err, env = {}) {
     case 'NotFoundError': case 'DevicesNotFoundError':
       return { kind: 'notfound', title: 'Kamera tidak ditemukan', msg: 'Perangkat ini tidak punya kamera yang bisa dipakai. Kamu tetap bisa main tanpa kamera.', steps: [], canRetry: true };
     case 'NotReadableError': case 'TrackStartError': case 'AbortError':
-      return { kind: 'busy', title: 'Kamera sedang dipakai', msg: 'Kamera dipakai aplikasi lain (mis. video call atau aplikasi kamera). Tutup aplikasi itu, lalu coba lagi.', steps: [], canRetry: true };
+      return { kind: 'busy', title: 'Kamera tidak bisa dibuka', msg: 'Kamera dipakai aplikasi lain, atau aplikasi browsernya belum diberi izin kamera oleh sistem.', steps: ['Tutup aplikasi lain yang memakai kamera.', 'Di TV: buka Pengaturan > Aplikasi > (browser yang dipakai) > Izin > Kamera > Izinkan. Izin di halaman web saja belum cukup.', 'Cabut webcam, colok lagi, lalu buka ulang browser.'], canRetry: true };
     case 'OverconstrainedError': case 'ConstraintNotSatisfiedError':
       return { kind: 'constraint', title: 'Kamera tidak cocok', msg: 'Pengaturan kamera tidak didukung perangkat ini. Coba lagi, atau main tanpa kamera.', steps: [], canRetry: true };
     case 'CameraTimeout':
@@ -65,16 +65,34 @@ export function constraintLadder(first) {
 /** HP/tablet layar sentuh memakai 640x480 langsung (cukup untuk model pose, hemat baterai); desktop pakai constraint game. */
 export function pickFirstVideo(gameVideo, ua) { return detectPlatform(ua) !== 'other' ? constraintLadder(null)[0] : gameVideo; }
 
+/** getUserMedia dengan batas waktu: browser TV kadang tidak pernah menjawab walau izin sudah diberikan. Stream yang datang terlambat dilepas. */
+export function gumTimed(md, constraints, ms) {
+  let timer = 0, late = false;
+  const pending = md.getUserMedia(constraints);
+  pending.then((s) => { if (late) s.getTracks().forEach((t) => t.stop()); }, () => {});
+  return Promise.race([pending, new Promise((_, rej) => { timer = setTimeout(() => { late = true; rej(Object.assign(new Error('getUserMedia tidak menjawab'), { name: 'CameraTimeout' })); }, ms); })]).finally(() => clearTimeout(timer));
+}
+/** Webcam USB di TV sering hanya terbuka bila diminta lewat deviceId-nya. */
+export async function deviceConstraints(md) {
+  try { return (await md.enumerateDevices()).filter((d) => d.kind === 'videoinput' && d.deviceId).map((d) => ({ deviceId: { exact: d.deviceId } })); } catch (_) { return []; }
+}
+/** Sudah diizinkan = tidak ada pertanyaan yang harus dijawab pemain, jadi cukup tunggu sebentar. */
+export async function gumWait(nav) {
+  try { if ((await nav.permissions.query({ name: 'camera' })).state === 'granted') return 12000; } catch (_) {}
+  return 60000;
+}
+
 /** Buka stream; error selain Overconstrained langsung dilempar (izin ditolak tidak diulang). */
-export async function openCameraStream(md, firstVideo) {
-  const ladder = constraintLadder(firstVideo);
-  let lastErr;
-  for (const video of ladder) {
-    try { return await md.getUserMedia({ video, audio: false }); }
+export async function openCameraStream(md, firstVideo, { wait = 60000, skip = 0 } = {}) {
+  const ladder = constraintLadder(firstVideo), list = ladder.slice(skip % ladder.length);
+  let lastErr, devs = false;
+  for (let i = 0; ; i++) {
+    if (i >= list.length) { if (devs) break; devs = true; list.push(...await deviceConstraints(md)); if (i >= list.length) break; }
+    try { return await gumTimed(md, { video: list[i], audio: false }, wait); }
     catch (e) {
       lastErr = e;
       if (e && /NotReadable|TrackStart|Abort/.test(e.name || '')) await new Promise((r) => setTimeout(r, 600));
-      else if (!e || (e.name !== 'OverconstrainedError' && e.name !== 'ConstraintNotSatisfiedError' && e.name !== 'TypeError')) throw e;
+      else if (!e || (e.name !== 'OverconstrainedError' && e.name !== 'ConstraintNotSatisfiedError' && e.name !== 'TypeError' && e.name !== 'CameraTimeout')) throw e;
     }
   }
   throw lastErr;
@@ -85,14 +103,19 @@ export async function openCameraStream(md, firstVideo) {
  * disembunyikan lalu pulih saat kembali. onLost(err) dipanggil bila gagal pulih.
  */
 export function createCamSession({ video, firstVideo, onStream, onLost, win = globalThis.window, doc = globalThis.document, nav = globalThis.navigator }) {
-  let stream = null, want = false, starting = null;
+  let stream = null, want = false, starting = null, skip = 0;
   const stopTracks = () => { if (stream) { stream.getTracks().forEach((t) => { t.onended = null; t.stop(); }); } stream = null; if (video) video.srcObject = null; };
   async function start() {
     if (starting) return starting;
     starting = (async () => {
+      try { return await attempt(); } catch (e) { if (!e || !e.noFrames || !want) throw e; return attempt(); } // terbuka tanpa gambar: coba pengaturan lain sekali
+    })();
+    try { return await starting; } finally { starting = null; }
+  }
+  async function attempt() {
       stopTracks(); want = true;
       if (!(win ? win.isSecureContext !== false : true) || !nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) throw Object.assign(new Error('tidak ada getUserMedia'), { name: 'InsecureError' });
-      const st = await openCameraStream(nav.mediaDevices, firstVideo);
+      const st = await openCameraStream(nav.mediaDevices, firstVideo, { wait: await gumWait(nav), skip });
       if (!want) { st.getTracks().forEach((t) => t.stop()); return null; }
       stream = st;
       video.muted = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.autoplay = true;
@@ -101,13 +124,11 @@ export function createCamSession({ video, firstVideo, onStream, onLost, win = gl
       let timer = 0;
       try {
         const res = await Promise.race([video.play().then(() => 'ok'), new Promise((r) => { timer = setTimeout(() => r('timeout'), 7000); })]);
-        if (res === 'timeout' && !(video.videoWidth > 0)) throw Object.assign(new Error('play timeout'), { name: 'CameraTimeout' });
+        if (res === 'timeout' && !(video.videoWidth > 0)) { skip++; throw Object.assign(new Error('play timeout'), { name: 'CameraTimeout', noFrames: true }); }
       } catch (e) { stopTracks(); throw Object.assign(e, { name: e.name === 'NotAllowedError' ? 'AbortError' : e.name }); } finally { clearTimeout(timer); }
       st.getVideoTracks().forEach((t) => { t.onended = () => { if (want && doc.visibilityState !== 'hidden') recover(); }; });
       if (onStream) onStream(st);
       return st;
-    })();
-    try { return await starting; } finally { starting = null; }
   }
   async function recover() {
     if (!want || stream || starting) return;

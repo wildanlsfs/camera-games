@@ -732,7 +732,7 @@ async function attachStream(stream) {
   videoEl.muted = true;
   videoEl.setAttribute('playsinline', '');
   videoEl.srcObject = stream;
-  try { await videoEl.play(); } catch (_) { /* iOS may need a frame first; the pump waits for readyState */ }
+  try { await Promise.race([videoEl.play(), new Promise((r) => setTimeout(r, 7000))]); } catch (_) { /* iOS may need a frame first; the pump waits for readyState */ }
   const track = stream.getVideoTracks()[0];
   if (track) track.addEventListener('ended', () => {
     if (camStream === stream && !camSuspended) { stopCameraStream(); state.webcamEnabled = false; state.webcamReady = false; cameraStartPromise = null; pipStatusEl.textContent = '⌨️ Kamera terputus'; syncCameraUi(); }

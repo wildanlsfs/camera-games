@@ -754,7 +754,7 @@ async function startCamera() {
     catch (e) { gum.then((st) => st.getTracks().forEach((t) => t.stop())).catch(() => {}); throw e; }
     camStream = stream;
     video.muted = true; video.setAttribute('playsinline', ''); video.srcObject = stream;
-    try { await video.play(); } catch (e) { stream.getTracks().forEach((t) => t.stop()); camStream = null; video.srcObject = null; throw Object.assign(e, { name: 'AbortError' }); }
+    try { await Promise.race([video.play(), new Promise((r, j) => setTimeout(() => (video.videoWidth > 0 ? r() : j(new Error('play timeout'))), 7000))]); } catch (e) { stream.getTracks().forEach((t) => t.stop()); camStream = null; video.srcObject = null; throw Object.assign(e, { name: 'AbortError' }); }
     try { lowLightTune(stream.getVideoTracks()[0]).catch(() => {}); } catch { /* opsional */ }
     meter = new LightMeter(video); lightShown = '';
     fitPoseCanvas();
