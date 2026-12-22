@@ -8,7 +8,7 @@ export const HUE = { wind: '#4fd79a', punch: '#f0c9a0', spear: '#ffd23a', ball: 
 const R = (o = {}) => synthHand({ side: 'right', ...o }).img, L = (o = {}) => synthHand({ side: 'left', ...o }).img;
 const PAIRS = {
   wind: () => [R({ pinch: 'wind' }), R()], sun: () => [R({ pinch: 'sun' }), R()], frost: () => [R({ pinch: 'frost' }), R()], spear: () => [R({ ext: FIST }), R()], punch: () => [R({ ext: FIST }), R({ ext: FIST })],
-  ball: () => [R({ palmToCamera: false, tilt: 62 }), R({ ext: FIST })], cleave: () => [R({ ext: POINT }), R({ pinch: 'wind', ext: POINT })], walk: () => [L(), L({ ext: FIST })],
+  ball: () => [R({ palmToCamera: false, tilt: 62 }), R()], cleave: () => [R({ ext: POINT }), R({ pinch: 'wind', ext: POINT })], walk: () => [L(), L({ ext: FIST })],
 };
 const cache = {}; const pair = (k) => (cache[k] = cache[k] || (PAIRS[k] || PAIRS.wind)());
 const BN = [[0, 1], [1, 2], [2, 3], [3, 4], [5, 6], [6, 7], [7, 8], [9, 10], [10, 11], [11, 12], [13, 14], [14, 15], [15, 16], [17, 18], [18, 19], [19, 20]];

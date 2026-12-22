@@ -3,8 +3,8 @@
 //  - Tangan KANAN: pose menyiapkan sihir, melepas pose = melepaskan ke arah lingkaran bidik.
 // Alur: menu → (kalibrasi) → pelajaran sihir baru → gelombang → berkah → … → gelombang 10 → menang → tanpa akhir.
 import * as THREE from 'three';
-import { classifyRight, leftMove, assignIdx, palmCenter, dedupeHands, isPalmUp, isPinch, palmUpScore } from './poses.js';
-import { createPunch, inPunchReach, createShake, createBall, createFistLatch, handSpeed, BALLS, MOVES } from './moves.js';
+import { classifyRight, leftMove, assignIdx, palmCenter, dedupeHands, isPalmUp, isPinch, palmUpScore, palmNormal } from './poses.js';
+import { createPunch, inPunchReach, createShake, createCircle, createBall, createFistLatch, handSpeed, BALLS, ELEMENTS, MOVES } from './moves.js';
 import { createCleave, cutHits, CLEAVE } from './cleave.js';
 import { rigJoints, aimFromJoints, aimSpear, RIG } from './handrig.js';
 import { buildGolem } from './golem.js';
@@ -80,7 +80,7 @@ const handL = makeHand('#f1c8a0', '#4a3fb0'), handR = makeHand('#f1c8a0', '#7a3f
 const G = { mode: 'menu', phase: '', hp: 100, mana: 100, score: 0, wave: 0, kills: 0, t: 0, wt: 0, wd: 0, freeze: false, shake: 0, stop: 0, slowmo: 0, kick: 0, practice: false, calibT: 0, calib: [], queue: [], spawnT: 0, plan: null, owned: {}, inv: 0, stats: null, demoT: 0 };
 let mods = modsFrom({}), unlocked = [];
 const combo = createCombo(), CL = { ...CLEAVE };
-const look = createLook(), caster = createCaster(), ball = createBall(), cleave = createCleave(CL), pun = createPunch(), latch = createFistLatch(), shX = createShake({ amp: .02, need: 2, win: 1 }), shY = createShake({ amp: .02, need: 2, win: 1 });
+const look = createLook(), caster = createCaster(), ball = createBall(), cleave = createCleave(CL), pun = createPunch(), latch = createFistLatch(), shX = createShake({ amp: .04, need: 3, win: .9 }), shY = createShake({ amp: .04, need: 3, win: .9 }), circ = createCircle();
 const enemies = [], dying = [], shots = [], fxs = [], strikes = [], novas = [], halves = [], rocks = [];
 const relAng = (x, z) => wrap(Math.atan2(-(x - P.x), -(z - P.z)) - P.yaw) * -1; // 0 = depan, + = kanan
 const panOf = (p) => Math.sin(relAng(p.x, p.z)) * .8;
@@ -238,15 +238,15 @@ const KEYPOSE = [['Digit5', 'point'], ['Digit6', 'ballup'], ['Digit2', 'spear'],
 
 // ------------------------------------------------------------------ bidikan: satu sumber untuk lingkaran bidik DAN arah tembakan
 const SPELL_COL = { wind: '#5fe0a6', spear: '#ffe45e', sun: '#ffb02e', frost: '#9fe8ff', fire: '#ff8a2a', bolt: '#a9bcff', water: '#6cc4ff', punch: '#ffe9c8' }; VC.punch = VC.sun; VC.punchHot = VC.sunHot;
-const CONE = { wind: .17, spear: .14, ball: .4, sun: .12 }, WIND_BIAS = { x: .07, y: .07 }; // kerucut bantuan (rad); koreksi Wind Cutter ~4° kiri-bawah (kamera)
+const CONE = { wind: .17, spear: .14, sun: .12 }, WIND_BIAS = { x: .07, y: .07 }; // kerucut bantuan (rad); koreksi Wind Cutter ~4° kiri-bawah (kamera)
 const _pc = [0, 5, 9, 13, 17]; function palmC(out) { out.set(0, 0, 0); for (const i of _pc) out.add(handR.J[i]); return out.multiplyScalar(1 / _pc.length); }
 let aimOverride = null; // debug/tes
-function aim(kind, swing = null) {
+function aim(kind) {
+  if (kind === 'ball') return aimBall();
   if (aimOverride) return { ...aimOverride, target: null, dist: 30, ray: aimOverride.d };
   camera.updateMatrixWorld(); const eye = camera.position, l = new THREE.Vector3(0, 0, -1), cam3 = inp.src === 'cam';
-  if (cam3 && kind !== 'ball' && handR.seen) { const a = (kind === 'spear' ? aimSpear : aimFromJoints)(handR.J).dir; l.set(a.x, a.y, a.z); if (kind === 'wind') { l.x -= WIND_BIAS.x; l.y -= WIND_BIAS.y; } l.normalize(); }
-  if (swing) { const m = Math.hypot(swing.x, swing.y), k = clamp(m / 3, 0, 1) * .18; if (m > .01) { l.x += swing.x / m * k; l.y += Math.max(0, swing.y) / m * k; l.normalize(); } }
-  const ray = l.applyQuaternion(camera.quaternion).clone(), o = handR.seen ? camera.localToWorld(kind === 'ball' ? palmC(new THREE.Vector3()) : handR.J[9].clone()) : eye.clone();
+  if (cam3 && handR.seen) { const a = (kind === 'spear' ? aimSpear : aimFromJoints)(handR.J).dir; l.set(a.x, a.y, a.z); if (kind === 'wind') { l.x -= WIND_BIAS.x; l.y -= WIND_BIAS.y; } l.normalize(); }
+  const ray = l.applyQuaternion(camera.quaternion).clone(), o = handR.seen ? camera.localToWorld(handR.J[9].clone()) : eye.clone();
   let best = null, bs = CONE[kind] || .15, at = null; const test = (e, c, bonus) => { const v = tmpD.copy(c).sub(eye), dist = v.length(); if (dist > 48 || dist < .3) return; const ang = v.angleTo(ray) - bonus - Math.atan2(e.r || .4, dist) * .5; if (ang < bs) { bs = ang; best = e; at = c.clone(); } };
   for (const e of enemies) test(e, centerOf(e, tmpV), 0); for (const k of rocks) test(k, k.m.position, .02);
   const pt = at || eye.clone().addScaledVector(ray, 32); return { o, d: pt.clone().sub(o).normalize(), target: best, dist: pt.distanceTo(o), ray, pt };
@@ -274,8 +274,8 @@ function release(spell, charge) {
   if (spell === 'sun') { const gp = chargeFx && chargeFx.g.userData.target ? chargeFx.g.userData.target.clone() : groundPoint(a), cl = vfx.makeSunColumn(1.9 * mods.sunR / 3.2); cl.g.position.copy(gp); scene.add(cl.g); strikes.push({ cl, at: gp, t: 0, delay: mods.sunDelay, done: false, dmg: 11 + pw * 2, cast }); vfx.spawnInward(gp.clone().setY(.4), 3.2, VC.sun, VC.sunHot, LITE ? 14 : 34, .5); }
   if (spell === 'frost') { const c = new THREE.Vector3(P.x, 0, P.z), nv = vfx.makeFrostNova(mods.frostR); nv.g.position.copy(c); scene.add(nv.g); novas.push({ nv, t: 0, life: .9 }); vfx.spawnOut(c.clone().setY(.4), LITE ? 20 : 46, 9, VC.frost, VC.frostHot, { life: .9, grav: 2, drag: 1.6, s0: .06, up: 2 }); area(c, mods.frostR, 3 + pw, { kind: 'frost', slow: mods.frostT, push: 2.6, cast }); for (const k of rocks.slice()) if (Math.hypot(k.m.position.x - c.x, k.m.position.z - c.z) < mods.frostR) breakRock(k); shake(.25); }
 }
-function resetMoves() { latch.reset(); ball.reset(); cleave.reset(); pun.reset(); shX.reset(); shY.reset(); caster.reset(); endCharge(); sfx.charge(null); G.freeze = false; cutPos = null; slash = null; endBall(); cutCx.clearRect(0, 0, cutCv.width, cutCv.height); handV = { x: 0, y: 0, z: 0 }; balls.has = false; ballKeyT = 0; }
-function endBall() { if (!balls.fx) return; drop(balls.fx.g); balls.fx = null; }
+function resetMoves() { latch.reset(); ball.reset(); cleave.reset(); pun.reset(); shX.reset(); shY.reset(); circ.reset(); caster.reset(); endCharge(); sfx.charge(null); G.freeze = false; cutPos = null; slash = null; endBall(); cutCx.clearRect(0, 0, cutCv.width, cutCv.height); handV = { x: 0, y: 0, z: 0 }; balls.has = false; ballKeyT = 0; }
+function endBall() { if (!balls.fx) return; balls.fx.g.visible = false; balls.fx = null; balls.lock = null; }
 function nearestInReach(r = MOVES.reach) { let b = null, bd = 1e9; for (const e of enemies) { if (e.state === 'spawn' || !inPunchReach(P.x, P.z, P.yaw, e.g.position.x, e.g.position.z, e.r * (e.F.boss ? 1.6 : 1), { ...MOVES, reach: r })) continue; const d = Math.hypot(e.g.position.x - P.x, e.g.position.z - P.z); if (d < bd) { bd = d; b = e; } } return b; }
 function doPunch(sp, e) {
   const c = newCast(), dir = new THREE.Vector3(e.g.position.x - P.x, 0, e.g.position.z - P.z).normalize(), at = centerOf(e, new THREE.Vector3()).addScaledVector(dir, -.6 * e.sc); sfx.punch(); impact('punch', at, false, true); shake(.28); hitStop(.07); G.kick = .02; hud.say(''); did('punch');
@@ -284,13 +284,50 @@ function doPunch(sp, e) {
 function demoPunch() { if (punchT > 0 || G.freeze || !unlocked.includes('punch')) return; punchT = .32; const e = nearestInReach(3); if (e) { wasteCharge(); doPunch(2.2, e); } else hud.say('Pukulan: dekati golem dulu'); }
 // --- bola elemen
 const ballCost = (k) => Math.round(BALLS[k].mana * mods.ballCost);
-function startBall(kind) { endBall(); const g = new THREE.Group(), vis = vfx.makeElementBall(kind); vis.g.scale.setScalar(.075); g.add(vis.g); camera.add(g); balls.fx = { g, vis, kind, locked: false }; hud.say(inp.src === 'cam' ? `Bola ${BALLS[kind].name.slice(5)} · goyang = ganti, kepal = pegang` : `${BALLS[kind].name} · lepas = lempar`); }
-function switchBall(kind) { startBall(kind); sfx.swap(); vfx.spawnOut(camera.localToWorld(palmC(tmpW)), LITE ? 8 : 16, 2.2, VC[kind], VC[kind + 'Hot'], { life: .35, drag: 3, s0: .035 }); }
+/** Tiga elemen berjejer melingkar di depan pemain; yang terpilih besar di depan. Dibuat sekali lalu dipakai ulang (tidak tersendat). */
+const ORB = { x: 0, y: -.2, z: -1.15, R: .24 };
+function orbRig() {
+  if (balls.rig) return balls.rig; const g = new THREE.Group(), vis = ELEMENTS.map((k) => { const v = vfx.makeElementBall(k), h = new THREE.Group(); h.add(v.g); g.add(h); return { v, h }; });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 48), addM('#ffffff', 0)); g.add(ring); camera.add(g); g.visible = false; return (balls.rig = { g, vis, ring, a: 0, from: 0, to: 0, k: 1, ringT: 1, grow: 0 });
+}
+function startBall(kind) {
+  const r = orbRig(), i = ELEMENTS.indexOf(kind); Object.assign(r, { a: i, from: i, to: i, k: 1, ringT: 0, grow: 0 }); r.ring.material.color.set(SPELL_COL[kind]); r.g.visible = true; balls.fx = { g: r.g, kind }; balls.lock = null; r.g.position.set(ORB.x, ORB.y, ORB.z);
+  vfx.spawnInward(camera.localToWorld(tmpW.copy(r.g.position)), .5, VC[kind], VC[kind + 'Hot'], LITE ? 8 : 20, .3); hud.say(inp.src === 'cam' ? `${BALLS[kind].name} · miringkan = ganti, telapak ke depan = tembak` : `${BALLS[kind].name} · lepas = tembak`);
+}
+function drawOrb(dt) {
+  const r = balls.rig, f = balls.fx; if (!r || !f) return; const N = ELEMENTS.length, hx = handR.seen ? clamp(handR.J[9].x, -.6, .6) : 0, hy = handR.seen ? clamp(handR.J[9].y + .2, -.4, .4) : 0, fk = 1 - Math.exp(-dt / .09);
+  r.g.position.x += (ORB.x + hx * .12 - r.g.position.x) * fk; r.g.position.y += (ORB.y + hy * .12 + Math.sin(G.t * 2.4) * .012 - r.g.position.y) * fk; r.grow = Math.min(1, r.grow + dt / .24); r.k = Math.min(1, r.k + dt / .42);
+  const e = r.k - 1, turnK = 1 + 2.3 * e * e * e + 1.3 * e * e, pre = inp.src === 'cam' ? ball.tilt * .3 : 0; r.pre = (r.pre || 0) + (pre - (r.pre || 0)) * fk; r.a = r.from + (r.to - r.from) * turnK + (r.k >= 1 ? r.pre : 0); // putaran sedikit melewati lalu kembali
+  const pop = r.grow < 1 ? 1 + 2.7 * Math.pow(r.grow - 1, 3) + 1.7 * Math.pow(r.grow - 1, 2) : 1, spinK = Math.sin(Math.min(1, r.k) * Math.PI);
+  r.vis.forEach(({ v, h }, i) => { const a = (i - r.a) * 2 * Math.PI / N, front = Math.pow((Math.cos(a) + 1) / 2, 1.6); h.position.set(Math.sin(a) * ORB.R * (1 + spinK * .25), .05 * (1 - front) + spinK * .05 * Math.sin(a), (Math.cos(a) - 1) * ORB.R * .7); h.scale.setScalar(Math.max(.001, (.028 + .077 * front) * pop * (1 + spinK * .18 * front))); h.rotation.z = spinK * (1 - front) * 2.4; if (front > .15 || !LITE || frameCount % 3 === i) v.update(G.wt + i, front > .9 ? .3 : 0); });
+  r.ringT = Math.min(1, r.ringT + dt / .38); r.ring.visible = r.ringT < 1; r.ring.scale.setScalar(.06 + .22 * (1 - Math.pow(1 - r.ringT, 3))); r.ring.material.opacity = .85 * (1 - r.ringT);
+  if (handR.seen && Math.random() < (LITE ? .3 : .7)) { const from = camera.localToWorld(palmC(tmpW)), to = camera.localToWorld(tmpD.copy(r.g.position)), L = .32; vfx.pool.spawn({ x: from.x, y: from.y, z: from.z, vx: (to.x - from.x) / L, vy: (to.y - from.y) / L, vz: (to.z - from.z) / L, life: L, s0: .022, s1: .006, c0: VC[f.kind + 'Hot'], c1: VC[f.kind] }); } // aliran tenaga dari telapak ke bola
+}
+function switchBall(kind) {
+  const r = balls.rig, old = balls.fx.kind; r.from = r.a; r.to += 1; r.k = 0; r.ringT = 0; r.pre = 0; r.ring.material.color.set(SPELL_COL[kind]); balls.fx.kind = kind; sfx.swap(kind);
+  const c = camera.localToWorld(tmpW.copy(r.g.position)); vfx.spawnOut(c, LITE ? 8 : 18, 1.8, VC[old], VC[old + 'Hot'], { life: .35, drag: 3, s0: .03 }); vfx.spawnInward(c, .45, VC[kind], VC[kind + 'Hot'], LITE ? 10 : 24, .32); hud.say(BALLS[kind].name);
+}
 function nextElement() { if (!unlocked.includes('ball')) return; const k = ball.next(); if (balls.fx) switchBall(k); else { sfx.swap(); hud.say(`${BALLS[k].name} siap`); } }
-function throwBall(kind, sp) {
-  const a = aim('ball', inp.src === 'cam' ? handV : null), pw = clamp(.9 + (sp - MOVES.throwSpeed) * .25, .9, 1.5), cast = newCast(); G.mana = Math.max(0, G.mana - ballCost(kind)); hud.say(''); sfx.cast(kind); did('ball'); G.kick = .016;
-  const g = new THREE.Group(), vis = vfx.makeElementBall(kind); vis.g.scale.setScalar(.34 * pw); vis.g.rotation.x = -Math.PI / 2; g.add(vis.g); vfx.spawnOut(a.o, LITE ? 8 : 18, 3, VC[kind], VC[kind + 'Hot'], { life: .3, drag: 3.5, s0: .035 });
-  fireShot(kind, a, g, vis, { speed: kind === 'bolt' ? 42 : 30, life: 1.6, dmg: kind === 'water' ? 2 : 3, cast, wet: kind === 'water' ? 6 : 0, onHit: (e, at) => ballHit(kind, e, at, pw, cast) });
+// Tiap elemen punya kecepatan, ukuran, dan jejak sendiri: api lambat-berat, air sedang, petir kilat
+const FLY = { fire: { speed: 20, size: .42, dmg: 4 }, water: { speed: 32, size: .34, dmg: 2 }, bolt: { speed: 62, size: .27, dmg: 3 } };
+/** Bidik otomatis: golem di depan pandangan; yang sedang menyerang diutamakan, dan sasaran tidak meloncat-loncat. */
+function aimBall() {
+  if (aimOverride) return { ...aimOverride, target: null, dist: 30, ray: aimOverride.d }; camera.updateMatrixWorld(); const eye = camera.position, ray = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), o = camera.localToWorld(balls.rig ? balls.rig.g.position.clone() : new THREE.Vector3(ORB.x, ORB.y, ORB.z)); let best = null, bs = 1e9, at = null;
+  const test = (e, c, max, bonus) => { const v = tmpD.copy(c).sub(eye), d = v.length(); if (d > 46) return; const ang = v.angleTo(ray); if (ang > max) return; const q = ang + d * .012 - bonus - (e === balls.lock ? .12 : 0); if (q < bs) { bs = q; best = e; at = c.clone(); } };
+  for (const e of enemies) test(e, centerOf(e, tmpV), .8, e.state === 'attack' ? .15 : 0); for (const k of rocks) test(k, k.m.position, .3, -.1); balls.lock = best;
+  const pt = at || eye.clone().addScaledVector(ray, 32); return { o, d: pt.clone().sub(o).normalize(), target: best, dist: pt.distanceTo(o), ray, pt };
+}
+function ballTrail(kind) {
+  const rb = (o) => vfx.makeRibbon({ color: SPELL_COL[kind], hot: '#ffffff', cap: 48, soft: true, ...o }), side = new THREE.Vector3(), upv = new THREE.Vector3(), p = new THREE.Vector3(); let n = 0, acc = 0;
+  const axes = (d) => { side.crossVectors(d, Yup); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize(); upv.crossVectors(side, d).normalize(); }, tick = (dt, rate) => { acc += dt * rate * (LITE ? .4 : 1); const k = Math.floor(acc); acc -= k; return Math.min(k, 8); };
+  if (kind === 'fire') { const a = rb({ color: '#ff5a12', hot: '#ffc14a', life: .6, halfW: .42 }), b = rb({ color: '#ffb52e', life: .36, halfW: .2 }); return { rbs: [a, b], step(q, d, t, dt) { vfx.pushRibbon(a, q, t); vfx.pushRibbon(b, q, t); vfx.emitTrail(q, tick(dt, 110), VC.fire, VC.fireHot, .26, .6); } }; }
+  if (kind === 'bolt') { const a = rb({ color: '#cdd6ff', life: .28, halfW: .09 }), b = rb({ color: '#5f6bff', life: .36, halfW: .16 }); return { rbs: [a, b], step(q, d, t, dt) { axes(d); n++; const z = (n & 1 ? 1 : -1) * rnd(.08, .26); vfx.pushRibbon(a, p.copy(q).addScaledVector(side, z).addScaledVector(upv, rnd(-.18, .18)), t); vfx.pushRibbon(b, p.copy(q).addScaledVector(side, -z * .8).addScaledVector(upv, rnd(-.2, .2)), t); vfx.emitTrail(q, tick(dt, 80), VC.bolt, VC.boltHot, .2, .22); } }; }
+  const a = rb({ color: '#1f8dff', life: .5, halfW: .17 }), b = rb({ color: '#39b8ff', life: .5, halfW: .13 }); return { rbs: [a, b], step(q, d, t, dt) { axes(d); const w = t * 17; vfx.pushRibbon(a, p.copy(q).addScaledVector(side, Math.cos(w) * .27).addScaledVector(upv, Math.sin(w) * .27), t); vfx.pushRibbon(b, p.copy(q).addScaledVector(side, -Math.cos(w) * .27).addScaledVector(upv, -Math.sin(w) * .27), t); const k = tick(dt, 60); if (k) vfx.spawnOut(q, k, .9, VC.water, VC.waterHot, { life: .55, grav: 6, drag: .8, s0: .05 }); } };
+}
+function throwBall(kind) {
+  const a = aimBall(), cast = newCast(), F = FLY[kind], pw = 1.1; G.mana = Math.max(0, G.mana - ballCost(kind)); hud.say(''); sfx.cast(kind); did('ball'); G.kick = .02;
+  const g = new THREE.Group(), vis = vfx.makeElementBall(kind); vis.g.scale.setScalar(.105); vis.g.rotation.x = -Math.PI / 2; g.add(vis.g); g.position.copy(a.o); g.lookAt(a.o.clone().add(a.d)); scene.add(g); vfx.spawnOut(a.o, LITE ? 10 : 24, 3, VC[kind], VC[kind + 'Hot'], { life: .3, drag: 3.5, s0: .035 });
+  shots.push({ g, vis, dir: a.d.clone(), target: a.target, kind, hit: new Set(), t: 0, trail: ballTrail(kind), home: 13, size: F.size, speed: F.speed, life: 50 / F.speed, dmg: F.dmg, cast, wet: kind === 'water' ? 6 : 0, onHit: (e, at) => ballHit(kind, e, at, pw, cast) });
 }
 function ballHit(kind, e, at, pw, cast) {
   if (kind === 'fire') { area(at, 3.4 * pw, 3 * pw, { kind, burn: 3, cast }); shake(.3); }
@@ -347,21 +384,20 @@ function handleCaster(dt) {
   { // Cleave (membekukan dunia)
     const pinch = demo ? ptr.down && G.freeze : okHand && isPinch(inp.right.w, cleave.a != null); let pp = null; if (demo) pp = { x: ptr.x, y: ptr.y }; else if (handR.seen) { const q = screenOf(camera.localToWorld(tmpW.copy(handR.J[4]).add(handR.J[8]).multiplyScalar(.5))); pp = { x: q.x, y: q.y }; } // tepat di jari yang terlihat
     if (G.freeze && pp && (pinch || !demo)) cutPos = pp;
-    for (const e of cleave.update({ point: has('cleave') && pose === 'point' && cleave.state === 'idle', pinch, pos: pp, lost: !okHand, fist, mana: G.mana, dt })) { if (e.type === 'enter') freezeOn(); if (e.type === 'fire') cleaveFire(e.a, e.b); if (e.type === 'cancel') { freezeOff(); hud.say(`Cleave batal: ${e.reason}`); sfx.fizzle(); } if (e.type === 'short') hud.say('Terlalu pendek, tarik lebih jauh'); }
+    for (const e of cleave.update({ point: has('cleave') && pose === 'point' && cleave.state === 'idle' && ball.state === 'idle', pinch, pos: pp, lost: !okHand, fist, mana: G.mana, dt })) { if (e.type === 'enter') freezeOn(); if (e.type === 'fire') cleaveFire(e.a, e.b); if (e.type === 'cancel') { freezeOff(); hud.say(`Cleave batal: ${e.reason}`); sfx.fizzle(); } if (e.type === 'short') hud.say('Terlalu pendek, tarik lebih jauh'); }
     if (G.freeze) return;
   }
   if (!demo) { const near = nearestInReach(), ph = pun.update(fist && okHand && has('punch'), handV, dt, !!near); if (ph && near) { wasteCharge(); if (balls.fx) { endBall(); ball.reset(); } doPunch(ph.speed, near); latch.arm(); } }
 
   // --- bola elemen
   const palmUp = has('ball') && pose === 'ballup' && okHand && !fist, costOk = G.mana >= ballCost(ball.element) ? 100 : 0;
-  if (demo) { if (palmUp) { ballKeyT += dt; if (ballKeyT > .2 && !balls.fx && costOk) { wasteCharge(); startBall(ball.element); sfx.grab(); } } else { if (balls.fx) { throwBall(balls.fx.kind, 1.8); endBall(); } else if (ballKeyT > 0 && ballKeyT <= .2) nextElement(); ballKeyT = 0; } }
-  else { const sh = okHand && handR.seen ? (shX.update(handR.J[9].x, t) | shY.update(handR.J[9].y, t)) : 0;
-    for (const e of ball.update({ palmUp, fist: fist && okHand, shake: !!sh, speed: speed3, fw: -handV.z * MOVES.fwWeight, down: -handV.y, mana: costOk, dt })) {
+  if (demo) { if (palmUp) { ballKeyT += dt; if (ballKeyT > .2 && !balls.fx && costOk) { wasteCharge(); startBall(ball.element); sfx.grab(); } } else { if (balls.fx) { throwBall(balls.fx.kind); endBall(); } else if (ballKeyT > 0 && ballKeyT <= .2) nextElement(); ballKeyT = 0; } }
+  else { let spin = okHand && handR.seen ? !!(shX.update(handR.J[9].x, t) | shY.update(handR.J[9].y, t)) : false;
+    if (ball.state !== 'idle' && okHand && handR.seen) { if (circ.update(handR.J[9].x, handR.J[9].y, dt)) spin = true; } else circ.reset();
+    for (const e of ball.update({ palmUp, normal: okHand ? palmNormal(inp.right.w) : null, fist: rawFist && okHand, spin, fw: -handV.z * MOVES.fwWeight, mana: costOk, dt })) {
       if (e.type === 'spawn') { wasteCharge(); startBall(e.element); sfx.grab(); } if (e.type === 'switch') switchBall(e.element);
-      if (e.type === 'lock') { if (balls.fx) { balls.fx.locked = true; vfx.spawnOut(camera.localToWorld(palmC(tmpW)), LITE ? 6 : 12, 1.5, VC[e.element], VC[e.element + 'Hot'], { life: .25, drag: 4, s0: .03 }); } sfx.grab(); hud.say('Tahan sebentar…'); }
-      if (e.type === 'throw') { throwBall(e.element, e.speed); endBall(); latch.arm(); } if (e.type === 'cancel') { endBall(); hud.say(e.reason === 'mana' ? 'Mana kurang' : ''); sfx.fizzle(); } }
-    if (balls.fx && balls.fx.locked && ball.armed && !balls.fx.ready) { balls.fx.ready = true; sfx.ready(); hud.say('Siap! Ayunkan ke depan'); } }
-  if (balls.fx) { const f = balls.fx; palmC(f.g.position); if (!f.locked) f.g.position.y += .075; f.vis.update(G.wt, f.locked ? 1 : 0); f.g.scale.setScalar((f.locked ? .75 : 1) * (f.ready ? 1.12 + Math.sin(t * 14) * .08 : 1)); if (Math.random() < .6) vfx.spawnInward(camera.localToWorld(tmpW.copy(f.g.position)), .2, VC[f.kind], VC[f.kind + 'Hot'], 1, .3); }
+      if (e.type === 'fire') { throwBall(e.element); endBall(); } if (e.type === 'cancel') { endBall(); hud.say(e.reason === 'mana' ? 'Mana kurang' : ''); sfx.fizzle(); } } }
+  drawOrb(dt);
 
   // --- sihir tahan-lepas
   const cp = ball.state !== 'idle' || balls.fx || (pose === 'spear' && latch.on) || !has(pose) ? 'none' : pose;
@@ -379,7 +415,7 @@ function handleCaster(dt) {
 const costOf = (k) => (k === 'ball' ? ballCost(ball.element) : k === 'cleave' ? CL.mana : SPELLS[k] ? SPELLS[k].mana : 0);
 
 // ------------------------------------------------------------------ alur permainan
-function clearWorld() { for (const e of enemies.splice(0)) { if (e.tele) e.tele.off(); drop(e.g, false); } dying.splice(0).forEach((e) => drop(e.g, false)); halves.splice(0).forEach((h) => drop(h.g, false)); rocks.splice(0).forEach((k) => { k.tele.off(); scene.remove(k.m); }); shots.splice(0).forEach((s) => { vfx.dropRibbon(s.rb); drop(s.g); }); strikes.splice(0).forEach((s) => drop(s.cl.g)); novas.splice(0).forEach((n) => drop(n.nv.g)); fxs.splice(0).forEach((f) => { scene.remove(f.m); f.m.material.dispose(); }); vfx.clear(); }
+function clearWorld() { for (const e of enemies.splice(0)) { if (e.tele) e.tele.off(); drop(e.g, false); } dying.splice(0).forEach((e) => drop(e.g, false)); halves.splice(0).forEach((h) => drop(h.g, false)); rocks.splice(0).forEach((k) => { k.tele.off(); scene.remove(k.m); }); shots.splice(0).forEach((s) => { for (const q of s.trail ? s.trail.rbs : [s.rb]) vfx.dropRibbon(q); drop(s.g); }); strikes.splice(0).forEach((s) => drop(s.cl.g)); novas.splice(0).forEach((n) => drop(n.nv.g)); fxs.splice(0).forEach((f) => { scene.remove(f.m); f.m.material.dispose(); }); vfx.clear(); }
 const show = (id) => { for (const s of ['menu', 'boon', 'pause', 'settings', 'over']) $(s).hidden = s !== id; };
 function startGame(src, practice = false) {
   inp.src = src; unlock(); resetMoves(); clearWorld(); keys.clear(); mv = mvC = 0; yawV = 0;
@@ -396,7 +432,7 @@ function calibrate(dt) {
 function setBoons() { mods = modsFrom(G.owned); CL.maxFreeze = CLEAVE.maxFreeze + mods.freeze; }
 let lessons = [], lesI = 0, lesT = 0, lesDone = 0, lesYaw = 0, lesMove = 0;
 const BODY = { look: { name: 'Menoleh', how: { cam: 'Menoleh sedikit ke kiri atau kanan untuk berputar.', touch: 'Geser jari di sisi kanan layar.', key: 'Gerakkan mouse. Klik layar bila kursor terlihat.' }, tip: 'Dongak dan tunduk juga terbaca' }, walk: { name: 'Berjalan', how: { cam: 'Tangan kiri terbuka ke kamera = maju. Punggung tangan = mundur.', touch: 'Geser jari di sisi kiri layar.', key: 'W A S D.' }, tip: 'Mundur untuk menghindari bantingan' } };
-const HOW = { wind: 'Tahan klik kiri, lalu lepas.', punch: 'Dekati golem, tekan Spasi.', spear: 'Tahan 2 sampai menyala, lalu lepas.', ball: 'Tahan 6, lepas = lempar. Q = ganti elemen.', frost: 'Tahan 4, lalu lepas.', sun: 'Tahan 3 sambil membidik, lalu lepas.', cleave: 'Tekan 5. Tahan klik, tarik garis, lepas.' }, HOWT = { punch: 'Dekati golem, ketuk tombol Pukulan.', ball: 'Tahan tombolnya, lepas = lempar. Ketuk cepat = ganti elemen.', cleave: 'Ketuk tombolnya, lalu geser jari di layar.' };
+const HOW = { wind: 'Tahan klik kiri, lalu lepas.', punch: 'Dekati golem, tekan Spasi.', spear: 'Tahan 2 sampai menyala, lalu lepas.', ball: 'Tahan 6, lepas = tembak. Q = ganti elemen.', frost: 'Tahan 4, lalu lepas.', sun: 'Tahan 3 sambil membidik, lalu lepas.', cleave: 'Tekan 5. Tahan klik, tarik garis, lepas.' }, HOWT = { punch: 'Dekati golem, ketuk tombol Pukulan.', ball: 'Tahan tombolnya, lepas = tembak. Ketuk cepat = ganti elemen.', cleave: 'Ketuk tombolnya, lalu geser jari di layar.' };
 function lessonInfo(k) { const w = inp.src === 'cam' ? 'cam' : PHONE ? 'touch' : 'key', b = BODY[k]; if (b) return { name: b.name, how: b.how[w], tip: b.tip }; const m = MOVES_INFO[k]; return { name: m.name, how: w === 'cam' ? m.how : w === 'touch' ? HOWT[k] || 'Tahan tombolnya, lalu lepas.' : HOW[k], tip: m.tip }; }
 function showLesson() { const k = lessons[lesI]; lesT = 0; lesDone = 0; lesYaw = 0; lesMove = 0; hud.lesson(k, { ...lessonInfo(k), i: lesI, n: lessons.length }); }
 function did(k) { if (G.phase === 'lesson' && !lesDone && lessons[lesI] === k) { lesDone = .9; hud.lessonDone(); sfx.done(); const s = store.get('seen', []); if (!s.includes(k)) store.set('seen', [...s, k]); } }
@@ -451,11 +487,11 @@ function movePlayer(dt) {
 }
 function stepShots(dt) {
   for (const s of shots.slice()) {
-    s.life -= dt; s.t += dt; s.vis.update(G.wt); let dead = s.life <= 0; const T = s.target, tp = T && (T.g ? (enemies.includes(T) ? centerOf(T, tmpD) : null) : rocks.includes(T) ? tmpD.copy(T.m.position) : null); if (tp) { tp.sub(s.g.position).normalize(); if (tp.dot(s.dir) > .3) s.dir.lerp(tp, Math.min(1, dt * 7)).normalize(); } // mengikuti sasaran yang terkunci
+    s.life -= dt; s.t += dt; s.vis.update(G.wt); let dead = s.life <= 0; const T = s.target, tp = T && (T.g ? (enemies.includes(T) ? centerOf(T, tmpD) : null) : rocks.includes(T) ? tmpD.copy(T.m.position) : null); if (tp) { tp.sub(s.g.position).normalize(); if (tp.dot(s.dir) > (s.home ? -.2 : .3)) s.dir.lerp(tp, Math.min(1, dt * (s.home || 7))).normalize(); } else if (s.home && T) { s.target = null; let bd = 9; for (const e of enemies) { const d = centerOf(e, tmpD).distanceTo(s.g.position); if (d < bd && tmpD.sub(s.g.position).normalize().dot(s.dir) > .2) { bd = d; s.target = e; } } } if (s.size) s.vis.g.scale.setScalar(.105 + (s.size - .105) * Math.min(1, s.t / .16)); // mengikuti sasaran yang terkunci
     const n = Math.max(1, Math.ceil(s.speed * dt / .8)); for (let i = 0; i < n && !dead; i++) { s.g.position.addScaledVector(s.dir, s.speed * dt / n); const q = s.g.position; if (q.y < .1) { dead = true; if (s.onHit || s.kind === 'spear') { impact(s.kind, q.clone().setY(.2), false); if (s.kind === 'spear') area(q, mods.spearR, 4, { kind: 'spear', cast: s.cast }); if (s.kind === 'fire') area(q, 2.8, 2.5, { kind: 'fire', burn: 3, cast: s.cast }); } break; }
       for (const k of rocks.slice()) if (k.m.position.distanceTo(q) < 1.1) { breakRock(k); if (!G.practice) G.score += 5; if (s.cast && !s.cast.hit) { s.cast.hit = true; G.stats.hits++; } if (s.kind !== 'wind') dead = true; }
       for (const e of enemies.slice()) { if (s.hit.has(e)) continue; const c = e.g.position, dy = q.y - c.y; if (Math.hypot(c.x - q.x, c.z - q.z) < e.r * .85 + .45 && dy < 2.6 * e.sc + .3) { s.hit.add(e); const at = q.clone(); impact(s.kind, at, s.kind === 'spear' || s.kind === 'fire'); damage(e, s.dmg, { kind: s.kind, cast: s.cast, wet: s.wet }); if (s.kind === 'spear') { area(at, mods.spearR, 4, { kind: 'spear', cast: s.cast }); shake(.3); dead = true; break; } if (s.onHit) { s.onHit(e, at); dead = true; break; } } } }
-    s.g.lookAt(tmpV.copy(s.g.position).add(s.dir)); vfx.pushRibbon(s.rb, s.g.position, G.wt); vfx.emitTrail(s.g.position, LITE ? 1 : 2, VC[s.kind], VC[s.kind + 'Hot'], s.kind === 'spear' ? .12 : .18, .3); if (dead) { vfx.dropRibbon(s.rb); drop(s.g); shots.splice(shots.indexOf(s), 1); }
+    s.g.lookAt(tmpV.copy(s.g.position).add(s.dir)); if (s.trail) s.trail.step(s.g.position, s.dir, G.wt, dt); else { vfx.pushRibbon(s.rb, s.g.position, G.wt); vfx.emitTrail(s.g.position, LITE ? 1 : 2, VC[s.kind], VC[s.kind + 'Hot'], s.kind === 'spear' ? .12 : .18, .3); } if (dead) { for (const q of s.trail ? s.trail.rbs : [s.rb]) vfx.dropRibbon(q); drop(s.g); shots.splice(shots.indexOf(s), 1); }
   }
   for (const s of strikes.slice()) { s.t += dt; const k = clamp(s.t / s.delay, 0, 1); if (!s.done) { s.cl.set(.3 + k * .7); if (Math.random() < .6) vfx.spawnInward(tmpV.copy(s.at).setY(.3), 2.4 - k * 1.4, VC.sun, VC.sunHot, 1, .45); if (s.t >= s.delay) { s.done = true; s.hitT = s.t; area(s.at, mods.sunR, s.dmg, { kind: 'sun', push: .8, cast: s.cast }); impact('sun', tmpD.copy(s.at).setY(.6).clone(), true); chunks(s.at, '#c98a3a', 14, 6); shake(.5); } } else { const q = (s.t - s.hitT) / .5; s.cl.set(Math.max(0, 1 - q)); if (q >= 1) { drop(s.cl.g); strikes.splice(strikes.indexOf(s), 1); } } }
   for (const h of halves.slice()) updateHalf(h, dt); for (const n of novas.slice()) { n.t += dt; const k = clamp(n.t / n.life, 0, 1); n.nv.set(k, k < .55 ? 1 : 1 - (k - .55) / .45); if (n.t >= n.life) { drop(n.nv.g); novas.splice(novas.indexOf(n), 1); } }
@@ -476,7 +512,7 @@ function updateHud(dt) {
   const left = G.queue.length + enemies.length, boss = enemies.find((e) => e.F.boss); hud.bars({ hp: G.hp, maxHp: mods.maxHp, mana: G.mana, score: G.score, title: G.practice ? 'Latihan' : G.plan ? `${G.wave}. ${G.plan.title}` : '', left: G.phase === 'fight' ? (boss ? '' : `${left} golem lagi`) : '', combo: combo.n, mult: combo.mult, comboLeft: combo.left, boss, cost: costOf, active: G.freeze ? 'cleave' : balls.fx ? 'ball' : chargeFx ? chargeFx.spell : null, charge: chargeFx ? Math.min(1, caster.charge / Math.max(.6, SPELLS[chargeFx.spell].minCharge * 2)) : 1 }, dt); hud.stepNums(dt);
   const th = []; for (const e of enemies) { if (e.dummy) continue; const p = e.g.position, a = relAng(p.x, p.z), hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect); if (Math.abs(a) > hf * .92) th.push({ ang: a, hot: e.state === 'attack', d: Math.hypot(p.x - P.x, p.z - P.z) }); } th.sort((a, b) => b.hot - a.hot || a.d - b.d); hud.threat(th.slice(0, 5));
   const k = chargeFx ? chargeFx.spell : balls.fx ? 'ball' : 'wind', on = handR.seen && !G.freeze; if (on) { const a = aim(k), s = toScreen(a.pt); if (s) { crossP.x += (s[0] - crossP.x) * Math.min(1, dt * 22); crossP.y += (s[1] - crossP.y) * Math.min(1, dt * 22); } hud.cross(crossP.x, crossP.y, !!a.target, !!s); } else hud.cross(crossP.x, crossP.y, false, false);
-  if (!$('diag').hidden && frameCount % 6 === 0) $('diag').textContent = `pose ${diag.pose}\ntelapak ke atas ${diag.up.toFixed(2)} (masuk 0.60)\nkecepatan ${diag.speed.toFixed(2)} puncak ${diag.peak.toFixed(2)} (ambang ${MOVES.throwSpeed})\nbola ${diag.ball}${ball.armed ? ' siap' : ''} · kunci ${latch.on ? 'ya' : 'tidak'}`;
+  if (!$('diag').hidden && frameCount % 6 === 0) $('diag').textContent = `pose ${diag.pose}\ntelapak ke atas ${diag.up.toFixed(2)} (masuk 0.60)\nkecepatan ${diag.speed.toFixed(2)} puncak ${diag.peak.toFixed(2)} (ambang ${MOVES.throwSpeed})\nbola ${diag.ball} ${ball.element} miring ${ball.tilt.toFixed(2)} · kunci ${latch.on ? 'ya' : 'tidak'}`;
 }
 const crossP = { x: innerWidth / 2, y: innerHeight / 2 };
 
@@ -527,5 +563,5 @@ function closeSet() { show(setFrom); } $('set-close').onclick = closeSet; $('set
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause('Permainan dijeda saat kamu pindah tab.'); });
 function prewarm() { // kompilasi shader semua efek di awal supaya sihir pertama tidak tersendat
   const g = new THREE.Group(); g.add(vfx.makeWindBlade().g, vfx.makeThunderSpear().g, vfx.makeSunColumn().g, vfx.makeSunMarker().g, vfx.makeFrostNova(1).g, ...['fire', 'bolt', 'water'].map((k) => vfx.makeElementBall(k).g)); scene.add(g); renderer.compile(scene, camera); scene.remove(g); }
-menuScene(); prewarm(); requestAnimationFrame(frame);
+menuScene(); orbRig().g.visible = true; prewarm(); orbRig().g.visible = false; requestAnimationFrame(frame);
 if (Q.has('debug')) window.__game = { bot(on) { botRun = on; last = 0; }, step, KEY: keys, demoPunch, nextElement, fire(spell, o, d, ch = 1) { aimOverride = { o: o.clone(), d: d.clone().normalize() }; try { release(spell, ch); } finally { aimOverride = null; } }, vfx, renderer, enemies, dying, shots, rocks, strikes, novas, halves, G, P, inp, look, caster, ball, balls, cleave, latch, hud, world, startGame, pause, resume, finish, openBoons, ready, waveClear, toMenu, damage, aim, handL, handR, camera, scene, synthHand, diag, screenOf, resetMoves, throwBall, doPunch, cleaveFire, nearestInReach, spawnEnemy, keys, get mods() { return mods; }, get pose() { return curPose; }, get mv() { return mv; }, get pxr() { return pxr; }, get lesson() { return lessons[lesI]; } };

@@ -39,7 +39,7 @@ export const MOVES_INFO = {
   wind:   { name: 'Wind Cutter',  wave: 1, mana: 8,  key: '1', how: 'Tempelkan jempol ke telunjuk, tahan, lalu buka.', tip: 'Menembus barisan musuh' },
   punch:  { name: 'Pukulan',      wave: 1, mana: 0,  key: 'Space', how: 'Kepal, lalu tinju ke depan saat golem dekat.', tip: 'Tanpa mana, menggagalkan serangan' },
   spear:  { name: 'Tombak Petir', wave: 2, mana: 20, key: '2', how: 'Genggam sampai menyala, lalu hentakkan atau buka.', tip: 'Meledak saat kena' },
-  ball:   { name: 'Bola Elemen',  wave: 3, mana: 18, key: '6', how: 'Telapak ke atas. Goyang = ganti. Kepal, lalu lempar.', tip: 'Air lalu petir = damage ekstra' },
+  ball:   { name: 'Bola Elemen',  wave: 3, mana: 18, key: '6', how: 'Telapak ke atas. Miringkan = ganti elemen. Hadapkan ke depan = tembak.', tip: 'Air lalu petir = damage ekstra' },
   frost:  { name: 'Frost Nova',   wave: 4, mana: 25, key: '4', how: 'Tempelkan jempol ke kelingking, tahan, lalu buka.', tip: 'Penyelamat saat terkepung' },
   sun:    { name: 'Sunstrike',    wave: 5, mana: 30, key: '3', how: 'Jempol ke jari tengah dan manis, arahkan, lalu buka.', tip: 'Tiang cahaya di titik tujuan' },
   cleave: { name: 'Cleave',       wave: 6, mana: 20, key: '5', how: 'Telunjuk ke atas. Cubit, tarik garis, lepas.', tip: 'Waktu berhenti selama membidik' },

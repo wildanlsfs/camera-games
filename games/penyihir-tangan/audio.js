@@ -49,7 +49,7 @@ const HIT = {
 export const sfx = {
   charge, cast: (k) => { charge(null); (CAST[k] || CAST.wind)(); }, hit: (k, pan = 0) => (HIT[k] || HIT.wind)(pan),
   ready: () => { tone(880, 880, 0.09, 0.07); tone(1320, 1320, 0.14, 0.07, 'sine', 0.06); }, fizzle: () => { charge(null); tone(260, 120, 0.18, 0.06, 'triangle'); }, noMana: () => { tone(190, 150, 0.12, 0.09, 'square'); tone(150, 120, 0.16, 0.08, 'square', 0.12); },
-  punch: () => { hiss(900, 120, 0.16, 0.4, 'lowpass', 1); tone(170, 45, 0.18, 0.36); }, swap: () => tone(620, 930, 0.1, 0.08, 'triangle'), grab: () => tone(420, 210, 0.12, 0.1, 'triangle'),
+  punch: () => { hiss(900, 120, 0.16, 0.4, 'lowpass', 1); tone(170, 45, 0.18, 0.36); }, swap: (k) => { const f = { fire: 330, water: 495, bolt: 740 }[k] || 620; tone(f, f * 1.5, 0.12, 0.09, 'triangle'); hiss(k === 'fire' ? 500 : k === 'water' ? 900 : 3500, k === 'bolt' ? 6000 : 1500, 0.24, 0.12); }, grab: () => tone(420, 210, 0.12, 0.1, 'triangle'),
   freeze: () => { tone(1200, 160, 0.5, 0.12, 'sine'); hiss(4000, 300, 0.5, 0.08); }, slash: () => { hiss(7000, 900, 0.3, 0.34, 'bandpass', 1.4); tone(2200, 300, 0.22, 0.08, 'sawtooth'); },
   windup: (pan) => tone(60, 130, 0.9, 0.16, 'sawtooth', 0, pan), slam: (pan, big) => { hiss(500, 60, big ? 0.7 : 0.4, big ? 0.5 : 0.3, 'lowpass', 0.8, 0, pan); tone(90, 28, big ? 0.7 : 0.4, big ? 0.5 : 0.32, 'sine', 0, pan); }, step: (pan, v) => tone(75, 36, 0.14, 0.14 * v, 'sine', 0, pan),
   crumble: (pan, big) => { for (let i = 0; i < (big ? 7 : 4); i++) hiss(700 + Math.random() * 900, 130, 0.16, 0.2, 'bandpass', 1.5, i * 0.06, pan); }, hurt: () => { tone(240, 70, 0.3, 0.3, 'sawtooth'); hiss(600, 100, 0.25, 0.3, 'lowpass'); }, heart: () => { tone(62, 40, 0.13, 0.3); tone(56, 36, 0.15, 0.22, 'sine', 0.17); },

@@ -25,10 +25,3 @@ test('reaksi, kombo, nilai', () => {
   const c = createCombo(5); for (let i = 0; i < 40; i++) c.hit(); assert.equal(c.mult, 5); c.update(5.1); assert.equal(c.n, 0); assert.equal(c.best, 40);
   assert.equal(grade({ cleared: 10, hurt: 40, casts: 50, hits: 45, won: true }), 'S'); assert.equal(grade({ cleared: 0, hurt: 100, casts: 3, hits: 0, won: false }), 'D');
 });
-test('lempar dari atas: naik (ancang-ancang) tidak melempar, turun sesudahnya melempar; turun tanpa ancang-ancang tidak', () => {
-  const go = (b, t, o) => { const ev = []; for (let i = 0; i < t / 0.016; i++) ev.push(...b.update({ dt: 0.016, ...o })); return ev.map((e) => e.type); };
-  const ready = () => { const b = createBall(); go(b, 0.4, { palmUp: true }); go(b, 0.6, { fist: true, speed: 0.1, fw: 0 }); assert.equal(b.state, 'locked'); return b; };
-  let b = ready(); assert.deepEqual(go(b, 0.2, { fist: true, speed: 2, fw: -0.5, down: -1.9 }), []); assert.deepEqual(go(b, 0.05, { fist: true, speed: 2, fw: 0.2, down: 1.9 }), ['throw']);
-  b = ready(); assert.deepEqual(go(b, 0.1, { fist: true, speed: 2, fw: 0.2, down: 1.9 }), [], 'menurunkan tangan saja');
-  b = ready(); assert.deepEqual(go(b, 0.3, { fist: true, speed: 3, fw: -3, down: 0 }), [], 'mundur tidak melempar'); assert.deepEqual(go(b, 0.05, { fist: true, speed: 2, fw: 1.8, down: 0 }), ['throw']);
-});

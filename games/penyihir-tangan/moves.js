@@ -62,50 +62,63 @@ export const BALLS = {
   bolt: { name: 'Bola Petir', icon: '🌩️', mana: 22 },
   water: { name: 'Bola Air', icon: '💧', mana: 18 },
 };
-/**
- * Mesin Bola Elemen. Masukan per frame: {palmUp (telapak terbuka menghadap atas), fist, shake, speed, mana, dt}.
- *  idle  --palmUp ≥ enterHold-->  held  (bola muncul, mulai dari elemen terakhir dipakai)
- *  held  --goyang--> ganti elemen | --kepal--> locked | tangan lepas > grace --> cancel
- *  locked --kepalan melesat ≥ throwSpeed--> throw (idle) | tangan terbuka/hilang > grace --> cancel
- * Mana dipakai saat melempar (bukan saat muncul), jadi membatalkan tidak rugi.
- */
-export function createBall({ enterHold = 0.2, grace = 0.7, switchCool = 0.5, throwSpeed = MOVES.throwSpeed, cool = 0.5 } = {}) {
-  let st = 'idle', el = 0, holdT = 0, lostT = 0, sw = 0, cd = 0, lockT = 0, still = 0, armed = false, wound = 0;
-  const cur = () => ELEMENTS[el];
+/** Gerak melingkar telapak (searah mana pun): true sekali tiap ±300° putaran yang cukup besar. */
+export function createCircle({ need = 5.2, minSpeed = 0.35, minR = 0.04 } = {}) {
+  let p = null, a0 = null, acc = 0, len = 0, slow = 0; const clear = () => { a0 = null; acc = 0; len = 0; slow = 0; };
   return {
-    get state() { return st; }, get element() { return cur(); }, get lockT() { return lockT; },
-    get armed() { return armed; },
-    /** Ganti elemen tanpa goyangan (sentuh/keyboard). */
-    next() { el = (el + 1) % ELEMENTS.length; return cur(); },
-    reset() { st = 'idle'; holdT = 0; lostT = 0; sw = 0; cd = 0; lockT = 0; still = 0; armed = false; wound = 0; },
-    update({ palmUp = false, fist = false, shake = false, speed = 0, fw = Infinity, down = 0, mana = 100, dt = 0.016 }) {
-      const ev = []; cd = Math.max(0, cd - dt); sw = Math.max(0, sw - dt);
+    reset() { p = null; clear(); },
+    update(x, y, dt) {
+      if (!p) { p = { x, y }; return false; } const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d < minSpeed * dt || d < 0.004) { slow += dt; if (slow > 0.25) { clear(); p = { x, y }; } return false; }
+      slow = 0; p = { x, y }; const a = Math.atan2(dy, dx); if (a0 !== null) { let q = a - a0; q = Math.atan2(Math.sin(q), Math.cos(q)); if (Math.abs(q) > 2 || (acc && Math.sign(q) !== Math.sign(acc) && Math.abs(q) > 0.6)) { acc = 0; len = 0; } else { acc += q; len += d; } } a0 = a;
+      if (Math.abs(acc) >= need && len / Math.abs(acc) >= minR) { clear(); return true; } return false;
+    },
+  };
+}
+/**
+ * Mesin Bola Elemen. Yang menentukan ARAH TELAPAK, bukan ayunan, jadi ancang-ancang tidak pernah menembak.
+ *  idle --telapak ke atas ≥ enterHold--> held (bola melayang di depan pemain)
+ *  held --telapak dimiringkan ke samping (atau tangan melingkar)--> ganti elemen
+ *  held --telapak menghadap ke depan (kamera)--> fire
+ * normal = arah telapak {x,y,z} (y bawah, z menjauhi kamera); null bila tangan tak terlihat. fist = kepalan. spin = gerak melingkar/goyang.
+ * Dari telapak atas ke depan tangan melewati posisi miring; karena itu miring baru dihitung bila bertahan (tiltHold) atau kembali ke atas.
+ */
+export function createBall({ enterHold = 0.15, grace = 0.7, openGrace = 1.6, switchCool = 0.35, cool = 0.25, tiltHold = 0.2, fireHold = 0.07 } = {}) {
+  let st = 'idle', el = 0, holdT = 0, lostT = 0, sw = 0, cd = 0, age = 0, n = null, base = null, tiltT = 0, armed = true, faceT = 0, prevEl = 0, sinceSw = 9, tilt = 0;
+  const cur = () => ELEMENTS[el], adv = (ev) => { prevEl = el; el = (el + 1) % ELEMENTS.length; sw = switchCool; sinceSw = 0; ev.push({ type: 'switch', element: cur() }); };
+  const idle = (c) => { st = 'idle'; holdT = 0; cd = c; n = null; base = null; tilt = 0; tiltT = 0; faceT = 0; armed = true; lostT = 0; };
+  return {
+    get state() { return st; }, get element() { return cur(); }, get index() { return el; },
+    /** 0..1: seberapa miring tangan menuju ganti elemen (untuk pratinjau visual). */
+    get tilt() { return tilt; },
+    /** Ganti elemen tanpa gerakan tangan (sentuh/keyboard). */
+    next() { prevEl = el; el = (el + 1) % ELEMENTS.length; return cur(); },
+    reset() { idle(0); sw = 0; sinceSw = 9; },
+    update({ palmUp = false, normal = null, fist = false, spin = false, fw = 0, mana = 100, dt = 0.016 }) {
+      const ev = []; cd = Math.max(0, cd - dt); sw = Math.max(0, sw - dt); sinceSw += dt;
       if (st === 'idle') {
         holdT = palmUp ? holdT + dt : 0;
-        if (palmUp && holdT >= enterHold && cd <= 0 && mana >= BALLS[cur()].mana) { st = 'held'; lostT = 0; sw = switchCool * 0.6; ev.push({ type: 'spawn', element: cur() }); }
+        if (holdT >= enterHold && cd <= 0 && mana >= BALLS[cur()].mana) { idle(0); st = 'held'; age = 0; sinceSw = 9; ev.push({ type: 'spawn', element: cur() }); }
         return ev;
       }
-      if (st === 'held') {
-        if (palmUp) { lostT = 0; if (shake && sw <= 0) { el = (el + 1) % ELEMENTS.length; sw = switchCool; ev.push({ type: 'switch', element: cur() }); } }
-        else if (fist) { st = 'locked'; lostT = 0; lockT = 0; still = 0; armed = false; wound = 0; ev.push({ type: 'lock', element: cur() }); }
-        else { lostT += dt; if (lostT > grace) { st = 'idle'; holdT = 0; cd = 0.3; ev.push({ type: 'cancel' }); } }
-        return ev;
+      age += dt;
+      if (!normal || fist) { lostT += dt; tiltT = 0; faceT = 0; if (lostT > grace) { idle(0.3); ev.push({ type: 'cancel' }); } return ev; }
+      if (!n) n = { ...normal }; else { const k = 1 - Math.exp(-dt / 0.045); for (const q of ['x', 'y', 'z']) n[q] += (normal[q] - n[q]) * k; }
+      const m = Math.hypot(n.x, n.y, n.z) || 1, x = n.x / m, up = -n.y / m, face = -n.z / m;
+      if (palmUp && up > 0.6) { lostT = 0; if (!base) base = { x, up, face }; else if (tilt < 0.3) { const k = 1 - Math.exp(-dt / 0.6); base.x += (x - base.x) * k; base.up += (up - base.up) * k; base.face += (face - base.face) * k; } } else { lostT += dt; if (lostT > openGrace) { idle(0.3); ev.push({ type: 'cancel' }); return ev; } }
+      const b = base || { x: 0, up: 1, face: 0 }, bent = Math.acos(Math.max(-1, Math.min(1, (x * b.x + up * b.up + face * b.face) / (Math.hypot(b.x, b.up, b.face) || 1))));
+      // --- tembak: telapak ke depan; atau sudah condong ke depan / telapak turun sambil didorong ke depan
+      const aimed = bent > 0.6 && ((face > 0.7 && up < 0.6) || (fw >= MOVES.throwSpeed && ((face > 0.4 && up < 0.8) || up < -0.4)));
+      faceT = aimed ? faceT + dt : 0;
+      if (faceT >= fireHold && age > 0.25) {
+        if (sinceSw < 0.35 && tiltT > 0) el = prevEl; // baru berganti karena tangan lewat posisi miring: tembakkan elemen yang tadi dilihat pemain
+        ev.push(mana >= BALLS[cur()].mana ? { type: 'fire', element: cur() } : { type: 'cancel', reason: 'mana' }); idle(cool); return ev;
       }
-      lockT += dt; // locked
-      if (fist) {
-        lostT = 0;
-        // menutup tangan sendiri menggeser ukuran tangan di kamera (terbaca seperti gerak maju): lempar baru sah setelah tangan sempat diam
-        if (speed < 0.45) still += dt; else if (!armed) still = 0;
-        if (still >= 0.18) armed = true;
-        // Arah menentukan, bukan hanya kecepatan. Ancang-ancang (ke belakang / ke atas) dicatat, tidak pernah melempar.
-        wound = armed && speed > 0.5 && (fw < -0.3 * speed || down < -0.6 * speed) ? 0.9 : Math.max(0, wound - dt);
-        const forward = fw >= speed * MOVES.punchFwd;                                     // dorongan lurus ke layar
-        const overhand = wound > 0 && fw > -0.1 * speed && Math.max(0, fw) + down >= speed * 0.75; // lempar dari atas: turun setelah ancang-ancang
-        if (lockT > 0.3 && armed && speed >= throwSpeed && (forward || overhand)) {
-          if (mana >= BALLS[cur()].mana) ev.push({ type: 'throw', element: cur(), speed }); else ev.push({ type: 'cancel', reason: 'mana' });
-          st = 'idle'; holdT = 0; cd = cool;
-        }
-      } else { lostT += dt; if (lostT > grace) { st = 'idle'; holdT = 0; cd = 0.3; ev.push({ type: 'cancel' }); } }
+      // --- ganti elemen: miring ke samping lalu tahan sebentar, atau miring lalu kembali
+      const roll = Math.abs(Math.atan2(x, up) - Math.atan2(b.x, b.up)), side = Math.min(roll, 2 * Math.PI - roll) * (face > 0.6 || face < -0.75 ? 0 : 1);
+      tilt = armed ? Math.max(0, Math.min(1, (side - 0.17) / 0.53)) : 0;
+      if (armed && side > 0.7) { tiltT += dt; if (tiltT >= tiltHold && sw <= 0) { armed = false; adv(ev); } }
+      else if (side < 0.35 && up > 0.5) { if (armed && tiltT >= 0.04 && sw <= 0) adv(ev); armed = true; tiltT = 0; }
+      if (spin && sw <= 0 && !ev.length && armed && !faceT) adv(ev);
       return ev;
     },
   };

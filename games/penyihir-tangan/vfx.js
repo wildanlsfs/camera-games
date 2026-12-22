@@ -14,8 +14,8 @@ const RIBBON_VS = `
 attribute float aAlpha; attribute float aSide; varying float vA; varying float vS;
 void main(){ vA=aAlpha; vS=aSide; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
 const RIBBON_FS = `
-uniform vec3 uColor; uniform vec3 uHot; varying float vA; varying float vS;
-void main(){ float e=1.0-abs(vS); float edge=smoothstep(0.0,1.0,1.0-abs(vS)*0.0); vec3 c=mix(uColor,uHot,vA*0.8); gl_FragColor=vec4(c, vA); }`;
+uniform vec3 uColor; uniform vec3 uHot; uniform float uSoft; varying float vA; varying float vS;
+void main(){ if(uSoft>0.5){ float m=1.0-abs(vS); float k=pow(m,1.4); gl_FragColor=vec4(mix(uColor,uHot,pow(m,3.0)*vA), k*pow(vA,0.7)); return; } float e=1.0-abs(vS); float edge=smoothstep(0.0,1.0,1.0-abs(vS)*0.0); vec3 c=mix(uColor,uHot,vA*0.8); gl_FragColor=vec4(c, vA); }`;
 
 export function createVfx(scene, camera, { lite = false, renderer = null } = {}) {
   const MAXP = lite ? 700 : 1800;
@@ -30,12 +30,12 @@ export function createVfx(scene, camera, { lite = false, renderer = null } = {})
 
   // ---------------------------------------------------------------- pita trail
   const ribbons = new Set();
-  function makeRibbon({ color, hot = '#ffffff', life = 0.5, halfW = 0.12, cap = 40, additive = true }) {
+  function makeRibbon({ color, hot = '#ffffff', life = 0.5, halfW = 0.12, cap = 40, additive = true, soft = false }) {
     const ring = createRing(cap), g = new THREE.BufferGeometry();
     const p = new Float32Array(cap * 2 * 3), a = new Float32Array(cap * 2), s = new Float32Array(cap * 2), ix = new Uint16Array((cap - 1) * 6);
     for (let i = 0; i < cap - 1; i++) { const A = i * 2, B = A + 1, C = A + 2, D = A + 3; ix.set([A, B, C, B, D, C], i * 6); }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aAlpha', new THREE.BufferAttribute(a, 1).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aSide', new THREE.BufferAttribute(s, 1).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(ix, 1));
-    const m = new THREE.ShaderMaterial({ vertexShader: RIBBON_VS, fragmentShader: RIBBON_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { uColor: { value: new THREE.Color(color) }, uHot: { value: new THREE.Color(hot) } } });
+    const m = new THREE.ShaderMaterial({ vertexShader: RIBBON_VS, fragmentShader: RIBBON_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { uColor: { value: new THREE.Color(color) }, uHot: { value: new THREE.Color(hot) }, uSoft: { value: soft ? 1 : 0 } } });
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 4; scene.add(mesh);
     const r = { ring, g, p, a, s, mesh, life, halfW, alive: true, t0: 0 };
     ribbons.add(r); return r;
