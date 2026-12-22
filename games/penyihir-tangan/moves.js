@@ -75,7 +75,7 @@ export function createBall({ enterHold = 0.2, grace = 0.7, switchCool = 0.5, thr
   return {
     get state() { return st; }, get element() { return cur(); }, get lockT() { return lockT; },
     reset() { st = 'idle'; holdT = 0; lostT = 0; sw = 0; cd = 0; lockT = 0; still = 0; armed = false; },
-    update({ palmUp = false, fist = false, shake = false, speed = 0, mana = 100, dt = 0.016 }) {
+    update({ palmUp = false, fist = false, shake = false, speed = 0, fw = Infinity, mana = 100, dt = 0.016 }) {
       const ev = []; cd = Math.max(0, cd - dt); sw = Math.max(0, sw - dt);
       if (st === 'idle') {
         holdT = palmUp ? holdT + dt : 0;
@@ -94,7 +94,8 @@ export function createBall({ enterHold = 0.2, grace = 0.7, switchCool = 0.5, thr
         // menutup tangan sendiri menggeser ukuran tangan di kamera (terbaca seperti gerak maju): lempar baru sah setelah tangan sempat diam
         if (speed < 0.45) still += dt; else if (!armed) still = 0;
         if (still >= 0.18) armed = true;
-        if (lockT > 0.3 && armed && speed >= throwSpeed) {
+        // fw = komponen gerak ke depan (ke arah layar, berbobot). Ayunan ke belakang / menyamping (ancang-ancang) tidak boleh melempar.
+        if (lockT > 0.3 && armed && speed >= throwSpeed && fw >= speed * MOVES.punchFwd) {
           if (mana >= BALLS[cur()].mana) ev.push({ type: 'throw', element: cur(), speed }); else ev.push({ type: 'cancel', reason: 'mana' });
           st = 'idle'; holdT = 0; cd = cool;
         }

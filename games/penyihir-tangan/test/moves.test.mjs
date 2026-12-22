@@ -46,8 +46,10 @@ test('bola elemen: alur muncul → ganti → kepal → lempar', () => {
   assert.equal(ev.filter((e) => e.type === 'switch').length, 1); assert.equal(b.element, 'water');
   ev = run(b, [{ t: 0.1, in: { fist: true } }]); assert.deepEqual(ev.map((e) => e.type), ['lock']); assert.equal(b.state, 'locked');
   ev = run(b, [{ t: 0.3, in: { fist: true, speed: 0.8 } }]); assert.equal(ev.length, 0, 'tanpa ayunan tidak terlempar');
-  ev = run(b, [{ t: 0.1, in: { fist: true, speed: 3 } }]); assert.equal(ev.length, 0, 'gerak saat/Setelah menutup tangan (belum sempat diam) bukan lemparan');
+  ev = run(b, [{ t: 0.1, in: { fist: true, speed: 3, fw: 3 } }]); assert.equal(ev.length, 0, 'gerak saat/Setelah menutup tangan (belum sempat diam) bukan lemparan');
   run(b, [{ t: 0.4, in: { fist: true, speed: 0.1 } }]); // tangan diam sebentar = siap
+  ev = run(b, [{ t: 0.05, in: { fist: true, speed: 3, fw: -3 } }]); assert.equal(ev.length, 0, 'ayunan ke BELAKANG (ancang-ancang) tidak melempar');
+  ev = run(b, [{ t: 0.05, in: { fist: true, speed: 3, fw: 0.2 } }]); assert.equal(ev.length, 0, 'ayunan menyamping tidak melempar');
   ev = run(b, [{ t: 0.05, in: { fist: true, speed: 3 } }]); assert.deepEqual(ev.map((e) => e.type), ['throw']); assert.equal(ev[0].element, 'water'); assert.equal(b.state, 'idle');
 });
 test('bola elemen: batal bila tangan lepas, mana kurang tidak muncul, tidak langsung muncul lagi', () => {

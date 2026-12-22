@@ -457,7 +457,7 @@ function handleCaster(dt) {
 
   // --- bola elemen: telapak ke atas, goyang = ganti, kepal = kunci, ayun = lempar
   const sh = okHand && inp.right ? (shX.update(handV.x * 0 + (handR.seen ? handR.J[9].x : 0), t) | shY.update(handR.seen ? handR.J[9].y : 0, t)) : 0;
-  const bev = ball.update({ palmUp: pose === 'ballup' && okHand && !fist, fist: fist && okHand, shake: !!sh, speed: speed3, mana: G.mana, dt });
+  const bev = ball.update({ palmUp: pose === 'ballup' && okHand && !fist, fist: fist && okHand, shake: !!sh, speed: speed3, fw: inp.src === 'demo' ? speed3 : -handV.z * MOVES.fwWeight, mana: G.mana, dt });
   for (const e of bev) {
     if (e.type === 'spawn') { wasteCharge(); startBall(e.element); }
     if (e.type === 'switch') { switchBall(e.element); }
