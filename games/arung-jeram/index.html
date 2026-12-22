@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arung Jeram</title>
+<meta name="description" content="Dayung perahu karet menuruni sungai dengan gerakan tanganmu. Sendiri, atau berdua di satu perahu.">
+<meta name="theme-color" content="#0c2f36">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 12c4 9 22 9 26 0l-3 11H6z' fill='%23ff6a2b'/%3E%3Cpath d='M2 26q5-4 9 0t9 0 10 0' fill='none' stroke='%231f8f9c' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="game"></canvas><video id="cam" playsinline muted hidden></video>
+<div id="hud" hidden>
+  <div id="stat"><div id="air" aria-label="Udara perahu"></div><div id="time"></div><div id="ducks"></div></div>
+  <div id="track"><i id="t-fill"></i><b id="t-me"></b></div>
+  <div id="msg" hidden></div><div id="big" hidden></div><div id="arrL" class="arr" hidden>◀<span>Dayung kiri</span></div><div id="arrR" class="arr" hidden>▶<span>Dayung kanan</span></div>
+</div>
+<canvas id="mini" hidden></canvas>
+<div id="pads" hidden><button data-p="L">Dayung kiri</button><button data-p="D">Jongkok</button><button data-p="R">Dayung kanan</button></div>
+<div id="topbtn"><button id="b-mute"></button><button id="b-pause" hidden>Jeda</button></div>
+<section id="menu" class="scr"><header><a href="../">Semua game</a><h1>Arung <span>Jeram</span></h1><p id="how"></p></header>
+  <div id="dock"><div id="rivers"></div><div class="row"><div class="seg" id="mode"><button data-n="1">Sendiri</button><button data-n="2">Berdua satu perahu</button></div><button class="go" id="b-cam">Main dengan kamera</button><button id="b-key">Tanpa kamera</button></div></div></section>
+<section id="calib" class="scr mid" hidden><div class="card wide"><h2 id="c-title"></h2><canvas id="c-view" width="640" height="480"></canvas><div id="c-hints"></div><p id="c-light"></p><button id="b-cback">Kembali</button></div></section>
+<section id="pause" class="scr mid" hidden><div class="card"><h2 id="p-title">Jeda</h2><p id="p-text"></p><button class="go" id="b-resume">Lanjut</button><button id="b-restart">Ulang dari hulu</button><button id="b-quit">Ke menu</button></div></section>
+<section id="result" class="scr mid" hidden><div class="card"><h2 id="r-title"></h2><div id="r-stars"></div><div id="r-body"></div><button class="go" id="b-again"><i></i><span></span></button><button id="b-re">Ulang dari hulu</button><button id="b-next">Sungai berikutnya</button><button id="b-menu">Ke menu</button><p id="r-hint"></p></div></section>
+<script type="module" src="main.js"></script>
+</body>
+</html>
