@@ -292,3 +292,8 @@ body {
     font-size: 0.85rem;
   }
 }
+
+/* kartu tidak lebih lebar dari layar HP */
+.game-card, .card-meta { min-width: 0; }
+.meta-tag { white-space: normal; text-align: right; }
+@media (max-width: 640px) { .games-grid { grid-template-columns: minmax(0, 1fr); } }

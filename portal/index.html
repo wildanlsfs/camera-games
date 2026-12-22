@@ -54,54 +54,78 @@
         console.warn('Fallback ke daftar bawaan:', err);
         // Fallback agar tetap tampil jika dibuka di lingkungan file:// tanpa web server
         const fallback = [
-          {
-            "name": "birds",
-            "title": "AeroWing 3D",
-            "description": "Simulasi terbang burung 3D dengan kendali kepakan sayap dan gerakan badan via webcam.",
-            "players": "1 Pemain",
-            "camera": "Ya (Webcam)",
-            "path": "./birds/"
-          },
-          {
-            "name": "bolu-lari",
-            "title": "Bolu Lari!",
-            "description": "Game lari 3D ramah anak dengan kendali condong badan dan lompatan di depan webcam.",
-            "players": "1 Pemain",
-            "camera": "Ya (Webcam)",
-            "path": "./bolu-lari/"
-          },
-          {
-            "name": "tebas-buah",
-            "title": "Tebas Buah!",
-            "description": "Game tebas buah ramah anak menggunakan ayunan tangan via webcam atau geser jari/mouse.",
-            "players": "1 Pemain",
-            "camera": "Ya (Webcam / Sentuh / Mouse)",
-            "path": "./tebas-buah/"
-          },
-          {
-            "name": "jagoan-kotak",
-            "title": "Jagoan Kotak",
-            "description": "Game aksi-petualangan 3D balok yang dimainkan dengan jalan di tempat dan condong badan.",
-            "players": "1 Pemain",
-            "camera": "Ya (Webcam / Keyboard / Sentuh)",
-            "path": "./jagoan-kotak/"
-          },
-          {
-            "name": "kart-race-turbo",
-            "title": "Kart Race Turbo",
-            "description": "Balapan gokart 3D arkade dengan gerakan kemudi webcam, mode solo, 2 pemain split-screen, atau Wi-Fi.",
-            "players": "1 - 2 Pemain / Wi-Fi",
-            "camera": "Ya (Webcam / Keyboard / Sentuh)",
-            "path": "./kart-race-turbo/"
-          },
-          {
-            "name": "ikut-pose",
-            "title": "Ikut Pose: Tembus Dinding!",
-            "description": "Mencocokkan siluet pose tubuh pada dinding berjalan sebelum menabrak untuk 1 atau 2 pemain.",
-            "players": "1 - 2 Pemain",
-            "camera": "Ya (Webcam)",
-            "path": "./ikut-pose/"
-          }
+  {
+    "name": "birds",
+    "title": "AeroWing 3D",
+    "description": "Simulasi terbang burung 3D dengan kendali kepakan sayap dan gerakan badan via webcam.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./birds/"
+  },
+  {
+    "name": "bolu-lari",
+    "title": "Bolu Lari!",
+    "description": "Game lari 3D ramah anak dengan kendali condong badan dan lompatan di depan webcam.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./bolu-lari/"
+  },
+  {
+    "name": "tebas-buah",
+    "title": "Tebas Buah!",
+    "description": "Game tebas buah ramah anak menggunakan ayunan tangan via webcam atau geser jari/mouse.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam / Sentuh / Mouse)",
+    "path": "./tebas-buah/"
+  },
+  {
+    "name": "jagoan-kotak",
+    "title": "Jagoan Kotak",
+    "description": "Game aksi-petualangan 3D balok yang dimainkan dengan jalan di tempat dan condong badan.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./jagoan-kotak/"
+  },
+  {
+    "name": "kart-race-turbo",
+    "title": "Kart Race Turbo",
+    "description": "Balapan gokart 3D arkade dengan gerakan kemudi webcam, mode solo, 2 pemain split-screen, atau Wi-Fi.",
+    "players": "1 - 2 Pemain / Wi-Fi",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./kart-race-turbo/"
+  },
+  {
+    "name": "ikut-pose",
+    "title": "Ikut Pose: Tembus Dinding!",
+    "description": "Mencocokkan siluet pose tubuh pada dinding berjalan sebelum menabrak untuk 1 atau 2 pemain.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./ikut-pose/"
+  },
+  {
+    "name": "dodge-x",
+    "title": "Hindari X!",
+    "description": "Cari posisi aman sebelum waktu habis: badan yang menyentuh tanda X mengurangi poin, 1 atau 2 pemain.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam)",
+    "path": "./dodge-x/"
+  },
+  {
+    "name": "tenis-gerak",
+    "title": "Tenis Gerak",
+    "description": "Game tenis 3D melawan komputer: geser badan untuk bergerak dan ayunkan tangan untuk memukul, atau main dengan keyboard/sentuh.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./tenis-gerak/"
+  },
+  {
+    "name": "penyihir-tangan",
+    "title": "Penyihir Tangan",
+    "description": "Tanganmu adalah tongkat sihir: bentuk pose untuk melepas angin, petir, es, dan bola elemen. Tahan padang dari golem selama 10 gelombang.",
+    "players": "1 Pemain",
+    "camera": "Ya (Webcam, tangan)",
+    "path": "./penyihir-tangan/"
+  }
         ];
         renderGames(fallback);
       }
@@ -122,7 +146,10 @@
             'tebas-buah': '🍉',
             'jagoan-kotak': '🛡️',
             'kart-race-turbo': '🏎️',
-            'ikut-pose': '🧍'
+            'ikut-pose': '🧍',
+            'dodge-x': '❌',
+            'tenis-gerak': '🎾',
+            'penyihir-tangan': '🪄'
           };
           const icon = icons[game.name] || '🎮';
 
@@ -131,7 +158,7 @@
               <span class="card-icon" aria-hidden="true">${icon}</span>
               <div class="card-meta">
                 <span class="meta-tag player-tag">👥 ${escapeHtml(game.players)}</span>
-                <span class="meta-tag camera-tag">📷 Kamera: ${escapeHtml(game.camera)}</span>
+                <span class="meta-tag camera-tag">📷 ${escapeHtml(game.camera.replace(/^Ya \((.*)\)$/, '$1'))}</span>
               </div>
             </div>
             <h3 class="card-title">${escapeHtml(game.title)}</h3>
