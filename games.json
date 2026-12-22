@@ -123,5 +123,18 @@
       "tangan",
       "berdua"
     ]
+  },
+  {
+    "name": "arung-jeram",
+    "title": "Arung Jeram",
+    "description": "Dayung perahu karet menuruni sungai. Hindari batu, jongkok di bawah dahan.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./arung-jeram/",
+    "move": "Ayunkan tangan seperti mendayung",
+    "tags": [
+      "badan",
+      "berdua"
+    ]
   }
 ]
