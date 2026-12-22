@@ -439,3 +439,7 @@ html, body { overscroll-behavior: none; }
   body.cam-mode #energy { height: 24px; width: 50vw; }
   body.cam-mode .pill.gesture { font-size: 12px; }
 }
+
+/* .steps (daftar izin kamera) memakai grid; pil langkah di HUD harus tetap sebaris */
+#hud .pill.steps { display: inline-flex; margin: 0; padding: 7px 12px; font-size: 18px; line-height: 1; }
+@media (max-width: 760px) { #hud .pill.steps { display: none; } }
