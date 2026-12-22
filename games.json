@@ -149,5 +149,18 @@
       "badan",
       "berdua"
     ]
+  },
+  {
+    "name": "pemadam-api",
+    "title": "Pemadam Api",
+    "description": "Bidik selang dengan tanganmu, padamkan gedung, dan selamatkan warganya.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./pemadam-api/",
+    "move": "Angkat tangan untuk menyemprot",
+    "tags": [
+      "tangan",
+      "berdua"
+    ]
   }
 ]
