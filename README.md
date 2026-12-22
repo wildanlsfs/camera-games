@@ -94,6 +94,7 @@ Perintah ini akan menjalankan server HTTP lokal pada port **8840**:
 - Kart Race    : `http://localhost:8840/kart-race-turbo/`
 - Ikut Pose    : `http://localhost:8840/ikut-pose/`
 - Hindari X!   : `http://localhost:8840/dodge-x/`
+- Panjat Tebing: `http://localhost:8840/panjat-tebing/`
 
 ### 3. Menjalankan Tes Unit
 ```bash
@@ -102,6 +103,7 @@ npm test
 Perintah ini akan menjalankan seluruh rangkaian pengujian dari masing-masing game:
 - `ikut-pose`: `node --test test/*.test.js`
 - `dodge-x`: `node --test test/*.test.js`
+- `panjat-tebing`: `node --test test/*.test.js`
 - `kart-race-turbo`: `node --test tests/*.test.mjs` *(catatan: 2 tes balance diketahui merah dari kode asal dan tidak diubah/dilonggarkan)*.
 
 ---

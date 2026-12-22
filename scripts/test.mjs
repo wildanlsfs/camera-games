@@ -40,6 +40,15 @@ if (fs.existsSync(path.join(dodgeDir, 'test'))) {
   console.log(res.status === 0 ? '✅ [dodge-x] Semua tes LULUS\n' : '❌ [dodge-x] Ada tes GAGAL\n');
 }
 
+// 1c. panjat-tebing: node --test test/*.test.js
+const panjatDir = path.join(ROOT_DIR, 'games', 'panjat-tebing');
+if (fs.existsSync(path.join(panjatDir, 'test'))) {
+  console.log('▶️ [panjat-tebing] Menjalankan test unit: node --test test/*.test.js ...');
+  const res = spawnSync('node', ['--test', 'test/*.test.js'], { cwd: panjatDir, stdio: 'inherit', shell: true });
+  results.push({ name: 'panjat-tebing', command: 'node --test test/*.test.js', exitCode: res.status, passed: res.status === 0 });
+  console.log(res.status === 0 ? '✅ [panjat-tebing] Semua tes LULUS\n' : '❌ [panjat-tebing] Ada tes GAGAL\n');
+}
+
 // 1c. penyihir-tangan: node --test test/*.test.mjs
 const wizDir = path.join(ROOT_DIR, 'games', 'penyihir-tangan');
 if (fs.existsSync(path.join(wizDir, 'test'))) {

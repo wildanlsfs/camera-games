@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panjat Tebing</title>
+<meta name="description" content="Raih pegangan dengan tanganmu sendiri dan tarik badan sampai puncak. Main sendiri atau balapan berdua di depan kamera.">
+<meta name="theme-color" content="#24304f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 30 13 6l6 11 3-5 8 18z' fill='%23ff7a2f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Passion+One:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<video id="cam" playsinline muted hidden></video>
+<canvas id="mini" hidden></canvas>
+<div id="topbtn"><button id="b-mute" aria-label="Suara"></button><button id="b-pause" hidden>Jeda</button></div>
+<div id="lean" hidden><button data-l="-1" aria-label="Geser badan ke kiri">◀ Geser</button><button data-l="1" aria-label="Geser badan ke kanan">Geser ▶</button></div>
+
+<section id="menu" class="scr">
+  <a class="back" href="../">Semua game</a>
+  <h1>Panjat <br>Tebing</h1>
+  <div class="seg" id="mode"><button data-n="1">Sendiri</button><button data-n="2">Berdua, balapan</button></div>
+  <div id="peaks"></div>
+  <div class="row"><button class="go" id="b-cam">Main dengan kamera</button><button class="alt" id="b-key">Tanpa kamera</button></div>
+  <p id="how"></p>
+</section>
+
+<section id="calib" class="scr mid" hidden><div class="card wide"><h2 id="c-title"></h2><canvas id="c-view" width="640" height="480"></canvas><div id="c-hints"></div><p id="c-light"></p><button class="alt" id="b-cback">Kembali</button></div></section>
+<section id="pause" class="scr mid" hidden><div class="card"><h2 id="p-title">Jeda</h2><p id="p-text"></p><button class="go" id="b-resume">Lanjut</button><button class="alt" id="b-restart">Ulang dari bawah</button><button class="alt" id="b-quit">Ke menu</button></div></section>
+<section id="result" class="scr mid" hidden><div class="card"><h2 id="r-title"></h2><div id="r-stars"></div><div id="r-body"></div><button class="go" id="b-again"><i></i><span>Main lagi</span></button><button class="alt" id="b-next">Tebing berikutnya</button><button class="alt" id="b-menu">Ke menu</button><p id="r-hint"></p></div></section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

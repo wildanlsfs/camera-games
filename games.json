@@ -110,5 +110,18 @@
       "badan",
       "berdua"
     ]
+  },
+  {
+    "name": "panjat-tebing",
+    "title": "Panjat Tebing",
+    "description": "Raih pegangan dan tarik badan sampai puncak. Awas batu jatuh dan angin.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./panjat-tebing/",
+    "move": "Raih dan tarik dengan dua tangan",
+    "tags": [
+      "tangan",
+      "berdua"
+    ]
   }
 ]
