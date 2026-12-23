@@ -201,5 +201,19 @@
       "badan",
       "berdua"
     ]
+  },
+  {
+    "name": "lompat-angka",
+    "title": "Lompat Angka",
+    "description": "Belajar tambah, kurang, dan kali dengan melompat di garis bilangan daun teratai.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./lompat-angka/",
+    "move": "Melompat, angkat tangan untuk menjawab",
+    "tags": [
+      "badan",
+      "berdua",
+      "belajar"
+    ]
   }
 ]
