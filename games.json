@@ -215,5 +215,61 @@
       "berdua",
       "belajar"
     ]
+  },
+  {
+    "name": "tangkap-hijaiyah",
+    "title": "Tangkap Hijaiyah",
+    "description": "Belajar huruf hijaiyah, harakat, dan kata pendek dengan menangkap lampion.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./tangkap-hijaiyah/",
+    "move": "Arahkan tangan dan tahan",
+    "tags": [
+      "tangan",
+      "berdua",
+      "belajar"
+    ]
+  },
+  {
+    "name": "pasar-buah",
+    "title": "Pasar Buah",
+    "description": "Belajar berhitung dan mengenal uang dengan melayani pembeli di pasar.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./pasar-buah/",
+    "move": "Ambil dan taruh dengan tangan",
+    "tags": [
+      "tangan",
+      "berdua",
+      "belajar"
+    ]
+  },
+  {
+    "name": "kebun-kebaikan",
+    "title": "Kebun Kebaikan",
+    "description": "Belajar doa sehari-hari dan adab, jawaban yang baik menumbuhkan bunga.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./kebun-kebaikan/",
+    "move": "Condong ke kiri atau kanan",
+    "tags": [
+      "badan",
+      "berdua",
+      "belajar"
+    ]
+  },
+  {
+    "name": "bagi-sedekah",
+    "title": "Bagi Sedekah",
+    "description": "Belajar pembagian dengan membagi kurma sama rata ke rumah-rumah.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./bagi-sedekah/",
+    "move": "Geser badan, angkat tangan untuk memberi",
+    "tags": [
+      "badan",
+      "berdua",
+      "belajar"
+    ]
   }
 ]

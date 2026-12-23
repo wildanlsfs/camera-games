@@ -98,6 +98,10 @@ Perintah ini akan menjalankan server HTTP lokal pada port **8840**:
 - Arung Jeram: `http://localhost:8840/arung-jeram/`
 - Jelajah Langit: `http://localhost:8840/jelajah-langit/`
 - Lompat Angka: `http://localhost:8840/lompat-angka/`
+- Tangkap Hijaiyah: `http://localhost:8840/tangkap-hijaiyah/`
+- Pasar Buah: `http://localhost:8840/pasar-buah/`
+- Kebun Kebaikan: `http://localhost:8840/kebun-kebaikan/`
+- Bagi Sedekah: `http://localhost:8840/bagi-sedekah/`
 - Papan Selancar: `http://localhost:8840/papan-selancar/`
 - Aduan Layangan: `http://localhost:8840/layang-layang/`
 - Pemadam Api: `http://localhost:8840/pemadam-api/`
@@ -114,6 +118,10 @@ Perintah ini akan menjalankan seluruh rangkaian pengujian dari masing-masing gam
 - `arung-jeram`: `node --test test/*.test.js`
 - `jelajah-langit`: `node --test test/*.test.js`
 - `lompat-angka`: `node --test test/*.test.js`
+- `tangkap-hijaiyah`: `node --test test/*.test.js`
+- `pasar-buah`: `node --test test/*.test.js`
+- `kebun-kebaikan`: `node --test test/*.test.js`
+- `bagi-sedekah`: `node --test test/*.test.js`
 - `papan-selancar`: `node --test test/*.test.js`
 - `layang-layang`: `node --test test/*.test.js`
 - `pemadam-api`: `node --test test/*.test.js`
