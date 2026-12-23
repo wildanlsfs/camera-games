@@ -1,4 +1,4 @@
-import { REALMS, Trip, Pilot, FlyReader, readySpread } from './sky-logic.js';
+import { REALMS, Trip, Pilot, FlyReader, readySpread, WIND } from './sky-logic.js';
 import { Scene, CAPE } from './scene.js';
 import { runApp, makeAudio, fmt, clamp } from './kit.js';
 import { Vector3 } from 'three';
@@ -24,7 +24,7 @@ function input(S, dt) {
     if (S.src === 'cam') { const q = rd[i].update(S.lm(i), S.aspect, dt); hands[i] = q.L ? q : null; return q; } hands[i] = null;
     const H = S.held, two = S.n === 2, L = !two || !i, Ri = !two || i, k = { l: (L && H.KeyA) || (Ri && H.ArrowLeft), r: (L && H.KeyD) || (Ri && H.ArrowRight), u: (L && H.KeyW) || (Ri && H.ArrowUp), f: !two && H.Space, d: (L && H.KeyS) || (Ri && H.ArrowDown), m: (L && H.KeyF) || (two && i && H.Period), c: (L && H.KeyE) || (two && i && H.Slash) }; let turn = (k.r ? 1 : 0) - (k.l ? 1 : 0), dive = k.d, flo = k.m, flap = tap[i], call = k.c && !prev[i].c;
     for (const [id, q] of S.pts) { if (!q.down) { ptr.delete(id); continue; } let s = ptr.get(id); if (!s) ptr.set(id, (s = { x: q.x, y: q.y, t: 0, i: two && (innerWidth > innerHeight ? q.x > 0.5 : q.y > 0.5) ? 1 : 0, m: 0 })); if (s.i !== i) continue; s.t += dt; const dx = (q.x - s.x) * innerWidth, dy = (q.y - s.y) * innerHeight; s.m = Math.max(s.m, Math.hypot(dx, dy)); if (Math.abs(dx) > 14) turn = clamp((dx - Math.sign(dx) * 14) / 80, -1, 1); if (dy > 60) dive = true; else if (dy < -60) flo = true; } for (const [id, s] of ptr) if (s.i === i && !(S.pts.get(id) || {}).down) { ptr.delete(id); if (s.t < 0.35 && s.m < 16) flap = true; }
-    if (!two && ptr.size > 1 && !prev[i].two) call = true; prev[i] = { ...k, two: ptr.size > 1 }; tap[i] = false; return { turn, flap, call, pose: p.land ? (flo || turn || (k.u && !two) ? 'glide' : 'rest') : dive ? 'dive' : flo ? 'float' : 'glide' };
+    if (!two && ptr.size > 1 && !prev[i].two) call = true; prev[i] = { ...k, two: ptr.size > 1 }; tap[i] = false; return { turn, flap, wind: WIND, call, pose: p.land ? (flo || turn || (k.u && !two) ? 'glide' : 'rest') : dive ? 'dive' : flo ? 'float' : 'glide' };
   });
 }
 function hud(g, W, H, S, dt) {

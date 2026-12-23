@@ -10,7 +10,7 @@ export const REALMS = [
   { id: 'bintang', name: 'Kota Bintang', note: 'Malam, menara, dan aurora', seed: 63, lamps: 6, land: 8, fly: 8, hill: [34, 78], names: ['Purnama', 'Kejora', 'Malam', 'Komet', 'Sunyi', 'Rasi', 'Perak', 'Mimpi'] },
 ];
 const KIND = ['Gapura', 'Pohon', 'Lonceng', 'Lingkar Batu', 'Tangga', 'Taman Lentera'];
-export const EDGE = 400, GLIDE = 14, DIVE = 34, LAMP_R = 7, BEAM = 60, // menembus tiang cahaya pelita sudah menyalakannya
+export const EDGE = 400, GLIDE = 14, DIVE = 34, STROKE = 0.24, WIND = 0.15, LAMP_R = 7, BEAM = 60, // menembus tiang cahaya pelita sudah menyalakannya
    CALL_R = 26;
 const noise = (x, z, s) => Math.sin(x * 0.11 + s) * Math.cos(z * 0.13 - s * 2) * 0.6 + Math.sin(x * 0.27 - z * 0.21 + s * 3) * 0.4;
 
@@ -47,7 +47,7 @@ export class World {
 export class Trip {
   constructor(rl, { players = 1, saved = null } = {}) {
     this.w = new World(rl); this.rl = rl; this.n = players; this.t = 0; this.done = false; this.birds = null; if (saved) { this.w.lamps.forEach((l) => (l.lit = !!(saved.lit & (1 << l.i)))); this.w.motes.forEach((m) => (m.got = !!(saved.got & (1 << m.i)))); this.w.met = !!saved.met; this.w.places.forEach((q) => (q.found = !!((saved.found || 0) & (1 << q.i)))); } this.w.gate.open = this.w.lamps.every((l) => l.lit);
-    this.p = Array.from({ length: players }, (_, i) => { const x = players === 2 ? (i ? 4 : -4) : 0, z = 26, y = this.w.height(x, z); return { i, x, y, z, yaw: 0, roll: 0, speed: 0, vy: 0, land: true, light: this.max, pose: 'glide', flapT: 9, callT: 9, stream: null, draft: false, cd: 0, walk: 0, air: 0, dist: 0 }; });
+    this.p = Array.from({ length: players }, (_, i) => { const x = players === 2 ? (i ? 4 : -4) : 0, z = 26, y = this.w.height(x, z); return { i, x, y, z, yaw: 0, roll: 0, speed: 0, vy: 0, land: true, light: this.max, pose: 'glide', flapT: 9, beat: false, push: 0, goal: 0, wind: 0, callT: 9, stream: null, draft: false, cd: 0, walk: 0, air: 0, dist: 0 }; });
   }
   get lit() { return this.w.lamps.filter((l) => l.lit).length; } get got() { return this.w.motes.filter((m) => m.got).length; } get found() { return this.w.places.filter((q) => q.found).length; } get max() { return 4 + Math.floor(this.got / 3); }
   save() { return { lit: this.w.lamps.reduce((a, l) => a | (l.lit ? 1 << l.i : 0), 0), got: this.w.motes.reduce((a, m) => a | (m.got ? 1 << m.i : 0), 0), met: this.w.met ? 1 : 0, found: this.w.places.reduce((a, q) => a | (q.found ? 1 << q.i : 0), 0) }; }
@@ -61,7 +61,10 @@ export class Trip {
       const q = input[p.i] || {}, turn = clamp(q.turn || 0, -1, 1), pose = q.pose || 'glide'; p.pose = pose; p.turn = turn; p.flapT += dt; p.callT += dt; p.cd = Math.max(0, p.cd - dt); p.roll += (turn - p.roll) * Math.min(1, dt * 4); const ox = p.x, oz = p.z;
       let rate = p.land ? 1.6 : 0.2; if (this.n === 2) { const o = this.p[1 - p.i]; if (Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < 11) { rate = 1.6; p.near = true; } else p.near = false; } if (Math.hypot(wh.x - p.x, wh.y - p.y, wh.z - p.z) < 32) { rate = 1.6; if (!w.met) { w.met = true; ev.push({ type: 'whale', p }); } }
       if (q.call && p.callT > 1.2) { p.callT = 0; ev.push({ type: 'call', p }); for (const l of w.lamps) if (Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z) < CALL_R) this.light(l, ev, p); }
-      if (q.flap && p.cd <= 0) { if (p.land || p.light >= 1) { if (!p.land) p.light -= 1; p.vy = clamp(p.vy, 0, 6) + (p.land ? 11 : 8.5); p.speed = Math.max(p.speed, 9) + 2.5; p.land = false; p.flapT = 0; p.cd = 0.28; p.air = 0; p.stream = null; p.sc = 1.2; ev.push({ type: 'flap', p }); } else { p.cd = 0.6; ev.push({ type: 'empty', p }); } }
+      if (q.flap && p.cd <= 0) { if (p.land || p.light >= 1) { if (!p.land) p.light -= 1; p.wind = q.wind || 0; p.flapT = -p.wind; p.beat = true; p.cd = 0.3 + p.wind; } else { p.cd = 0.6; ev.push({ type: 'empty', p }); } }
+      // dorongan naik terjadi selama tangan mengayun ke bawah, sesudah ancang-ancang (kamera: tangan pemain sudah mengayun, jadi langsung)
+      if (p.beat && p.flapT >= 0) { p.beat = false; p.goal = clamp(p.vy, 0, 6) + (p.land ? 11 : 8.5); p.push = STROKE; if (p.land) p.vy = 3; p.land = false; p.air = 0; p.stream = null; p.sc = 1.2; ev.push({ type: 'flap', p }); }
+      if (p.push > 0) { const k = Math.min(1, dt / p.push); p.vy += (p.goal - p.vy) * k; p.speed += (Math.max(p.speed, 11.5) - p.speed) * k + (2.5 * Math.min(dt, p.push)) / STROKE; p.push -= dt; }
       p.sc = Math.max(0, (p.sc || 0) - dt);
       if (p.land) {
         const v = pose === 'glide' ? 5.5 : 0; p.speed += (v - p.speed) * Math.min(1, dt * 6); p.yaw += turn * 1.7 * dt; const nx = p.x + Math.sin(p.yaw) * p.speed * dt, nz = p.z - Math.cos(p.yaw) * p.speed * dt, g = w.ground(nx, p.y, nz); if (g > p.y + 2.2 * p.speed * dt + 0.05) p.speed *= 0.6; else { p.x = nx; p.z = nz; if (g < p.y - 1.4) { p.land = false; p.vy = 0; p.air = 0; ev.push({ type: 'off', p }); } else p.y = g; } p.walk += p.speed * dt; if (p.y < 0.5) { p.land = false; p.y = 0.6; }
@@ -91,12 +94,12 @@ export class Trip {
 
 /** Tubuh jadi sayap: miring = belok, ayun turun = naik, tangan di samping = menukik, tangan di atas = melayang, telapak bertemu = memanggil. */
 export class FlyReader {
-  constructor() { this.reset(); } reset() { this.sw = 0; this.L = null; this.R = null; this.turn = 0; this.pose = 'rest'; this.hold = {}; this.peak = 0; this.pt = 9; this.arm = true; this.low = 0; this.clap = false; this.a = 0; }
+  constructor() { this.reset(); } reset() { this.sw = 0; this.L = null; this.R = null; this.turn = 0; this.pose = 'rest'; this.hold = {}; this.peak = 0; this.pa = 0; this.vd = 0; this.pt = 9; this.arm = true; this.low = 0; this.clap = false; this.a = 0; }
   update(lm, asp, dt) {
     if (!lm) return { turn: 0, pose: 'glide', flap: false, call: false, a: this.a, L: this.L, R: this.R }; const w = Math.hypot((lm[11].x - lm[12].x) * asp, lm[11].y - lm[12].y); this.sw = this.sw ? this.sw + (w - this.sw) * Math.min(1, dt * (w > this.sw ? 3 : 0.8)) : w; const u = Math.max(0.03, this.sw), cx = (lm[11].x + lm[12].x) / 2, cy = (lm[11].y + lm[12].y) / 2, k = 1 - Math.exp(-dt * 20), q = (i, o) => { const x = (-(lm[i].x - cx) * asp) / u, y = (cy - lm[i].y) / u; return o ? { x: o.x + (x - o.x) * k, y: o.y + (y - o.y) * k } : { x, y }; };
     const L = (this.L = q(15, this.L)), R = (this.R = q(16, this.R)), a = (this.a = (L.y + R.y) / 2), gap = Math.hypot(L.x - R.x, L.y - R.y), span = R.x - L.x;
-    // kepakan: kedua tangan turun cepat dari titik tertinggi terakhir
-    this.pt += dt; const both = Math.min(L.y, R.y); let flap = false; if (this.arm) { if (a >= this.peak || this.pt > 0.75) { this.peak = a; this.pt = 0; } if (this.peak > 0.2 && this.peak - a > 0.85 && gap > 1) { flap = true; this.arm = false; this.low = a; } } else { this.low = Math.min(this.low, a); if (a > this.low + 0.4) { this.arm = true; this.peak = a; this.pt = 0; } }
+    // kepakan: kedua tangan turun dari titik tertinggi terakhir; ayunan yang cepat dikenali lebih awal supaya dorongannya terasa saat tangan masih turun
+    this.pt += dt; const both = Math.min(L.y, R.y); let flap = false; if (this.arm) { if (a >= this.peak || this.pt > 0.75) { this.peak = a; this.pt = 0; } const v = (this.pa - a) / Math.max(dt, 1e-3); this.vd += (v - this.vd) * Math.min(1, dt * 18); if (this.peak > 0.2 && gap > 1 && (this.peak - a > 0.85 || (this.peak > 0.35 && this.peak - a > 0.42 && this.vd > 2.4))) { flap = true; this.arm = false; this.low = a; } } else { this.low = Math.min(this.low, a); if (a > this.low + 0.4) { this.arm = true; this.peak = a; this.pt = 0; } } this.pa = a;
     const hold = (n, on, sec) => (this.hold[n] = on ? (this.hold[n] || 0) + dt : 0) > sec; const clap = hold('c', gap < 0.65 && a > -1.35 && a < 0.7, 0.25), call = clap && !this.clap; this.clap = clap;
     const up = hold('u', both > 0.95, 0.22), dn = hold('d', a < -1.05 && Math.max(L.y, R.y) < -0.8 && span < 2.3, 0.5); this.pose = clap ? 'float' : up ? 'float' : dn ? 'dive' : 'glide'; const s = span > 0.9 && !clap ? (L.y - R.y) / Math.max(1.6, span) : 0, m = Math.abs(s), T = m < 0.09 ? 0 : Math.sign(s) * clamp((m - 0.09) / 0.5, 0, 1); this.turn += (T - this.turn) * Math.min(1, dt * 9); return { turn: this.turn, pose: this.pose, flap, call, a, L, R };
   }
@@ -106,5 +109,5 @@ export function readySpread(lm, asp) { if (!lm) return { ok: false, hint: 'Berdi
 /** Penerbang otomatis untuk menu dan tes. */
 export class Pilot {
   constructor(seed = 1) { this.R = rng(seed); this.wait = 0; this.esc = 0; }
-  step(dt, trip, i = 0) { const p = trip.p[i], T = trip.target(p), dx = T.x - p.x, dz = T.z - p.z, d = Math.hypot(dx, dz), want = T.y + (T.kind === 'gerbang' ? 0 : 4) + Math.min(26, d * 0.14); this.wait -= dt; this.esc -= dt; let e = wrap(Math.atan2(dx, -dz) - p.yaw); if (d < 26 && Math.abs(e) > 1.4 && !p.land && this.esc < -3) this.esc = 1.6; const turn = this.esc > 0 ? 0 : clamp(e * 1.8, -1, 1); let flap = false, pose = 'glide'; if (this.wait <= 0) { if (p.land ? p.light > trip.max - 0.5 : p.y < want && p.light >= 1) { flap = true; this.wait = 0.75 + this.R() * 0.3; } } if (!p.land && d > 70 && d < 190 && Math.abs(e) < 0.5 && p.y > want + 24) pose = 'dive'; else if (!p.land && T.kind === 'gerbang' && d < 16 && p.y > T.y + 6) pose = 'float'; return { turn, flap, pose, call: d < 20 && T.kind === 'pelita' && p.callT > 2 }; }
+  step(dt, trip, i = 0) { const p = trip.p[i], T = trip.target(p), dx = T.x - p.x, dz = T.z - p.z, d = Math.hypot(dx, dz), want = T.y + (T.kind === 'gerbang' ? 0 : 4) + Math.min(26, d * 0.14); this.wait -= dt; this.esc -= dt; let e = wrap(Math.atan2(dx, -dz) - p.yaw); if (d < 26 && Math.abs(e) > 1.4 && !p.land && this.esc < -3) this.esc = 1.6; const turn = this.esc > 0 ? 0 : clamp(e * 1.8, -1, 1); let flap = false, pose = 'glide'; if (this.wait <= 0) { if (p.land ? p.light > trip.max - 0.5 : p.y < want && p.light >= 1) { flap = true; this.wait = 0.75 + this.R() * 0.3; } } if (!p.land && d > 70 && d < 190 && Math.abs(e) < 0.5 && p.y > want + 24) pose = 'dive'; else if (!p.land && T.kind === 'gerbang' && d < 16 && p.y > T.y + 6) pose = 'float'; return { turn, flap, wind: WIND, pose, call: d < 20 && T.kind === 'pelita' && p.callT > 2 }; }
 }
