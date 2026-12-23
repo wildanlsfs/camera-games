@@ -1,5 +1,5 @@
 :root {
-  --kayu: #5a3720;
+  --kayu: #147570;
   --krem: #fff6e6;
   --merah: #e0454f;
   --kuning: #ffd166;
@@ -26,10 +26,15 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; touch-action
 
 /* lapisan: latar kayu → cipratan → 3D → jejak tebasan → teks */
 #bg { position: fixed; inset: 0; background:
-  radial-gradient(ellipse at 50% 40%, rgba(255,220,160,.22), transparent 65%),
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.07' stroke-width='3'%3E%3Cellipse cx='40' cy='20' rx='10' ry='18'/%3E%3Cellipse cx='40' cy='60' rx='10' ry='18'/%3E%3Cellipse cx='20' cy='40' rx='18' ry='10'/%3E%3Cellipse cx='60' cy='40' rx='18' ry='10'/%3E%3C/g%3E%3C/svg%3E"),
-  repeating-linear-gradient(90deg, #6b4428 0 118px, #5d3a22 118px 120px, #73492b 120px 238px, #4a2d1a 238px 240px);
+  radial-gradient(ellipse at 62% 42%, rgba(190,255,226,.3), transparent 62%),
+  repeating-linear-gradient(90deg, rgba(0,40,44,.28) 0 3px, transparent 3px 150px),
+  repeating-linear-gradient(90deg, #17807c 0 150px, #1a8a85 150px 300px, #147570 300px 450px);
 }
+/* menu: tenda kios bergaris di atas */
+body:has(#menu:not([hidden])) #bg::before { content: ''; position: absolute; inset: 0 0 auto; height: 7vh; filter: drop-shadow(0 8px 0 rgba(0,40,44,.28)); background: repeating-linear-gradient(90deg, #e0454f 0 5vw, #fff6e6 5vw 10vw);
+  -webkit-mask: linear-gradient(#000 0 0) top/100% calc(100% - 2.5vw) no-repeat, radial-gradient(circle at 50% 0, #000 2.45vw, transparent 2.5vw) left bottom/5vw 2.5vw repeat-x; mask: linear-gradient(#000 0 0) top/100% calc(100% - 2.5vw) no-repeat, radial-gradient(circle at 50% 0, #000 2.45vw, transparent 2.5vw) left bottom/5vw 2.5vw repeat-x; }
+#menu { padding-top: 8vh; }
+#menu .bests { grid-auto-flow: column; justify-content: start; gap: .2rem 1rem; font-size: .85rem; margin-top: .6rem; } #menu .fine { margin-top: .45rem; }
 #splat, #game, #trail { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #splat { pointer-events: none; }
 #trail { pointer-events: none; z-index: 3; }
@@ -62,7 +67,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; touch-action
 .logo .l2 { font-size: 4.7rem; color: #ff4d5e; -webkit-text-stroke: .26rem var(--tinta); paint-order: stroke fill; margin-left: 1.6rem; }
 .tag { font-size: 1.15rem; margin: .3rem 0 .9rem; text-shadow: 0 2px 0 rgba(0,0,0,.4); line-height: 1.3; }
 .mode { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .75rem; }
-.mode button { display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: max(64px, 4.6rem); padding: .5rem .4rem; border-radius: 1rem; background: rgba(0,0,0,.3); color: #fff; line-height: 1.15; border: 2px solid transparent; }
+.mode button { font-family: inherit; display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: max(64px, 4.6rem); padding: .5rem .4rem; border-radius: 1rem; background: rgba(0,44,48,.5); color: #fff; line-height: 1.15; border: 2px solid transparent; }
 .mode .ic { font-size: 1.5rem; } .mode b { font-size: 1.1rem; } .mode small { font-size: .8rem; opacity: .88; }
 .mode button[aria-checked="true"] { background: var(--krem); color: var(--tinta); border-color: var(--kuning); box-shadow: 0 4px 0 #d8c9ad; }
 .mode small.ok { color: #2f7d4a; opacity: 1; font-weight: 600; }
