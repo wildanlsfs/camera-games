@@ -252,3 +252,23 @@ html, body { overscroll-behavior: none; }
   #start h1 { font-size: 40px; margin: 0; } #start .lead { margin: 2px 0 8px; font-size: 16px; }
   #start .moves svg { height: 40px; } #start .moves li { padding: 6px; } #start .moves { margin: 0 0 8px; } #start .row { margin: 0 0 8px; }
 }
+
+/* ===== menu toko kue: teks di kiri, Bolu di kanan ===== */
+h1, .card h2, #shop h2 { font-family: Chewy, Fredoka, sans-serif; font-weight: 400; letter-spacing: .01em; }
+.card { border: 0; border-radius: 24px; background: #fff6ea; box-shadow: 0 8px 0 #e9b98f, 0 26px 44px -20px rgba(80,30,50,.5); }
+.btn.big { background: #ff5d8f; box-shadow: 0 6px 0 #c93266; } .btn.big:active { box-shadow: 0 2px 0 #c93266; }
+.btn.soft { background: #fff; border-color: #f0cdb0; } .btn.chip, .btn.chip.ach-btn { background: #fff; border-color: #f0cdb0; }
+.btn:focus-visible, .home a:focus-visible { outline: 4px solid #6b2b4a; outline-offset: 3px; }
+.pill { border: 0; background: #fff6ea; box-shadow: 0 4px 0 rgba(107,43,74,.28); }
+.overlay { background: rgba(90,40,70,.32); }
+#start { background: linear-gradient(90deg, rgba(255,246,234,.96) 0 34%, rgba(255,246,234,0) 62%); place-items: center start; padding: 20px clamp(20px, 5vw, 76px); }
+#start .card { width: min(430px, 100%); padding: 0; background: none; box-shadow: none; text-align: left; animation: none; }
+#start .mascot { display: none; }
+#start h1 { margin: 0; font-size: clamp(60px, 7.4vw, 96px); line-height: .86; color: #6b2b4a; } #start h1 span { display: block; color: #ff5d8f; }
+#start .lead { margin: 12px 0 14px; color: #6b4258; }
+#start .moves li { background: none; border: 0; padding: 0; justify-items: start; } #start .moves { margin: 0 0 14px; } #start .moves span { color: #6b4258; }
+#start .row { justify-content: flex-start; margin: 0 0 14px; }
+#start .home { text-align: left; } #start .prog { background: #fff; border-color: #f0cdb0; } #start .fine { color: #6b4258; }
+@media (max-height: 760px) and (min-width: 600px) { #start { place-items: safe center start; } #start .card { width: min(430px, 100%); padding: 0; } #start .prog .missions, #start .prog h3 { display: none; } #start .moves svg { height: 40px; } #start .prog.after { margin-top: 10px; } }
+@media (max-height: 480px) { #start h1 { font-size: 44px; } #start h1 span { display: inline; } #start .prog, #start .fine { display: none; } #start .moves { margin-bottom: 6px; } #start .row { margin-bottom: 6px; } #start .home { margin-top: 6px; } }
+@media (max-aspect-ratio: 1/1) { #start { background: linear-gradient(0deg, #fff6ea 0 56%, rgba(255,246,234,0) 68%); place-items: end stretch; padding: 42dvh 18px 18px; } #start .card { width: 100%; } #start h1 { font-size: 58px; } #start h1 span { display: inline; } #start .fine { display: none; } }

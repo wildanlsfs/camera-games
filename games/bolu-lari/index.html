@@ -12,7 +12,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -67,11 +67,11 @@
       </ul>
       <div class="row">
         <span class="wallet">⭐ <b class="wallet-n">0</b></span>
-        <button class="btn chip open-shop" type="button">👕 Lemari</button>
-        <button class="btn chip ach-btn" id="btn-ach" type="button">🏅 Prestasi</button>
+        <button class="btn chip open-shop" type="button">Lemari</button>
+        <button class="btn chip ach-btn" id="btn-ach" type="button">Prestasi</button>
       </div>
-      <button id="btn-start" class="btn big">📷 Nyalakan kamera &amp; main</button>
-      <button id="btn-keys" class="btn soft">⌨️ Main pakai keyboard / sentuh</button>
+      <button id="btn-start" class="btn big">Main dengan kamera</button>
+      <button id="btn-keys" class="btn soft">Tanpa kamera</button>
       <p class="home"><a href="../">Semua game</a></p>
       <div class="prog after" aria-label="Progres">
         <div class="lvl"><b>Lv <span id="lv-n">1</span></b><span class="bar xp"><i id="xp-bar"></i></span><small id="xp-txt">0 XP</small></div>
@@ -89,8 +89,8 @@
       <div class="big-ico" aria-hidden="true">📷</div>
       <h2>Bolu butuh kameramu</h2>
       <p class="lead">Kamera dipakai untuk membaca gerakan badanmu (condong, lompat, jongkok). Gambar diproses di perangkatmu saja dan tidak dikirim ke mana pun.</p>
-      <button id="btn-allow" class="btn big" type="button">📷 Izinkan Kamera</button>
-      <button id="btn-perm-nocam" class="btn soft" type="button">⌨️ Main tanpa kamera</button>
+      <button id="btn-allow" class="btn big" type="button">Izinkan kamera</button>
+      <button id="btn-perm-nocam" class="btn soft" type="button">Main tanpa kamera</button>
       <button id="btn-perm-back" class="btn soft" type="button">← Kembali</button>
       <p class="fine">Browser akan menampilkan pertanyaan izin. Pilih "Izinkan".</p>
     </div>
@@ -103,15 +103,15 @@
       <h2 id="camerr-title">Kamera belum bisa dipakai</h2>
       <p id="camerr-msg" class="lead"></p>
       <ol id="camerr-steps" class="steps" hidden></ol>
-      <button id="btn-cam-retry" class="btn big" type="button">🔁 Coba lagi</button>
-      <button id="btn-cam-nocam" class="btn soft" type="button">⌨️ Main tanpa kamera</button>
+      <button id="btn-cam-retry" class="btn big" type="button">Coba lagi</button>
+      <button id="btn-cam-nocam" class="btn soft" type="button">Main tanpa kamera</button>
     </div>
   </section>
 
   <!-- kalibrasi -->
   <section id="calib" class="overlay" hidden>
     <div class="card small">
-      <h2>Berdiri tegak di tengah ✨</h2>
+      <h2>Berdiri tegak di tengah</h2>
       <p class="lead">Bolu lagi lihat posisimu… <b id="calib-count">3</b></p>
       <div class="bar"><div id="calib-bar"></div></div>
       <p id="calib-hint" class="fine">Pastikan kepala sampai pinggang terlihat di kotak kamera.</p>
@@ -121,10 +121,10 @@
   <!-- jeda -->
   <section id="pause" class="overlay" hidden>
     <div class="card small">
-      <h2>Istirahat dulu ⏸️</h2>
+      <h2>Istirahat dulu</h2>
       <p id="pause-msg" class="lead" hidden>Bolu kehilangan kamu. Berdiri lagi di tengah depan kamera, lalu tekan Lanjut.</p>
       <button id="btn-resume" class="btn big">Lanjut main</button>
-      <button id="btn-home-pause" class="btn soft" type="button">🏠 Ke menu</button>
+      <button id="btn-home-pause" class="btn soft" type="button">Ke menu</button>
     </div>
   </section>
 
@@ -137,9 +137,9 @@
       <p class="earned">+<b id="earned">0</b> ⭐ <span>· total <b class="wallet-n">0</b></span></p>
       <div id="over-prog" class="over-prog"></div>
       <p id="unlock-hint" class="unlock-hint" hidden></p>
-      <button id="btn-retry" class="btn big">🔁 Main lagi</button>
-      <button class="btn soft open-shop" type="button">👕 Lemari Bolu</button>
-      <button id="btn-home-over" class="btn soft" type="button">🏠 Menu utama</button>
+      <button id="btn-retry" class="btn big">Main lagi</button>
+      <button class="btn soft open-shop" type="button">Lemari Bolu</button>
+      <button id="btn-home-over" class="btn soft" type="button">Menu utama</button>
       <p class="fine">atau lompat / angkat kedua tangan</p>
     </div>
   </section>

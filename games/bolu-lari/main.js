@@ -68,7 +68,7 @@ scene.fog = new THREE.Fog(SKY_HORIZON, 45, 260);
 
 // Kamera: pose "main" (di belakang Bolu) dan pose "lemari" (dekat, Bolu menghadap kamera).
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
-const cam = { play: new THREE.Vector3(), playLook: new THREE.Vector3(), shop: new THREE.Vector3(), shopLook: new THREE.Vector3(), blend: 0, look: new THREE.Vector3() };
+const cam = { play: new THREE.Vector3(), playLook: new THREE.Vector3(), shop: new THREE.Vector3(), shopLook: new THREE.Vector3(), title: new THREE.Vector3(), titleLook: new THREE.Vector3(), blend: 0, menu: 1, look: new THREE.Vector3() };
 // Layar tegak (HP): mundurkan kamera & lebarkan FOV supaya ketiga jalur tetap terlihat
 function fitCamera() {
   const [w, h] = viewSize(), a = w / h, portrait = clamp((1.2 - a) / .7, 0, 1);
@@ -77,6 +77,9 @@ function fitCamera() {
   // lemari: di layar lebar panel ada di kanan → Bolu digeser ke kiri; di HP panel di bawah → Bolu di atas
   const side = portrait > .5 ? 0 : 1.15;
   cam.shop.set(side, 1.9, 4.5 + portrait * 1.6); cam.shopLook.set(side, 1.0 - portrait * 1.6, 0);
+  // menu: Bolu di sisi kanan layar lebar, di bagian atas layar HP
+  const ms = portrait > .5 ? 0 : -1.5;
+  cam.title.set(ms, 1.7 + portrait * .5, 5 + portrait * 3.2); cam.titleLook.set(ms, 1.15 - portrait * 2.9, 0);
   curve.uCurve.value = .0016 * (1 - portrait * .4); // kamera lebih mundur → lengkung dikurangi agar jarak pandang sama
 }
 fitCamera();
@@ -887,11 +890,12 @@ function loop(now) {
   }
   // kamera: ikuti Bolu saat main, mendekat saat di lemari
   cam.blend += ((state.mode === 'shop' ? 1 : 0) - cam.blend) * Math.min(1, dt * 5);
+  cam.menu += ((state.mode === 'start' ? 1 : 0) - cam.menu) * Math.min(1, dt * 4);
   const follow = player.position.x * .35 * (1 - cam.blend);
   // kamera ikut naik saat Bolu terbang/melompat tinggi supaya tetap terlihat (halus, 55 % dari ketinggiannya)
   camY += ((state.mode === 'play' ? state.y * .55 : 0) - camY) * Math.min(1, dt * 6);
-  camera.position.lerpVectors(cam.play, cam.shop, cam.blend); camera.position.x += follow; camera.position.y += camY;
-  cam.look.lerpVectors(cam.playLook, cam.shopLook, cam.blend); cam.look.x += follow; cam.look.y += camY * .8;
+  camera.position.lerpVectors(cam.play, cam.shop, cam.blend); camera.position.lerp(cam.title, cam.menu); camera.position.x += follow; camera.position.y += camY;
+  cam.look.lerpVectors(cam.playLook, cam.shopLook, cam.blend); cam.look.lerp(cam.titleLook, cam.menu); cam.look.x += follow; cam.look.y += camY * .8;
   camera.lookAt(cam.look);
   renderer.render(scene, camera);
 }

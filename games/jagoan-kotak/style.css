@@ -443,3 +443,24 @@ html, body { overscroll-behavior: none; }
 /* .steps (daftar izin kamera) memakai grid; pil langkah di HUD harus tetap sebaris */
 #hud .pill.steps { display: inline-flex; margin: 0; padding: 7px 12px; font-size: 18px; line-height: 1; }
 @media (max-width: 760px) { #hud .pill.steps { display: none; } }
+
+/* ===== gaya balok: sudut tegas, huruf piksel, papan kayu ===== */
+:root { --edge: #2b1d14; }
+.logo, .btn.play .txt, .card h2, .menu-panel h2, #boss-name, .records b { font-family: 'Pixelify Sans', Fredoka, sans-serif; }
+.menu { background: linear-gradient(90deg, rgba(20,30,20,.72), rgba(20,30,20,.45) 34%, rgba(20,30,20,0) 60%); }
+#menu-main { background: none; border: 0; box-shadow: none; padding: 0; color: #fff; }
+#menu-main .logo span { font-size: clamp(64px, 8vw, 104px); -webkit-text-stroke: 0; transform: none; animation: none; text-shadow: 0 5px 0 var(--edge); } .logo .l1, .logo .l2 { transform: none; } #menu-main .logo .l2 { margin-left: 0; color: #8fe05f; }
+#menu-main .tag, #menu-main .tag b, #menu-main .fine { color: #fff; }
+.btn, .chip, .card, .pill, .round, .menu-panel, .records div, .moves li, .pr-card, .mv, .wallet, #cam, .btn.play .ico, #touch .btns button, #prompt { border-radius: 4px; }
+.btn, .chip { border: 3px solid var(--edge); box-shadow: inset 0 -5px 0 rgba(43,29,20,.2), inset 0 3px 0 rgba(255,255,255,.5); } .btn.soft, .chip { background: #efe2c6; } .btn.soft small { color: #5c4a3a; }
+.btn.big { background: #58a83a; text-shadow: 0 2px 0 var(--edge); box-shadow: inset 0 -6px 0 #3a7a26, inset 0 3px 0 #a5e07f; } .btn.big:active { box-shadow: inset 0 3px 0 #3a7a26; }
+.btn.play { animation: none; font-size: 32px; } .btn.play small { font-family: Fredoka, sans-serif; }
+.btn:focus-visible, .chip:focus-visible { outline: 4px solid #ffd166; outline-offset: 2px; }
+.card, #outfits, .pr-card, #prompt { border: 4px solid var(--edge); background: #f6ecd6; box-shadow: 0 10px 0 rgba(43,29,20,.35); }
+.pill, .round { border: 3px solid var(--edge); box-shadow: none; }
+#menu-main .records div { background: rgba(20,26,18,.6); border: 0; } #menu-main .records small { color: #fff; } #menu-main .records b { color: #ffd166; }
+@media (max-aspect-ratio: 1/1) { .menu { background: linear-gradient(0deg, rgba(20,30,20,.85) 40%, rgba(20,30,20,0) 72%); } .logo.top span { font-size: 60px; -webkit-text-stroke: 0; } }
+@media (max-height: 520px) { #menu-main .logo span { font-size: 40px; } .btn.play { font-size: 24px; } }
+.btn.soft, .btn.buy { border-color: var(--edge); }
+#hud .row.second .pill.gesture { flex: 0 1 auto; }
+@media (max-aspect-ratio: 1/1) { #menu-main { align-self: flex-end; animation: none; } #menu-main .tag { display: none; } #menu-main .btn.soft { padding: 10px 14px; } }
