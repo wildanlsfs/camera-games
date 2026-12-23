@@ -188,5 +188,18 @@
       "badan",
       "berdua"
     ]
+  },
+  {
+    "name": "jelajah-langit",
+    "title": "Jelajah Langit",
+    "description": "Terbang di atas lautan awan, nyalakan pelita, dan temui paus awan. Tanpa waktu, tanpa kalah.",
+    "players": "1 - 2 Pemain",
+    "camera": "Ya (Webcam / Keyboard / Sentuh)",
+    "path": "./jelajah-langit/",
+    "move": "Rentangkan tangan jadi sayap",
+    "tags": [
+      "badan",
+      "berdua"
+    ]
   }
 ]
