@@ -3,6 +3,7 @@ import { synthLandmarks, poseById, calibCheck, ASPECT as _A } from './pose-lib.j
 import { SlotTracker, torsoColor, calibCheck2 } from './players.js';
 import { sfx, isMuted, setMuted } from './audio.js';
 import { CameraSession, askCamera } from './cam-access.js';
+import { drawLab, drawDummy, drawBar, drawAttract, INK } from './scene.js';
 import { ASPECT, START_POINTS, MAX_ROUND, VIS_MIN, BONES, Machine, placeXs, bodyPoints, hitTest, scoreRound, winner, toGame, hitRadius, makeRng } from './dodge-logic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -10,8 +11,8 @@ const QS = new URLSearchParams(location.search);
 const DEBUG = QS.has('debug'), SPEED = +QS.get('speed') || 1;
 const rng = QS.has('seed') ? makeRng(+QS.get('seed')) : Math.random;
 const SHOW_SKELETON = new URLSearchParams(location.search).has('skeleton'); // ?skeleton untuk debugging
-const COL = { bg: '#0f1226', x: '#ff3b5c', ok: '#3ddc84', gold: '#ffd23f', p: ['#3aa0ff', '#ff8a3a'] };
-const FONT = "'Fredoka','Baloo 2','Trebuchet MS',system-ui,sans-serif";
+const COL = { bg: '#17262f', x: '#ff4a4a', ok: '#2fbf71', gold: '#ffc72c', p: ['#2b8fe8', '#f2742b'], pd: ['#165a9c', '#a8430f'] };
+const FONT = "'Lilita One','Trebuchet MS',system-ui,sans-serif";
 const stage = $('stage'), g = stage.getContext('2d'), video = $('video');
 const ui = { menu: $('menu'), calib: $('calib'), summary: $('summary'), pause: $('btn-pause'), hint: $('calib-hint'), light: $('calib-light'), title: $('calib-title'), mute: $('btn-mute') };
 
@@ -141,7 +142,7 @@ function applyResult() {
     const r = S.res[i]; if (!r) continue;
     const out = scoreRound(S.players[i], r.touched, r.visible); r.out = out;
     r.hits.forEach((h, k) => { S.xs[i][k].state = h.hit ? 'hit' : 'safe'; S.xs[i][k].t = S.clock; });
-    const z = zoneOf(i), cx = (z.x0 + z.x1) / 2, fx = S.n === 2 ? (i === 0 ? 0.56 : 1.12) : 0.67;
+    const z = zoneOf(i), cx = (z.x0 + z.x1) / 2, fx = S.n === 2 ? (i === 0 ? 0.62 : 1.16) : 0.72;
     S.floats.push({ x: fx, y: 0.056, t: S.clock, text: out.passed ? `+${out.bonus}` : r.visible ? `-${out.penalty}` : 'Hilang! -10', color: out.passed ? COL.ok : COL.x });
     if (out.passed) { anyPass = true; for (let k = 0; k < 40; k++) S.parts.push({ x: cx + (Math.random() - 0.5) * 0.4, y: 0.2, vx: (Math.random() - 0.5) * 0.9, vy: -Math.random() * 0.6, c: [COL.ok, COL.gold, COL.p[0], COL.p[1], '#fff'][k % 5], t: S.clock }); } else anyHit = true;
   }
@@ -178,16 +179,14 @@ ui.mute.onclick = () => { setMuted(!isMuted()); paintMute(); }; paintMute(); $('
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const backOut = (t) => { const c = 1.9; t = clamp(t) - 1; return 1 + (c + 1) * t ** 3 + c * t ** 2; };
 function drawBg(c) {
+  const live = S.source === 'pose' && S.camOn && video.readyState >= 2;
+  if (!live) { drawLab(c, W, H, (oy + 0.93 * sc) / H); return; }
   c.save(); c.fillStyle = COL.bg; c.fillRect(0, 0, W, H);
   c.translate(ox, oy); c.scale(sc, sc);
   if (S.source === 'pose' && S.camOn && video.readyState >= 2) {
     c.save(); c.translate(ASPECT, 0); c.scale(-1, 1); c.filter = 'brightness(.9)'; c.drawImage(video, 0, 0, ASPECT, 1); c.restore();
-  } else {
-    const gr = c.createLinearGradient(0, 0, 0, 1); gr.addColorStop(0, '#2b3a8f'); gr.addColorStop(0.7, '#5a4bb0'); gr.addColorStop(1, '#1d2250');
-    c.fillStyle = gr; c.fillRect(0, 0, ASPECT, 1);
-    c.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 9; i++) c.fillRect(i * 0.2, 0, 0.1, 1); // lantai garis
   }
-  c.fillStyle = 'rgba(15,18,38,.18)'; c.fillRect(0, 0, ASPECT, 1); c.restore();
+  c.restore();
 }
 function drawSkeleton(c, lm, color, hot) {
   if (!lm) return;
@@ -209,7 +208,7 @@ function drawTag(c, lm, i) {
   c.save(); c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 0.005;
   c.beginPath(); c.arc(h.x, y, 0.032, 0, 7); c.fill(); c.stroke();
   c.beginPath(); c.moveTo(h.x - 0.012, y + 0.028); c.lineTo(h.x + 0.012, y + 0.028); c.lineTo(h.x, y + 0.046); c.closePath(); c.fill();
-  c.fillStyle = '#fff'; c.font = `700 0.04px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i + 1), h.x, y + 0.003);
+  c.fillStyle = '#fff'; c.font = `400 0.04px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i + 1), h.x, y + 0.003);
   c.restore();
 }
 function drawX(c, x, k, now, owner = -1) {
@@ -222,39 +221,38 @@ function drawX(c, x, k, now, owner = -1) {
   if (x.state === 'safe') { col = COL.ok; sx = 1 - clamp(age / 0.4) * 0.15; }
   c.save(); c.translate(x.x + (x.state === 'hit' && age < 0.4 ? Math.sin(age * 90) * 0.01 : 0), x.y); c.scale(sx, sx);
   if (m.phase === 'intro' || x.state === 'idle') { // lingkaran area sentuh
-    c.beginPath(); c.arc(0, 0, hitRadius(x), 0, 7); c.setLineDash([0.02, 0.02]); c.lineWidth = 0.006; c.strokeStyle = warn ? 'rgba(255,210,63,.9)' : 'rgba(255,255,255,.55)'; c.stroke(); c.setLineDash([]);
-    c.fillStyle = 'rgba(255,59,92,.13)'; c.fill();
+    c.beginPath(); c.arc(0, 0, hitRadius(x), 0, 7); c.setLineDash([0.02, 0.02]); c.lineWidth = 0.006; c.strokeStyle = warn ? 'rgba(255,210,63,.9)' : 'rgba(23,38,47,.45)'; c.stroke(); c.setLineDash([]);
+    c.fillStyle = 'rgba(255,74,74,.16)'; c.fill();
   }
-  c.lineCap = 'round'; c.shadowColor = col; c.shadowBlur = glow * (sc / 800);
-  for (const [w, s] of [[x.r * 0.62, '#fff'], [x.r * 0.46, col]]) { c.strokeStyle = s; c.lineWidth = w; c.beginPath(); c.moveTo(-a, -a); c.lineTo(a, a); c.moveTo(a, -a); c.lineTo(-a, a); c.stroke(); }
-  c.shadowBlur = 0;
+  if (warn || x.state === 'hit') { c.shadowColor = col; c.shadowBlur = glow * (sc / 800); }
+  drawBar(c, a, x.r * 0.56, col, x.state === 'safe' ? '#1c7f49' : owner >= 0 && x.state === 'idle' ? COL.pd[owner] : '#b91f33', x.state !== 'safe'); c.shadowBlur = 0;
   if (x.state === 'hit') { c.strokeStyle = '#4a0a18'; c.lineWidth = 0.006; c.beginPath(); c.moveTo(-a * 0.2, -a * 0.9); c.lineTo(a * 0.1, -a * 0.3); c.lineTo(-a * 0.15, a * 0.1); c.lineTo(a * 0.2, a * 0.8); c.stroke(); }
   if (x.state === 'safe') { c.strokeStyle = '#fff'; c.lineWidth = x.r * 0.2; c.beginPath(); c.moveTo(-a * 0.5, 0); c.lineTo(-a * 0.1, a * 0.4); c.lineTo(a * 0.55, -a * 0.4); c.stroke(); }
   c.restore();
 }
-function chip(c, text, x, y, size, col = '#fff', bg = 'rgba(15,18,38,.8)', border = '#fff') {
-  c.font = `700 ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+function chip(c, text, x, y, size, col = '#fff', bg = 'rgba(23,38,47,.92)', border = 'rgba(0,0,0,0)') {
+  c.font = `400 ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   const w = c.measureText(text).width + size * 1.1, h = size * 1.7;
-  c.fillStyle = bg; c.strokeStyle = border; c.lineWidth = 0.005; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fill(); c.stroke();
+  c.fillStyle = bg; c.strokeStyle = border; c.lineWidth = 0.005; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h * 0.28); c.fill(); c.stroke();
   c.fillStyle = col; c.fillText(text, x, y + size * 0.05);
 }
 function drawHud(c) {
   const cfg = m.cfg; if (!cfg) return;
-  const R = 0.05, cx = ASPECT / 2, cy = 0.058, dur = m.phase === 'count' ? cfg.time : cfg.time, left = m.phase === 'count' ? m.left : m.phase === 'intro' ? cfg.time : 0;
+  const R = 0.05, cx = S.n === 1 ? 0.57 : ASPECT / 2, cy = 0.058, dur = m.phase === 'count' ? cfg.time : cfg.time, left = m.phase === 'count' ? m.left : m.phase === 'intro' ? cfg.time : 0;
   // bar waktu tipis di tepi atas
-  c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(0, 0, ASPECT, 0.008);
+  c.fillStyle = 'rgba(23,38,47,.35)'; c.fillRect(0, 0, ASPECT, 0.008);
   const urgent = m.phase === 'count' && left <= 3; c.fillStyle = urgent ? COL.x : COL.gold; c.fillRect(0, 0, ASPECT * clamp(left / dur), 0.008);
   // timer melingkar
-  c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fillStyle = 'rgba(15,18,38,.85)'; c.fill(); c.lineWidth = 0.012; c.strokeStyle = 'rgba(255,255,255,.25)'; c.stroke();
+  c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fillStyle = INK; c.fill(); c.lineWidth = 0.012; c.strokeStyle = 'rgba(255,255,255,.2)'; c.stroke();
   c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(left / dur)); c.strokeStyle = urgent ? COL.x : COL.gold; c.stroke();
-  c.font = `700 ${R * 1.15}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = urgent ? COL.x : '#fff';
+  c.font = `400 ${R * 1.15}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = urgent ? COL.x : '#fff';
   c.fillText(m.phase === 'count' || m.phase === 'intro' ? Math.ceil(left) : m.phase === 'freeze' ? '!' : 'OK', cx, cy + 0.003);
   // kartu poin
   for (let i = 0; i < S.n; i++) {
     const p = S.players[i], left0 = S.n === 2 ? (i === 0 ? 0.03 : ASPECT - 0.03 - 0.5) : 0.03, w = S.n === 2 ? 0.5 : 0.6, y = 0.015;
-    c.fillStyle = 'rgba(15,18,38,.78)'; c.strokeStyle = COL.p[i]; c.lineWidth = 0.006; c.beginPath(); c.roundRect(left0, y, w * 0.78, 0.075, 0.03); c.fill(); c.stroke();
-    c.textAlign = 'left'; c.fillStyle = COL.p[i]; c.font = `700 0.03px ${FONT}`; c.fillText(S.n === 2 ? `P${i + 1}` : 'POIN', left0 + 0.02, y + 0.025);
-    c.fillStyle = '#fff'; c.font = `700 0.05px ${FONT}`; c.fillText(p.points, left0 + 0.1, y + 0.036);
+    c.fillStyle = 'rgba(23,38,47,.92)'; c.beginPath(); c.roundRect(left0, y, w * 0.78, 0.08, 0.018); c.fill(); if (S.n === 2) { c.fillStyle = COL.p[i]; c.beginPath(); c.roundRect(left0, y, 0.012, 0.08, [0.018, 0, 0, 0.018]); c.fill(); }
+    c.textAlign = 'left'; c.fillStyle = S.n === 2 ? COL.p[i] : COL.gold; c.font = `400 0.03px ${FONT}`; c.fillText(S.n === 2 ? `P${i + 1}` : 'POIN', left0 + 0.02, y + 0.025);
+    c.fillStyle = '#fff'; c.font = `400 0.05px ${FONT}`; c.fillText(p.points, left0 + 0.1, y + 0.036);
     c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(left0 + 0.02, y + 0.06, w * 0.78 - 0.04, 0.008);
     c.fillStyle = p.points > 40 ? COL.ok : p.points > 20 ? COL.gold : COL.x; c.fillRect(left0 + 0.02, y + 0.06, (w * 0.78 - 0.04) * clamp(p.points / START_POINTS), 0.008);
   }
@@ -263,13 +261,13 @@ function drawHud(c) {
 }
 function render() {
   drawBg(g); g.save(); g.translate(ox, oy); g.scale(sc, sc);
-  if (S.mode === 'menu' || S.mode === 'summary') { g.restore(); return; }
+  if (S.mode === 'menu' || S.mode === 'summary') { g.restore(); drawAttract(g, W, H, S.clock, S.dt || 0); return; }
   const frozen = ['freeze', 'result'].includes(m.phase) && snap;
   if (frozen && S.mode === 'play') { g.restore(); g.drawImage(snap, 0, 0); g.save(); g.translate(ox, oy); g.scale(sc, sc); }
   const lms = frozen ? S.snapLm : tracker.lm.slice(0, S.n);
   // Skeleton sengaja tidak digambar: pemain cukup melihat dirinya di kamera. (Pelacakan & uji sentuh tetap memakai landmark.)
   if (S.n === 2) for (let i = 0; i < 2; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; drawTag(g, lms[i], i); }
-  if (SHOW_SKELETON || S.source === 'demo') for (let i = 0; i < S.n; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; drawSkeleton(g, lms[i], COL.p[i], false); }
+  if (SHOW_SKELETON || S.source === 'demo') for (let i = 0; i < S.n; i++) { if (S.mode === 'play' && !S.players[i].alive) continue; if (!SHOW_SKELETON) drawDummy(g, lms[i], S.n === 2 ? COL.p[i] : '#f4a62a'); else drawSkeleton(g, lms[i], COL.p[i], false); }
   if (S.mode === 'calib') { g.restore(); return; }
   for (let i = 0; i < S.n; i++) S.xs[i].forEach((x, k) => drawX(g, x, k, 0, S.n === 2 ? i : -1));
   // titik yang kena + label bagian tubuh (label tidak tumpang-tindih dan tetap di dalam zona pemain)
@@ -287,15 +285,15 @@ function render() {
   }
   drawHud(g);
   // angka besar 3 detik terakhir
-  if (m.phase === 'count' && m.left <= 3) { const n = Math.ceil(m.left), f = 1 - (m.left % 1 || 1); g.globalAlpha = 0.3 * (1 - f * 0.6); g.font = `700 ${0.55 - f * 0.1}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(n, ASPECT / 2, 0.55); g.globalAlpha = 1; chip(g, 'Cepat cari posisi aman!', ASPECT / 2, 0.962, 0.03, COL.x, 'rgba(15,18,38,.85)', COL.x); }
-  if (m.phase === 'intro') chip(g, `Babak ${m.round}: hindari ${S.xs.reduce((a, b) => a + b.length, 0) / S.n} X!`, ASPECT / 2, 0.962, 0.034, '#fff', 'rgba(15,18,38,.85)', COL.gold);
-  if (m.phase === 'count' && m.left > 3) chip(g, S.source === 'demo' ? 'Geser mouse/jari atau panah: kiri-kanan, atas = angkat tangan, bawah = jongkok' : 'Cari posisi aman!', ASPECT / 2, 0.962, 0.028, COL.gold);
+  if (m.phase === 'count' && m.left <= 3) { const n = Math.ceil(m.left), f = 1 - (m.left % 1 || 1); g.globalAlpha = 0.3 * (1 - f * 0.6); g.font = `400 ${0.55 - f * 0.1}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(n, ASPECT / 2, 0.55); g.globalAlpha = 1; chip(g, 'Cepat cari posisi aman!', ASPECT / 2, 0.962, 0.03, COL.x, 'rgba(23,38,47,.92)', COL.x); }
+  if (m.phase === 'intro') chip(g, `Babak ${m.round}: hindari ${S.xs.reduce((a, b) => a + b.length, 0) / S.n} X!`, ASPECT / 2, 0.962, 0.034, '#fff', 'rgba(23,38,47,.92)', COL.gold);
+  if (m.phase === 'count' && m.left > 3) chip(g, S.source === 'demo' ? 'Geser mouse/jari atau panah: kiri-kanan, atas = angkat tangan, bawah = jongkok' : 'Cari posisi aman!', ASPECT / 2, 0.962, 0.033, COL.gold);
   if (m.phase === 'freeze') { const y = clamp(m.t / m.duration); g.fillStyle = 'rgba(61,220,132,.2)'; g.fillRect(0, 0, ASPECT, y); g.fillStyle = '#fff'; g.shadowColor = COL.ok; g.shadowBlur = 20; g.fillRect(0, y - 0.004, ASPECT, 0.008); g.shadowBlur = 0; chip(g, 'SCAN!', ASPECT / 2, 0.962, 0.036, COL.ok); }
   if (m.phase === 'result') { // banner hasil
     const tot = S.res.reduce((a, r) => a + (r ? r.touched : 0), 0), ok = S.res.every((r) => !r || r.touched === 0 && r.visible);
-    chip(g, ok ? 'LOLOS! Keren!' : S.n === 1 ? `Kena ${tot} X!` : 'Ada yang kena!', ASPECT / 2, 0.962, 0.04, ok ? COL.ok : COL.x, 'rgba(15,18,38,.88)', ok ? COL.ok : COL.x);
+    chip(g, ok ? 'LOLOS! Keren!' : S.n === 1 ? `Kena ${tot} X!` : 'Ada yang kena!', ASPECT / 2, 0.962, 0.04, ok ? COL.ok : COL.x, 'rgba(23,38,47,.92)', ok ? COL.ok : COL.x);
   }
-  for (const f of S.floats) { const a = S.clock - f.t; if (a > 1.8) continue; g.globalAlpha = 1 - clamp((a - 1.45) / 0.35); g.font = `700 0.07px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#0f1226'; g.lineWidth = 0.014; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.color === COL.x ? '#ff5a78' : f.color; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1; }
+  for (const f of S.floats) { const a = S.clock - f.t; if (a > 1.8) continue; g.globalAlpha = 1 - clamp((a - 1.45) / 0.35); g.font = `400 0.07px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = 0.014; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.color === COL.x ? '#ff5a78' : f.color; g.fillText(f.text, f.x, f.y); g.globalAlpha = 1; }
   for (const p of S.parts) { const a = S.clock - p.t; if (a > 2) continue; g.fillStyle = p.c; g.fillRect(p.x + p.vx * a, p.y + p.vy * a + 0.7 * a * a, 0.014, 0.014); }
   g.restore();
   if (S.flash > 0) { g.fillStyle = `rgba(255,255,255,${S.flash * 0.85})`; g.fillRect(0, 0, W, H); }
@@ -303,7 +301,7 @@ function render() {
 // ------------------------------------------------------------------ loop
 let prev = performance.now();
 function frame(now) {
-  const dt = Math.min(0.1, (now - prev) / 1000) * SPEED; prev = now; S.clock += dt; S.flash = Math.max(0, S.flash - dt * 4);
+  const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000)) * SPEED; prev = now; S.dt = dt; S.clock += dt; S.flash = Math.max(0, S.flash - dt * 4);
   S.parts = S.parts.filter((p) => S.clock - p.t < 2); S.floats = S.floats.filter((f) => S.clock - f.t < 1.8);
   if (S.mode === 'calib' || S.mode === 'play') readPose(now);
   if (S.mode === 'calib') {

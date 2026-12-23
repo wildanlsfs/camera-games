@@ -1,9 +1,9 @@
 // figure.js - karakter blok TANPA WAJAH (kepala satu bentuk datar) + petunjuk bagian tubuh + galeri debug.
 import { buildFigure, POSES, DEFAULT, angDiff } from './pose-lib.js';
 
-export const PAL = {
-  torso: '#ff5d8f', skin: '#ffd6a5', edge: '#ffffff',
-  armL: '#22c6ff', legL: '#1c7de6', armR: '#ffcf33', legR: '#ff8f1f',
+const BASE = {
+  torso: '#2f8fe0', skin: '#d99a66', edge: '#ffffff',
+  armL: '#2f8fe0', legL: '#2b1026', armR: '#2f8fe0', legR: '#2b1026',
 };
 
 /** Bagian tubuh yang paling penting untuk pose ini (dapat ikon/panah): lw, rw (tangan), la, ra (kaki), lean (badan). */
@@ -46,7 +46,7 @@ function arrow(g, p, dir, size, color) {
  * keys (Set dari keyParts), edge (warna garis tepi), cues (bool)}
  */
 export function drawFigure(g, P, o) {
-  const k = o.k, e = 0.024 * k, edge = o.edge || PAL.edge;
+  const k = o.k, PAL = { ...BASE, ...o.pal }, e = 0.024 * k, edge = o.edge || PAL.edge;
   const aw = 0.078 * k, lw = 0.095 * k, tw = 0.30 * k;
   const lean = Math.atan2(P.sMid[0] - P.hip[0], P.hip[1] - P.sMid[1]);
   const up = [Math.sin(lean), -Math.cos(lean)];

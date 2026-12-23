@@ -1,6 +1,6 @@
-:root { --bg:#0f1226; --x:#ff3b5c; --ok:#3ddc84; --gold:#ffd23f; --p1:#3aa0ff; --p2:#ff8a3a; }
+:root { --bg:#17262f; --x:#d92b3f; --ok:#2fbf71; --gold:#ffc72c; --p1:#2b8fe8; --p2:#f2742b; --disp:'Lilita One','Trebuchet MS',sans-serif; }
 * { box-sizing:border-box; }
-html, body { margin:0; height:100%; height:100dvh; overflow:hidden; overscroll-behavior:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; color:#fff; background:var(--bg); font-family:'Fredoka','Baloo 2','Trebuchet MS',system-ui,sans-serif; user-select:none; -webkit-user-select:none; touch-action:none; }
+html, body { margin:0; height:100%; height:100dvh; overflow:hidden; overscroll-behavior:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; color:#fff; background:var(--bg); font-family:'Figtree','Trebuchet MS',system-ui,sans-serif; user-select:none; -webkit-user-select:none; touch-action:none; }
 #video { position:fixed; left:0; top:0; width:8px; height:8px; opacity:0; pointer-events:none; z-index:-1; }
 #stage { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
 [hidden] { display:none !important; }
@@ -44,3 +44,21 @@ button { font:inherit; color:#fff; cursor:pointer; touch-action:manipulation; }
 #pause { z-index:8; justify-content:center; background:rgba(15,12,50,.72); } #pause .card { margin:auto; }
 #btn-pause { right:calc(max(10px,env(safe-area-inset-right)) + 58px); }
 @media (orientation:landscape) and (max-height:520px) { #menu h1 { margin-top:auto; } }
+
+/* ---- laboratorium uji tabrak: tinta gelap, kuning bahaya, palang merah ---- */
+h1, h2, .big, .stats b, .best b { font-family:var(--disp); font-weight:400; }
+.big { border:0; border-radius:12px; box-shadow:0 5px 0 rgba(23,38,47,.45); background:var(--bg); letter-spacing:.01em; transition:transform .1s; }
+.big:active { transform:translateY(4px); box-shadow:0 1px 0 rgba(23,38,47,.45); }
+.big:focus-visible, .round:focus-visible, .home-link:focus-visible { outline:4px solid var(--p1); outline-offset:3px; }
+#go-1p, #sum-again, #pause-go { background:var(--gold); color:var(--bg); } .big.alt { background:var(--bg); color:#fff; } .big.ghost { background:#fff; color:var(--bg); }
+.home-link { color:inherit; padding:8px 0; }
+#menu { background:linear-gradient(90deg,rgba(214,234,236,.95) 0,rgba(214,234,236,.86) 34%,rgba(214,234,236,0) 52%); color:var(--bg); align-items:flex-start; text-align:left; padding-left:max(4.5vw,env(safe-area-inset-left)); }
+#menu h1 { font-size:clamp(48px,min(17dvh,10.5vw),150px); line-height:.86; } #menu h1 span { display:block; font-size:1.35em; color:var(--x); text-shadow:none; }
+#menu .sub { max-width:23em; font-weight:500; opacity:1; font-size:clamp(15px,min(2.7dvh,4vw),23px); }
+#menu .btns { align-items:stretch; margin-top:6px; } #menu .best { opacity:1; font-weight:700; } #menu .best b { color:inherit; font-size:1.3em; } #menu .small { color:var(--x); font-weight:700; }
+#summary { background:rgba(23,38,47,.72); } .stats div { border:0; border-radius:14px; background:#fff; color:var(--bg); } .stats b { color:var(--bg); } .stats small { letter-spacing:0; text-transform:none; font-weight:700; }
+.stats .p1 { box-shadow:inset 0 8px 0 var(--p1); padding-top:16px; } .stats .p2 { box-shadow:inset 0 8px 0 var(--p2); padding-top:16px; } .stats .win { background:var(--gold); }
+.card { border:0; border-radius:18px; background:rgba(23,38,47,.94); } #pause { background:rgba(23,38,47,.6); } .screen.clear { background:rgba(23,38,47,.4); }
+.round { border:0; border-radius:12px; background:var(--bg); padding:10px; } #rotate-hint { background:var(--gold); color:var(--bg); border-radius:12px; }
+@media (orientation:portrait) { #menu { justify-content:flex-end; background:linear-gradient(0deg,#d6eaec 0,#d6eaec 50%,rgba(214,234,236,0) 58%); padding-left:20px; padding-right:20px; } #menu .home-link { position:absolute; top:10px; left:20px; margin:0; } #menu > h1 { margin-top:46dvh; } #menu > :last-child { margin-bottom:0; } #menu h1 span { display:inline; font-size:1em; } #menu .btns { width:100%; } }
+@media (orientation:landscape) and (max-height:520px) { #menu .sub { max-width:20em; } #menu h1 { font-size:15dvh; } #menu h1 span { display:inline; font-size:1em; } #menu .btns { max-width:46vw; justify-content:flex-start; gap:8px; } }

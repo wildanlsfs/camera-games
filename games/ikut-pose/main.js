@@ -1,7 +1,8 @@
 import { CAM_VIDEO, lowLightTune, LightMeter, DARK_HINT_ID, DIM_HINT_ID } from './cam-light.js';
 import { POSES, matchPose, measure, calibCheck, DEFAULT, SEG_LM, synthLandmarks, ASPECT } from './pose-lib.js';
 import { sfx, isMuted, setMuted } from './audio.js';
-import { figureAt, drawSilhouette, drawGallery, GALLERY_PER_PAGE } from './figure.js';
+import { drawRoom, paintWall, placeWall, Actor, drawAttract, INK } from './scene.js';
+import { figureAt, drawGallery, GALLERY_PER_PAGE } from './figure.js';
 import { WAVE_SIZE, MAX_LIVES, MATCH, levelConfig, buildWave, planSpawns, wallScale, pushHist, bestInWindow, judge, isEarly, resolveWall, starsFor } from './wall-logic.js';
 import { SlotTracker, calibCheck2 } from './players.js';
 import { CameraSession, askCamera } from './cam-access.js';
@@ -10,10 +11,11 @@ const $ = (id) => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
 const DEBUG = QS.has('debug');
 const READY_SEC = 2.4, CRASH_SEC = 0.4;
-const COL = { ok: '#34e58a', no: '#ff8a3d', bad: '#ff5470' };
-const WALLS = ['#6c4cff', '#2f7bff', '#b03df0', '#e0408c', '#1aa6b8'];
+const COL = { ok: '#2fd27a', no: '#2b1026', bad: '#ff5470' };
+const actors = [new Actor(), new Actor()], PALS = [{}, { torso: '#f0a51e', armL: '#f0a51e', armR: '#f0a51e' }];
+const WALLS = ['#ff6b4a', '#12a594', '#3d7bf0', '#d6457f', '#8a5be0'];
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FONT = "'Arial Rounded MT Bold','Trebuchet MS',sans-serif";
+const FONT = "'Luckiest Guy','Trebuchet MS',sans-serif";
 
 const ui = {
   stage: $('stage'), video: $('video'), hud: $('hud'), score: $('score'), combo: $('combo'), comboPill: $('combo-pill'), lives: $('lives'),
@@ -60,7 +62,7 @@ function confetti(n) {
 }
 const floatText = (text, x, y, color, size = 0.07) => fx.floats.push({ text, x, y, life: 0, max: 1.1, color, size });
 function updateFx(dt) {
-  fx.t += dt; fx.flash = Math.max(0, fx.flash - dt * 3.2); fx.trauma = Math.max(0, fx.trauma - dt * 1.6);
+  fx.t += dt; fx.dt = dt; fx.flash = Math.max(0, fx.flash - dt * 3.2); fx.trauma = Math.max(0, fx.trauma - dt * 1.6);
   for (const p of fx.parts) { p.life += dt; p.vy += p.g * ui.stage.height * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; }
   fx.parts = fx.parts.filter((p) => p.life < p.max);
   for (const f of fx.floats) f.life += dt; fx.floats = fx.floats.filter((f) => f.life < f.max);
@@ -78,8 +80,8 @@ function drawFx() {
   ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const f of fx.floats) {
     const u = f.life / f.max, y = f.y - ease.out(u) * H * 0.12, s = f.size * H * (0.6 + 0.4 * Math.min(1, ease.backOut(Math.min(1, u * 4))));
-    ctx.globalAlpha = Math.min(1, (1 - u) * 2.5); ctx.font = `700 ${s}px ${FONT}`;
-    ctx.lineWidth = s * 0.16; ctx.strokeStyle = '#1d1b4a'; ctx.strokeText(f.text, f.x, y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, y);
+    ctx.globalAlpha = Math.min(1, (1 - u) * 2.5); ctx.font = `400 ${s}px ${FONT}`;
+    ctx.lineWidth = s * 0.16; ctx.strokeStyle = INK; ctx.strokeText(f.text, f.x, y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, y);
   }
   ctx.globalAlpha = 1;
 }
@@ -245,7 +247,7 @@ const vis = (p) => !p || p.visibility === undefined || p.visibility >= 0.5;
 /** Kerangka pemain tipis: hijau bila cocok, oranye bila belum. */
 function drawPlayer(lm, ok) {
   if (!lm) return;
-  const H = ui.stage.height, w = Math.max(4, H * 0.008), color = ok ? COL.ok : COL.no;
+  const H = ui.stage.height, w = Math.max(4, H * 0.008), color = ok ? COL.ok : '#ff9a3d';
   const pt = (i) => (vis(lm[i]) ? toScr(lm[i]) : null);
   const line = (a, b, c, wd) => { if (!a || !b) return; ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
   const mid = (a, b) => (a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : null);
@@ -261,17 +263,10 @@ const figK = (n) => Math.min(ui.stage.height * (n === 2 ? 0.42 : 0.5), (ui.stage
 function renderWall(w, rims) {
   const W = ui.stage.width, H = ui.stage.height, n = state.nPlayers, key = `${W}x${H}|${n}|${w.poses.map((p) => p.id)}|${rims}`;
   if (w.key === key) return w.cv;
-  if (!w.cv) w.cv = document.createElement('canvas');
-  const cv = w.cv; cv.width = W; cv.height = H; w.key = key;
-  const g = cv.getContext('2d'), k = figK(n), cy = H * 0.64;
-  g.fillStyle = w.color; g.fillRect(0, 0, W, H);
-  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = H * 0.012; g.strokeRect(H * 0.02, H * 0.02, W - H * 0.04, H - H * 0.04); // bingkai tipis, satu-satunya hiasan
+  w.key = key; w.shape = `${W}x${H}|${n}`; const k = figK(n), cy = H * 0.64;
   const Ps = w.poses.slice(0, n).map((p, i) => figureAt({ ...DEFAULT, ...p.ang }, zoneX(i), cy, k));
-  Ps.forEach((P, i) => { drawSilhouette(g, P, k, 0.062 * k, '#ffffff'); drawSilhouette(g, P, k, 0.04 * k, rims[i] === '1' ? COL.ok : COL.no); });
-  g.globalCompositeOperation = 'destination-out';
-  Ps.forEach((P) => drawSilhouette(g, P, k, 0.012 * k, '#000'));
-  g.globalCompositeOperation = 'source-over';
-  return cv;
+  paintWall(w, W, H, Ps, k, rims, COL);
+  return w.cv;
 }
 const progress = (w) => (w.res ? 1 : Math.min(1, Math.max(0, (state.rt - w.spawnAt) / state.cfg.travel)));
 function drawWalls() {
@@ -279,15 +274,14 @@ function drawWalls() {
   const list = state.walls.filter((w) => w.spawned && (!w.done || (w.resT < CRASH_SEC && w.broken.some((b) => !b)))).sort((a, b) => b.arriveAt - a.arriveAt);
   for (const w of list) {
     const rims = [0, 1].map((i) => (w === act && state.pmatching[i] ? '1' : '0')).join('');
-    const cv = renderWall(w, rims);
-    let s = wallScale(progress(w)), alpha = 0.96;
+    renderWall(w, rims);
+    let s = wallScale(progress(w)), alpha = 1;
     if (w.done) { const u = w.resT / CRASH_SEC; s *= 1 + 0.35 * ease.out(u); alpha = 1 - u; }
-    ctx.save(); ctx.globalAlpha = alpha;
-    ctx.translate(W / 2, H * 0.5); ctx.scale(s, s); ctx.translate(-W / 2, -H * 0.5);
+    ctx.save();
     if (w.done) { // hanya sisi yang gagal yang menabrak
       ctx.beginPath(); w.broken.slice(0, state.nPlayers).forEach((b, i) => { if (!b) { const x0 = state.nPlayers === 1 ? 0 : i ? W / 2 : 0, x1 = state.nPlayers === 1 ? W : i ? W : W / 2; ctx.rect(x0, 0, x1 - x0, H); } }); ctx.clip();
     }
-    ctx.drawImage(cv, 0, 0); ctx.restore();
+    placeWall(ctx, w, W, H, s, alpha, W / 2, H / 2); ctx.restore();
   }
 }
 function drawGuide() {
@@ -295,6 +289,13 @@ function drawGuide() {
   ctx.save(); ctx.setLineDash([H * 0.03, H * 0.02]); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.75)';
   for (let i = 0; i < n; i++) { ctx.beginPath(); const x = zoneX(i, n) - bw / 2; ctx.roundRect ? ctx.roundRect(x, y, bw, bh, bw * 0.3) : ctx.rect(x, y, bw, bh); ctx.stroke(); }
   ctx.restore();
+}
+/** Tanpa kamera: tokoh berdiri di panggung dan membentuk pose saat ditekan. */
+function drawActors(dt) {
+  const w = nextWall(), k = figK(state.nPlayers), on = performance.now() < simUntil || (w === undefined && state.resolved > 0);
+  for (let i = 0; i < state.nPlayers; i++) { actors[i].step(on && w ? w.poses[i].ang : {}, dt, 26); actors[i].move(on, dt, 7);
+    const W = ui.stage.width, H = ui.stage.height, sk = Math.min(k * 0.62, W * 0.42), far = Math.min(W * 0.36, H * 0.52), sx = state.nPlayers === 2 ? (i ? W * 0.94 : W * 0.06) : W / 2 - far;
+    actors[i].place(ctx, [sx, H * 0.8 - sk * 0.36, sk], [zoneX(i), H * 0.64, k], fx.t, PALS[i]); }
 }
 function drawDivider() {
   const W = ui.stage.width, H = ui.stage.height;
@@ -306,7 +307,7 @@ function drawReady() {
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const label = step < 3 ? String(3 - step) : 'Ayo!', s = H * (step < 3 ? 0.32 : 0.2) * (0.7 + 0.3 * ease.backOut(Math.min(1, u * 3)));
   ctx.globalAlpha = step < 3 ? 1 - Math.max(0, u - 0.7) * 3 : 1;
-  ctx.font = `700 ${s}px ${FONT}`; ctx.lineWidth = s * 0.1; ctx.strokeStyle = '#1d1b4a'; ctx.lineJoin = 'round';
+  ctx.font = `400 ${s}px ${FONT}`; ctx.lineWidth = s * 0.1; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
   ctx.strokeText(label, W / 2, H * 0.5); ctx.fillStyle = step < 3 ? '#fff' : '#ffe066'; ctx.fillText(label, W / 2, H * 0.5); ctx.restore();
 }
 function draw() {
@@ -316,10 +317,12 @@ function draw() {
   ctx.save();
   const sh = Math.max(fx.trauma * fx.trauma, fx.rumble * fx.rumble);
   if (sh > 0 && !REDUCED) { const s = sh * H * 0.03; ctx.translate(Math.sin(fx.t * 70) * s, Math.cos(fx.t * 61) * s); }
+  if (state.mode === 'menu' || state.mode === 'summary') { drawAttract(ctx, W, H, fx.t, fx.dt || 0, COL); drawFx(); ctx.restore(); return; }
   const playing = ['ready', 'play', 'ending'].includes(state.mode);
   if (state.mode === 'calib') { drawGuide(); for (let i = 0; i < state.nPlayers; i++) drawPlayer(tracker.lm[i], true); if (state.nPlayers === 2) drawDivider(); }
   else if (playing) {
-    drawWalls();
+    if (!state.camOn || state.source !== 'pose') drawRoom(ctx, W, H);
+    drawWalls(); if (!camLike()) drawActors(fx.dt || 0);
     if (state.nPlayers === 2) drawDivider();
     for (let i = 0; i < state.nPlayers; i++) drawPlayer(tracker.lm[i], state.pmatching[i]);
     if (state.mode === 'ready') drawReady();
@@ -331,7 +334,7 @@ function draw() {
 // ------------------------------------------------------------------ loop
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; lastNow = now;
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; lastNow = now;
   if (camLike()) readPose(now);
   updateFx(dt);
   if (held) { draw(); requestAnimationFrame(frame); return; }
@@ -362,7 +365,7 @@ function updatePlay(dt, now) {
   state.paused = false;
   if (n === 2 && camLike() && tracker.count(now) < 2) { state.paused = true; hint = 'Butuh 2 orang: berdiri berdampingan'; }
   else if (n === 1 && camLike() && !tracker.visible(0, now)) hint = 'Aku belum melihat badanmu. Mundur sedikit ya.';
-  if (!hint && !camLike()) hint = 'Tekan Spasi atau ketuk layar tepat saat dinding sampai';
+  if (!hint && !camLike()) hint = 'Tekan Spasi atau ketuk layar saat dinding sampai';
   if (!hint) hint = lightHint();
   if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
   if (state.paused) { state.pmatching = [false, false]; return; }
