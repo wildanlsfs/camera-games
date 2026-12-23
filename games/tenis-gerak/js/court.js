@@ -13,15 +13,15 @@ export const SUGGESTED_CAMERA = {
 };
 
 const HEX = {
-  courtBlue: 0x2f6fb3,
-  serviceBlue: 0x3a7bc2,
-  runoffGreen: 0x3a8f5c,
-  outerGrass: 0x2d6e48,
+  courtBlue: 0x2468b4,
+  serviceBlue: 0x2f7ccb,
+  runoffGreen: 0x35a06a,
+  outerGrass: 0x3f9a5a,
   lineWhite: 0xffffff,
   postGrey: 0x444444,
   frameGrey: 0x555b65,
   woodBrown: 0xa6713a,
-  fenceGreen: 0x2a6b45,
+  fenceGreen: 0x1f5f52,
   standLight: 0xb9c3cf,
   standDark: 0x8896a8,
   umpireSkin: 0xf2c199,
@@ -33,12 +33,12 @@ const HEX = {
 };
 
 const PASTEL_PALETTE = [
-  0xffadad, // soft coral pink
-  0xffd6a5, // warm peach
-  0xfdffb6, // pastel lemon
-  0xcaffbf, // mint green
-  0x9bf6ff, // baby sky blue
-  0xbdb2ff, // soft lavender
+  0xff7b6b, // soft coral pink
+  0xffb347, // warm peach
+  0xffe066, // pastel lemon
+  0x6fd08c, // mint green
+  0x5cc8f2, // baby sky blue
+  0x9d8cf0, // soft lavender
 ];
 
 const BANNER_COLORS = [0xff6b6b, 0xffd166, 0x4ecdc4, 0xff9f43];
@@ -784,12 +784,18 @@ function buildStandsAndCrowd() {
   group.add(darkMesh);
 
   // C. Instanced spectators (exact spec: 0.35 x 0.6 x 0.3 box, 6-color pastel palette, faceless)
-  const specGeo = new THREE.BoxGeometry(0.35, 0.6, 0.3);
+  const specGeo = mergeGeometries([new THREE.CylinderGeometry(0.13, 0.2, 0.42, 8).translate(0, -0.05, 0), makeBox(0.34, 0.14, 0.42, 0, -0.23, 0.12), makeBox(0.1, 0.34, 0.12, -0.21, -0.03, 0.05), makeBox(0.1, 0.34, 0.12, 0.21, -0.03, 0.05)]); // badan duduk
   const specMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const spectators = new THREE.InstancedMesh(specGeo, specMat, spectatorSeats.length);
   spectators.name = 'spectators';
   spectators.castShadow = true;
   spectators.receiveShadow = true;
+
+  // kepala polos dan rambut mengikuti gerak badan
+  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.14, 10, 8).translate(0, 0.32, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), spectatorSeats.length);
+  const hairs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.155, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).rotateX(-0.45).translate(0, 0.335, -0.012), new THREE.MeshLambertMaterial({ color: 0xffffff }), spectatorSeats.length);
+  const SKIN = [0xf2c199, 0xd99a66, 0xa86b42, 0x7d4c2e], HAIR = [0x2b1d18, 0x4a2f20, 0xf5f7fa, 0xffd166, 0x24476b];
+  group.add(heads, hairs);
 
   const col = new THREE.Color();
   const dummy = new THREE.Object3D();
@@ -800,6 +806,7 @@ function buildStandsAndCrowd() {
     dummy.updateMatrix();
     spectators.setMatrixAt(i, dummy.matrix);
     spectators.setColorAt(i, col.setHex(s.colorHex));
+    heads.setMatrixAt(i, dummy.matrix); hairs.setMatrixAt(i, dummy.matrix); heads.setColorAt(i, col.setHex(SKIN[(i * 7) % 4])); hairs.setColorAt(i, col.setHex(HAIR[(i * 11) % 5]));
   }
   spectators.instanceMatrix.needsUpdate = true;
   if (spectators.instanceColor) spectators.instanceColor.needsUpdate = true;
@@ -858,9 +865,9 @@ function buildStandsAndCrowd() {
       dummy.position.set(s.x, s.y + bob, s.z);
       dummy.rotation.set(0, s.rotY, sway);
       dummy.updateMatrix();
-      spectators.setMatrixAt(i, dummy.matrix);
+      spectators.setMatrixAt(i, dummy.matrix); heads.setMatrixAt(i, dummy.matrix); hairs.setMatrixAt(i, dummy.matrix);
     }
-    spectators.instanceMatrix.needsUpdate = true;
+    spectators.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = hairs.instanceMatrix.needsUpdate = true;
 
     for (let i = 0; i < flagAnchors.length; i++) {
       const f = flagAnchors[i];
@@ -919,7 +926,7 @@ function buildSkyAndClouds() {
   group.add(skyDome);
 
   // 5 low-poly white clouds (merged puff spheres per cloud, fog: false so they stay bright #ffffff)
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false });
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xbfd6ea, emissiveIntensity: 0.45, fog: false });
   const cloudConfigs = [
     { baseX: -19, y: 12.5, z: -56, scale: 1.25, speed: 0.55 },
     { baseX: -3, y: 14.2, z: -66, scale: 1.45, speed: 0.40 },
@@ -1067,11 +1074,11 @@ export function createCourt() {
   function setupLights(scene) {
     scene.fog = new THREE.Fog(HEX.fogSky, 50, 140);
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x7aa07a, 0.85);
+    const hemi = new THREE.HemisphereLight(0xeaf5ff, 0x9fc79a, 2.1);
     hemi.name = 'courtHemiLight';
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff6e0, 1.15);
+    const sun = new THREE.DirectionalLight(0xffefcf, 2.5);
     sun.name = 'courtSunLight';
     sun.position.set(8, 18, 10);
     sun.castShadow = true;

@@ -11,7 +11,7 @@
     <!-- Google Fonts: Outfit (modern geometric sans) + JetBrains Mono (flight instruments) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Chango&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet" />
     
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -211,8 +211,7 @@
     <!-- Interactive Welcome / Start Modal -->
     <div id="welcome-modal" class="game-modal-backdrop visible">
       <div class="game-modal-card glass-panel-modal">
-        <div class="modal-badge">GAME TERBANG 3D</div>
-        <h1 class="modal-title">AEROWING 3D</h1>
+                <h1 class="modal-title">AeroWing 3D</h1>
         <p class="modal-subtitle">Jadi burung &amp; terbang melintasi kepulauan langit pakai gerakan tubuhmu!</p>
 
         <div class="instructions-grid">
@@ -281,13 +280,12 @@
         <div class="modal-actions">
           <div class="coin-line" id="welcome-coins">🪙 0 koin</div>
           <button id="btn-start-game" class="btn-primary-glow">
-            <span>📷 MAIN PAKAI KAMERA</span>
-            <span class="btn-arrow">➔</span>
+            <span>Main pakai kamera</span>
           </button>
           <button id="btn-start-keyboard" class="btn-secondary-flat">
             Main pakai keyboard / layar sentuh
           </button>
-          <button id="btn-replay-intro" class="btn-secondary-flat">❓ Cara main &amp; hadiah</button>
+          <button id="btn-replay-intro" class="btn-secondary-flat">Cara main &amp; hadiah</button>
           <a class="btn-secondary-flat" href="../" style="text-align:center">Semua game</a>
         </div>
       </div>
@@ -311,8 +309,7 @@
     <!-- Pre-Flight Controller Check / Calibration Modal -->
     <div id="calibration-modal" class="game-modal-backdrop">
       <div class="game-modal-card glass-panel-modal calibration-card">
-        <div class="modal-badge">PRE-FLIGHT CALIBRATION</div>
-        <h2 class="modal-title-sm">CONTROLLER CHECK</h2>
+        <h2 class="modal-title-sm">Cek gerakan</h2>
         <p class="modal-subtitle">Pastikan kamera bisa melihat bahu &amp; kedua lenganmu</p>
 
         <!-- Step Checklist -->
@@ -331,7 +328,7 @@
           <div class="calib-item" id="calib-step-2">
             <div class="calib-icon-box">↔️</div>
             <div class="calib-info">
-              <div class="calib-title">2. Rentangkan Sayap Lurus (Gliding)</div>
+              <div class="calib-title">2. Rentangkan Sayap Lurus</div>
               <div class="calib-desc">Rentangkan kedua lengan mendatar sejajar bahu (tahan 1 detik)</div>
               <div class="calib-progress-track">
                 <div class="calib-progress-bar" id="calib-progress-horizontal"></div>
@@ -358,7 +355,7 @@
           <div class="calib-item" id="calib-step-4">
             <div class="calib-icon-box">🪽</div>
             <div class="calib-info">
-              <div class="calib-title">4. Uji Kepakan Sayap (Flap)</div>
+              <div class="calib-title">4. Uji Kepakan Sayap</div>
               <div class="calib-desc">Ayunkan kedua tangan ke bawah dengan cepat untuk uji daya angkat</div>
             </div>
             <div class="calib-badge pending" id="calib-badge-4">Ayunkan</div>
@@ -375,7 +372,7 @@
         <!-- Action Footer -->
         <div class="calib-footer">
           <button id="btn-skip-calibration" class="btn-skip-glow" aria-label="Lewati Kalibrasi dan Langsung Terbang">
-            <span>⏩ Lewati & Langsung Terbang</span>
+            <span>Lewati, langsung terbang</span>
           </button>
         </div>
       </div>

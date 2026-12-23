@@ -382,6 +382,16 @@ function syncVisuals(dt) {
   fx.update && fx.update(dt); court.update && court.update(dt); court.net.update && court.net.update(dt);
 }
 
+/** Layar judul dan pengaturan: kamera rendah di dekat pemain, bergerak pelan. Kembali ke kamera siaran saat bermain. */
+let titleOn = false;
+function titleCamera(t) {
+  const on = !game.match && ['scr-title', 'scr-menu'].includes(document.body.dataset.activeScreen) && !Q.has('manual');
+  if (!on) { if (titleOn) { titleOn = false; resize(); } return; }
+  titleOn = true; const por = camera.aspect < 0.95, a = Math.sin(t * 0.22) * 0.16;
+  chars[0].root.position.set(0.4, 0, 9.4); chars[1].root.position.set(-1.2, 0, -10.4); chars[0].root.rotation.y = -0.5; chars[1].root.rotation.y = Math.PI;
+  const d = por ? 7.4 : 5.4, px = 0.4 + Math.sin(a + 0.32) * d, pz = 9.4 + Math.cos(a + 0.32) * d;
+  camera.fov = por ? 58 : 46; camera.position.set(px, 2.1, pz); camera.lookAt(por ? 0.1 : -1.15, por ? -0.55 : 1.15, por ? 6 : 5.5); camera.updateProjectionMatrix();
+}
 let last = performance.now(), acc = 0, fpsN = 0, fpsT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -394,6 +404,7 @@ function frame(now) {
     while (acc >= FIX) { step(FIX); acc -= FIX; }
   }
   syncVisuals(dt);
+  titleCamera(now / 1000);
   renderer.render(scene, camera);
   if (S.source === 'pose' || pose.stream) drawPip();
   fpsN++; fpsT += dt; if (fpsT > 1) { window.__fps = fpsN / fpsT; fpsN = 0; fpsT = 0; }

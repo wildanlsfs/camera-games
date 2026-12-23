@@ -285,12 +285,13 @@ export class World {
         float s = max(dot(dir, sunDir), 0.0);
         col += vec3(1.0, 0.92, 0.75) * (pow(s, 600.0) * 1.4 + pow(s, 12.0) * 0.18);
         gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
       }
     `;
 
     const uniforms = {
-      topColor: { value: new THREE.Color(0x3b7fd4) },
-      bottomColor: { value: new THREE.Color(0xfff0dc) },
+      topColor: { value: new THREE.Color(0x3f8fe0) },
+      bottomColor: { value: new THREE.Color(0xffe9c9) },
       sunDir: { value: new THREE.Vector3(160, 260, -120).normalize() },
       offset: { value: 60 },
       exponent: { value: 0.55 }

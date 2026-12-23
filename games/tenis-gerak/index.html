@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Tenis Gerak</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&family=Archivo:wght@500;700;800&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -109,6 +111,7 @@
     <!-- Screen: Title -->
     <section id="scr-title" class="screen is-active" aria-labelledby="title-heading">
       <div class="title-wrap">
+        <a class="home-link" href="../">Semua game</a>
         <div class="title-emblem" aria-hidden="true">
           <svg class="ball-emblem" viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="26" fill="#d9f24a" stroke="#0b1624" stroke-width="4"/>
@@ -116,7 +119,7 @@
             <path d="M49 14 C37 24, 37 40, 49 50" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
           </svg>
         </div>
-        <h1 id="title-heading" class="game-title">TENIS GERAK</h1>
+        <h1 id="title-heading" class="game-title">Tenis<br>Gerak</h1>
         <p class="game-subtitle">Main tenis dengan gerakan badanmu!</p>
 
         <div class="title-actions">
@@ -142,8 +145,7 @@
           </button>
         </div>
 
-        <p style="margin:10px 0 0"><a href="../" style="color:#fff;font-weight:700">Semua game</a></p>
-        <p class="title-help">Panah/A-D = bergerak, Spasi = pukul</p>
+                <p class="title-help">Tanpa kamera: panah atau A/D bergerak, Spasi memukul</p>
       </div>
     </section>
 
